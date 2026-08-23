@@ -20,23 +20,19 @@ Antes de trabalhar no código, leia:
 
 Skills disponíveis no repositório:
 
-- `change-verification`
-- `docs-sync`
-- `refactor-slice`
-- `backend-endpoint-slice`
-- `frontend-session-slice`
-- `codex-readiness`
-- `engineering-hygiene`
-- `git-hygiene`
-- `local-runtime-triage`
+- `wordbridge-change-workflow`
+- `wordbridge-refactor-slice`
+- `wordbridge-runtime-triage`
+- `wordbridge-codex-readiness`
 
 Use skills para tarefas repetitivas. Não use skills como substituto de arquitetura ou de documentação oficial.
 
 Uso recomendado:
 
-- `engineering-hygiene`: para manter mudanças pequenas, com contratos explícitos, validação proporcional e docs alinhados
-- `git-hygiene`: para revisar `git status`, separar escopo, stagear com intenção e sincronizar com remotos sem risco desnecessário
-- `local-runtime-triage`: para subir, diagnosticar e derrubar o stack local sem misturar problemas de porta, compose, Vite, TTS e IA local
+- `wordbridge-change-workflow`: para implementar, validar, documentar e publicar uma mudança comum
+- `wordbridge-refactor-slice`: para refatorações pequenas de backend ou frontend que preservam comportamento
+- `wordbridge-runtime-triage`: para subir, diagnosticar e derrubar o stack local sem misturar portas, Compose, Vite, TTS e IA local
+- `wordbridge-codex-readiness`: para auditar governança, skills, documentação, gates e setup do Codex
 
 ## MCP recomendado
 

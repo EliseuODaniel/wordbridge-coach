@@ -1,0 +1,4 @@
+interface:
+  display_name: "WordBridge Codex Readiness"
+  short_description: "Audit WordBridge governance and Codex readiness"
+  default_prompt: "Use $wordbridge-codex-readiness to audit this repository's Codex governance, skills, docs, validation gates, and environment guidance."

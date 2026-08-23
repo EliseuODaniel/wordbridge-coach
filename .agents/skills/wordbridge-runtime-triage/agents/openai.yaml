@@ -1,0 +1,4 @@
+interface:
+  display_name: "WordBridge Runtime Triage"
+  short_description: "Diagnose and clean the local WordBridge runtime"
+  default_prompt: "Use $wordbridge-runtime-triage to diagnose this WordBridge local runtime problem, verify the supported path, and clean up test processes."

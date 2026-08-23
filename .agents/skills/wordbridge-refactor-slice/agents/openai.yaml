@@ -1,0 +1,4 @@
+interface:
+  display_name: "WordBridge Refactor Slice"
+  short_description: "Refactor WordBridge in safe behavior-preserving slices"
+  default_prompt: "Use $wordbridge-refactor-slice to define and implement one testable WordBridge refactor slice without changing observable behavior."

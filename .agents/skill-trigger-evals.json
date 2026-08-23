@@ -1,0 +1,44 @@
+{
+  "skills": {
+    "wordbridge-change-workflow": {
+      "positive": [
+        "Implemente esta correção no WordBridge, rode a validação proporcional, alinhe os docs e prepare o handoff Git.",
+        "Faça esta pequena mudança end to end no backend e documente somente o comportamento afetado."
+      ],
+      "negative": [
+        "Separe StudySession em um hook sem mudar o comportamento.",
+        "Descubra por que o Compose não consegue subir a API local."
+      ]
+    },
+    "wordbridge-refactor-slice": {
+      "positive": [
+        "Extraia a lógica deste endpoint FastAPI em uma fatia pequena e preserve o contrato HTTP.",
+        "Simplifique este componente de sessão frontend sem alterar a jornada do usuário."
+      ],
+      "negative": [
+        "Atualize uma mensagem de erro e publique a correção.",
+        "Audite se as skills e AGENTS do WordBridge estão bem configuradas."
+      ]
+    },
+    "wordbridge-runtime-triage": {
+      "positive": [
+        "Diagnostique as portas e o Compose porque o frontend local não alcança a API.",
+        "Suba o perfil de áudio, valide o health check e limpe os processos depois do teste."
+      ],
+      "negative": [
+        "Refatore este serviço backend em uma fatia segura.",
+        "Revise a hierarquia de AGENTS.md do repositório."
+      ]
+    },
+    "wordbridge-codex-readiness": {
+      "positive": [
+        "Audite o setup Codex do WordBridge, suas skills, AGENTS, MCPs documentados e quality gates.",
+        "Reconcilie CODEX_SETUP com o runtime e verifique se as skills locais têm responsabilidades distintas."
+      ],
+      "negative": [
+        "Corrija este endpoint e execute o pytest direcionado.",
+        "Pare os containers e libere a porta 8000."
+      ]
+    }
+  }
+}

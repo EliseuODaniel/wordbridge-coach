@@ -1,0 +1,4 @@
+interface:
+  display_name: "WordBridge Change Workflow"
+  short_description: "Implement and publish one validated WordBridge change"
+  default_prompt: "Use $wordbridge-change-workflow to implement this WordBridge change with proportional validation, aligned docs, and a safe Git handoff."
