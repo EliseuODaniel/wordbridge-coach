@@ -77,7 +77,7 @@ const CardDisplay: React.FC<CardDisplayProps> = ({
             <div
               key={index}
               className={dotClass}
-              title={`Memory stage: ${card.memory_stage} (${filledDots}/4)`}
+              aria-label={`Memória: ${card.memory_stage} (${filledDots}/4)`}
             />
           );
         })}
@@ -117,19 +117,16 @@ const CardDisplay: React.FC<CardDisplayProps> = ({
             onClick={onPlayWordAudio}
             disabled={loadingAudio}
             className="btn btn-secondary min-h-10 px-3 text-xs"
-            title="Play word pronunciation"
             data-testid="audio-word-button"
-            aria-label="Play word pronunciation"
+            aria-label="Reproduzir pronúncia da palavra"
           >
             {loadingAudio ? (
               <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
-                Loading...
+                <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-current"></div>
+                Carregando…
               </>
             ) : (
-              <>
-                Ouvir palavra
-              </>
+              'Ouvir palavra'
             )}
           </button>
 
@@ -137,19 +134,16 @@ const CardDisplay: React.FC<CardDisplayProps> = ({
             onClick={onPlaySentenceAudio}
             disabled={loadingAudio}
             className="btn btn-secondary min-h-10 px-3 text-xs"
-            title="Play full sentence"
             data-testid="audio-sentence-button"
-            aria-label="Play sentence pronunciation"
+            aria-label="Reproduzir pronúncia da frase completa"
           >
             {loadingAudio ? (
               <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
-                Loading...
+                <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-current"></div>
+                Carregando…
               </>
             ) : (
-              <>
-                Ouvir frase
-              </>
+              'Ouvir frase'
             )}
           </button>
         </footer>

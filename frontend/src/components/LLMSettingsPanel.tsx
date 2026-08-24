@@ -1,18 +1,26 @@
 /**
- * LLM Settings Panel
- *
- * Allows users to select different models for Chat vs Teacher analysis.
- * Displays model profiles with metadata (VRAM, quality, speed tiers).
+ * Painel de configuração de modelos LLM — PT-BR, sobre o Modal da Fase A.
  */
+import React, { useEffect, useState } from 'react';
 
-import React, { useState, useEffect } from 'react';
 import { getApiErrorMessage } from '../services/apiErrors';
 import { llmProfilesApi, type LLMProfile } from '../services/apiLlmProfiles';
+import Modal from './ui/Modal';
 
 interface LLMSettingsPanelProps {
   userId?: string;
   isOpen: boolean;
   onClose: () => void;
+}
+
+function modelBenefitLabel(profile: LLMProfile): string {
+  // Traduz tiers crus para linguagem de benefício legível.
+  // Fallback: usa a descrição do backend se existir.
+  if (profile.description) return profile.description;
+  const parts: string[] = [];
+  if (profile.quality_tier) parts.push(`qualidade ${profile.quality_tier}`);
+  if (profile.speed_tier) parts.push(`velocidade ${profile.speed_tier}`);
+  return parts.join(' · ') || 'Modelo disponível';
 }
 
 export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOpen, onClose }) => {
@@ -24,186 +32,152 @@ export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOp
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Load profiles and preferences on mount
   useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
     const loadData = async () => {
       try {
         setLoading(true);
         setError(null);
-
-        // Load available profiles
         const profilesData = await llmProfilesApi.getProfiles(userId);
+        if (cancelled) return;
         setProfiles(profilesData.profiles);
-
-        // Load user preferences
         const prefsData = await llmProfilesApi.getMyPreferences(userId);
+        if (cancelled) return;
         setChatModel(prefsData.chat_model_profile);
         setTeacherModel(prefsData.teacher_model_profile);
-
       } catch (err) {
-        console.error('[LLM_SETTINGS] Failed to load data:', err);
-        setError(getApiErrorMessage(err, 'Failed to load LLM settings'));
+        if (!cancelled) setError(getApiErrorMessage(err, 'Não foi possível carregar as configurações.'));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-
-    if (isOpen) {
-      loadData();
-    }
+    loadData();
+    return () => { cancelled = true; };
   }, [isOpen, userId]);
 
-  // Save preferences
   const handleSave = async () => {
     try {
       setSaving(true);
       setError(null);
       setSuccessMessage(null);
-
-      await llmProfilesApi.updateMyPreferences({
-        chat_model_profile: chatModel,
-        teacher_model_profile: teacherModel,
-      }, userId);
-
-      setSuccessMessage('Model preferences saved successfully!');
-      setTimeout(() => setSuccessMessage(null), 3000);
-
+      await llmProfilesApi.updateMyPreferences(
+        { chat_model_profile: chatModel, teacher_model_profile: teacherModel },
+        userId
+      );
+      setSuccessMessage('Preferências salvas com sucesso!');
     } catch (err) {
-      console.error('[LLM_SETTINGS] Failed to save:', err);
-      setError(getApiErrorMessage(err, 'Failed to save preferences'));
+      setError(getApiErrorMessage(err, 'Não foi possível salvar as preferências.'));
     } finally {
       setSaving(false);
     }
   };
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    setSuccessMessage(null);
+    setError(null);
+    onClose();
+  };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-gray-800 rounded-xl shadow-xl border border-gray-700 p-6 max-w-2xl w-full mx-4">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-100">⚙️ LLM Settings</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-200 text-2xl leading-none"
-          >
-            ×
-          </button>
+    <Modal isOpen={isOpen} onClose={handleClose} title="Configurações de modelo">
+      {loading ? (
+        <div className="flex flex-col items-center py-8" role="status" aria-live="polite">
+          <div className="size-8 animate-spin rounded-full border-2 border-white/10 border-t-primary-400" aria-hidden="true" />
+          <p className="mt-3 text-sm text-gray-400">Carregando configurações…</p>
         </div>
-
-        {/* Loading state */}
-        {loading && (
-          <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-            <p className="mt-2 text-gray-400">Loading settings...</p>
-          </div>
-        )}
-
-        {/* Error state */}
-        {error && (
-          <div className="bg-red-900 bg-opacity-20 border border-red-700 text-red-200 px-4 py-3 rounded-lg mb-4">
-            {error}
-          </div>
-        )}
-
-        {/* Success message */}
-        {successMessage && (
-          <div className="bg-green-900 bg-opacity-20 border border-green-700 text-green-200 px-4 py-3 rounded-lg mb-4">
-            ✓ {successMessage}
-          </div>
-        )}
-
-        {/* Settings form */}
-        {!loading && (
-          <div className="space-y-6">
-            {/* Chat Model Selection */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                💬 Chat Model
-                <span className="ml-2 text-xs text-gray-400">Used for conversational responses</span>
-              </label>
-              <select
-                value={chatModel}
-                onChange={(e) => setChatModel(e.target.value)}
-                disabled={saving}
-                className="w-full px-4 py-2 bg-gray-700 text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 border border-gray-600 disabled:opacity-50"
-              >
-                {profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name} ({profile.quality_tier} quality, {profile.speed_tier} speed) - {profile.estimated_vram}
-                  </option>
-                ))}
-              </select>
-              {profiles.find(p => p.id === chatModel) && (
-                <p className="mt-1 text-xs text-gray-400">
-                  {profiles.find(p => p.id === chatModel)?.description}
-                </p>
-              )}
+      ) : (
+        <div className="space-y-5">
+          {error && (
+            <div className="rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-100" role="alert">
+              {error}
             </div>
+          )}
 
-            {/* Teacher Model Selection */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                👨‍🏫 Teacher Model
-                <span className="ml-2 text-xs text-gray-400">Used for grammar/corrections analysis</span>
-              </label>
-              <select
-                value={teacherModel}
-                onChange={(e) => setTeacherModel(e.target.value)}
-                disabled={saving}
-                className="w-full px-4 py-2 bg-gray-700 text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 border border-gray-600 disabled:opacity-50"
-              >
-                {profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name} ({profile.quality_tier} quality, {profile.speed_tier} speed) - {profile.estimated_vram}
-                  </option>
-                ))}
-              </select>
-              {profiles.find(p => p.id === teacherModel) && (
-                <p className="mt-1 text-xs text-gray-400">
-                  {profiles.find(p => p.id === teacherModel)?.description}
-                </p>
-              )}
+          {successMessage && (
+            <div className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100" role="status" aria-live="polite">
+              {successMessage}
             </div>
+          )}
 
-            {/* Info box */}
-            <div className="bg-blue-900 bg-opacity-20 border border-blue-700 text-blue-200 px-4 py-3 rounded-lg text-sm">
-              <p className="font-medium mb-1">💡 Tip:</p>
-              <ul className="list-disc list-inside space-y-1 text-xs">
-                <li><strong>Chat:</strong> Faster models = quicker responses</li>
-                <li><strong>Teacher:</strong> Higher quality = better grammar analysis</li>
-                <li>You can use different models for each!</li>
-              </ul>
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end gap-3 pt-4 border-t border-gray-700">
-              <button
-                onClick={onClose}
-                disabled={saving}
-                className="px-4 py-2 bg-gray-700 text-gray-300 rounded-lg hover:bg-gray-600 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center gap-2"
-              >
-                {saving ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    Saving...
-                  </>
-                ) : (
-                  'Save Preferences'
+          {profiles.length === 0 && !error ? (
+            <p className="py-6 text-center text-sm text-gray-400">Nenhum modelo disponível no momento.</p>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="llm-chat-model" className="mb-2 block text-sm font-medium text-gray-300">
+                  Modelo de conversa
+                  <span className="ml-2 text-xs font-normal text-gray-400">usado nas respostas do chat</span>
+                </label>
+                <select
+                  id="llm-chat-model"
+                  value={chatModel}
+                  onChange={(e) => setChatModel(e.target.value)}
+                  disabled={saving}
+                  className="input w-full"
+                >
+                  {profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </option>
+                  ))}
+                </select>
+                {profiles.find((p) => p.id === chatModel) && (
+                  <p className="mt-1.5 text-xs text-gray-400">{modelBenefitLabel(profiles.find((p) => p.id === chatModel)!)}</p>
                 )}
-              </button>
-            </div>
+              </div>
+
+              <div>
+                <label htmlFor="llm-teacher-model" className="mb-2 block text-sm font-medium text-gray-300">
+                  Modelo de correção
+                  <span className="ml-2 text-xs font-normal text-gray-400">usado na análise de gramática</span>
+                </label>
+                <select
+                  id="llm-teacher-model"
+                  value={teacherModel}
+                  onChange={(e) => setTeacherModel(e.target.value)}
+                  disabled={saving}
+                  className="input w-full"
+                >
+                  {profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </option>
+                  ))}
+                </select>
+                {profiles.find((p) => p.id === teacherModel) && (
+                  <p className="mt-1.5 text-xs text-gray-400">{modelBenefitLabel(profiles.find((p) => p.id === teacherModel)!)}</p>
+                )}
+              </div>
+
+              <div className="surface-soft p-3">
+                <p className="text-xs font-semibold text-gray-300">Dica</p>
+                <ul className="mt-1.5 list-inside list-disc space-y-1 text-xs leading-5 text-gray-400">
+                  <li>Modelos mais rápidos respondem com menor latência no chat.</li>
+                  <li>Modelos de maior qualidade analisam gramática com mais precisão.</li>
+                  <li>Você pode usar modelos diferentes para cada função.</li>
+                </ul>
+              </div>
+            </>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-white/[0.07] pt-4">
+            <button type="button" onClick={handleClose} disabled={saving} className="btn btn-secondary">
+              Cancelar
+            </button>
+            <button type="button" onClick={handleSave} disabled={saving || loading || profiles.length === 0} className="btn btn-primary">
+              {saving ? (
+                <>
+                  <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                  Salvando…
+                </>
+              ) : (
+                'Salvar preferências'
+              )}
+            </button>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Modal>
   );
 };

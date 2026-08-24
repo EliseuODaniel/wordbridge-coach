@@ -2,15 +2,15 @@ import { statsService } from '../services/stats';
 import type { ProfileStats } from './ProfileCard';
 
 export const TARGET_LANGUAGES = [
-  { code: 'en', name: 'English', flag: 'EN' },
-  { code: 'fr', name: 'Français', flag: 'FR' },
+  { code: 'en', name: 'Inglês', flag: 'EN' },
+  { code: 'fr', name: 'Francês', flag: 'FR' },
 ];
 
 export const NATIVE_LANGUAGES = [
   { code: 'pt', name: 'Português', flag: 'PT' },
-  { code: 'es', name: 'Español', flag: 'ES' },
-  { code: 'fr', name: 'Français', flag: 'FR' },
-  { code: 'en', name: 'English', flag: 'EN' },
+  { code: 'es', name: 'Espanhol', flag: 'ES' },
+  { code: 'fr', name: 'Francês', flag: 'FR' },
+  { code: 'en', name: 'Inglês', flag: 'EN' },
 ];
 
 export const VOCABULARY_GOALS = [

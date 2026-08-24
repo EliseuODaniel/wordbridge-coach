@@ -21,7 +21,7 @@ const AppBrand: React.FC<AppBrandProps> = ({ compact = false, className = '' }) 
         WordBridge
       </span>
       <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-gray-400">
-        language coach
+        treinador de idiomas
       </span>
     </span>
   </div>

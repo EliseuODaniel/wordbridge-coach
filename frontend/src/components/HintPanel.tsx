@@ -89,19 +89,17 @@ const HintPanel: React.FC<HintPanelProps> = ({
         </div>
       )}
 
-      {/* Level 4: Word Translation */}
       {showWordTranslation && (
         <div className="max-w-48 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.06] px-3 py-2">
-          <div className="text-[10px] text-cyan-200/70">Palavra em PT</div>
-          <div className="truncate text-xs text-gray-200">{wordTranslationPt || <span className="italic text-gray-500">Indisponível</span>}</div>
+          <div className="text-[10px] text-cyan-200/70">Palavra em português</div>
+          <div className="line-clamp-2 break-words text-xs leading-5 text-gray-200">{wordTranslationPt || <span className="italic text-gray-500">Indisponível</span>}</div>
         </div>
       )}
 
-      {/* Level 5: Sentence Translation */}
       {showSentenceTranslation && (
         <div className="max-w-72 rounded-xl border border-orange-400/15 bg-orange-400/[0.06] px-3 py-2">
-          <div className="text-[10px] text-orange-200/70">Frase em PT</div>
-          <div className="truncate text-xs text-gray-200">{sentenceTranslationPt || <span className="italic text-gray-500">Indisponível</span>}</div>
+          <div className="text-[10px] text-orange-200/70">Frase em português</div>
+          <div className="line-clamp-2 break-words text-xs leading-5 text-gray-200">{sentenceTranslationPt || <span className="italic text-gray-500">Indisponível</span>}</div>
         </div>
       )}
 

@@ -8,7 +8,7 @@ test.describe('User Profile Management', () => {
   test('displays profile selection screen', async ({ page }) => {
     // Check main elements using data-testid when available
     await expect(page.getByText('WordBridge', { exact: true })).toBeVisible();
-    await expect(page.getByText('language coach', { exact: true })).toBeVisible();
+    await expect(page.getByText('treinador de idiomas', { exact: true })).toBeVisible();
     await expect(page.locator('h1')).toContainText('Faça cada palavra encontrar o seu lugar.');
     await expect(page.getByText('Vocabulário, contexto e conversação em uma experiência local')).toBeVisible();
     await expect(page.locator('h2')).toContainText('Escolha seu perfil');

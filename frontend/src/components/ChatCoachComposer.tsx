@@ -45,11 +45,11 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
 
           {ghostSuggestion && (
             <div className="absolute bottom-3 left-4 pointer-events-none">
-              <span className="text-gray-500 text-sm">
+              <span className="text-sm text-gray-500">
                 {draftText}
                 <span className="text-gray-600">
                   {ghostSuggestion}
-                  <span className="text-xs ml-2">(Tab to accept)</span>
+                  <span className="ml-2 text-xs">(Tab para aceitar)</span>
                 </span>
               </span>
             </div>
