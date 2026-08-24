@@ -14,9 +14,13 @@ interface UseStudySessionResult {
   stats: StatsData | null;
   settings: SettingsData | null;
   refreshTrigger: number;
+  loadError: string | null;
+  submitError: string | null;
   handlePlaySentenceAudio: () => Promise<void>;
   handlePlayWordAudio: () => Promise<void>;
   handleSubmit: (answer: string) => Promise<void>;
+  handleRetryLoad: () => void;
+  clearSubmitError: () => void;
 }
 
 export const useStudySession = (userId?: string): UseStudySessionResult => {
@@ -29,6 +33,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
   const [stats, setStats] = useState<StatsData | null>(null);
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [userHasInteracted, setUserHasInteracted] = useState(false);
   const nextCardTimeoutRef = useRef<number | null>(null);
   const retryLoadTimeoutRef = useRef<number | null>(null);
@@ -95,8 +101,10 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
     try {
       setCurrentCard(null);
+      setLoadError(null);
       setIsSubmitting(true);
       setFeedback(null);
+      setSubmitError(null);
       setAttempts(0);
       setStartTime(Date.now());
 
@@ -107,7 +115,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       }
 
       setCurrentCard(card);
-    } catch {
+    } catch (error) {
       if (retryCount < maxRetries) {
         const delay = baseDelay * Math.pow(2, retryCount);
         clearPendingRetryTimeout();
@@ -118,6 +126,9 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
         return;
       }
 
+      const status = getApiErrorStatus(error);
+      const message = getApiErrorMessage(error, 'Não foi possível carregar a atividade.');
+      setLoadError(status ? `Erro ${status}: ${message}` : message);
       setCurrentCard(null);
     } finally {
       setIsSubmitting(false);
@@ -138,6 +149,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     }
 
     try {
+      setSubmitError(null);
       setIsSubmitting(true);
       const responseTime = Date.now() - startTime;
 
@@ -167,16 +179,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       }
     } catch (error) {
       const status = getApiErrorStatus(error);
-      const errorMessage = getApiErrorMessage(error, 'Erro ao enviar a resposta');
-
-      setFeedback({
-        correct: false,
-        correct_answer: status ? `Erro ${status}: ${errorMessage}` : `Erro: ${errorMessage}`,
-        sentence_full: currentCard.sentence || '',
-        quality: 0,
-        next_review_at: new Date().toISOString(),
-      });
-
+      const errorMessage = getApiErrorMessage(error, 'Não foi possível enviar a resposta. Tente novamente.');
+      setSubmitError(status ? `Erro ${status}: ${errorMessage}` : errorMessage);
       clearPendingNextCardTimeout();
     } finally {
       setIsSubmitting(false);
@@ -230,6 +234,13 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     };
   }, [clearPendingNextCardTimeout, clearPendingRetryTimeout, loadNextCard, loadSettings, loadStats]);
 
+  const handleRetryLoad = useCallback(() => {
+    setLoadError(null);
+    loadNextCard();
+  }, [loadNextCard]);
+
+  const clearSubmitError = useCallback(() => setSubmitError(null), []);
+
   return {
     attempts,
     currentCard,
@@ -239,8 +250,12 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     stats,
     settings,
     refreshTrigger,
+    loadError,
+    submitError,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
     handleSubmit,
+    handleRetryLoad,
+    clearSubmitError,
   };
 };

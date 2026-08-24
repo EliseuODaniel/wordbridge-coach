@@ -11,6 +11,9 @@ import CompetencyPanel from './CompetencyPanel';
 import ContentContextBadges from './ContentContextBadges';
 import { useStudySession } from './useStudySession';
 import SessionHeader from './SessionHeader';
+import ErrorState from './ui/ErrorState';
+import EmptyState from './ui/EmptyState';
+import { LoadingState } from './ui/LoadingState';
 import type { TrainingMode } from './trainingModes';
 
 interface StudySessionProps {
@@ -26,12 +29,16 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
     feedback,
     isSubmitting,
     loadingAudio,
+    loadError,
     stats,
     settings,
     refreshTrigger,
+    submitError,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
+    handleRetryLoad,
     handleSubmit,
+    clearSubmitError,
   } = useStudySession(userId);
 
   
@@ -52,7 +59,13 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
           />
         )}
 
-        {currentCard ? (
+        {loadError ? (
+          <ErrorState
+            title="Não foi possível carregar a atividade"
+            description={loadError}
+            onRetry={handleRetryLoad}
+          />
+        ) : currentCard ? (
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
             <section className="space-y-5">
               <CardDisplay
@@ -75,6 +88,15 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
                   cardId={currentCard?.card_id}
                 />
               </div>
+              {submitError && (
+                <div role="alert" className="flex items-center gap-3 rounded-2xl border border-red-400/25 bg-red-400/10 p-4">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-red-400/15 font-bold text-red-200">!</span>
+                  <p className="min-w-0 flex-1 text-sm text-red-100">{submitError}</p>
+                  <button type="button" onClick={clearSubmitError} className="btn btn-secondary min-h-9 shrink-0 px-3 text-xs">
+                    Dispensar
+                  </button>
+                </div>
+              )}
               {feedback && (
                 <FeedbackMessage
                   feedback={{ correct: feedback.correct, correctAnswer: feedback.correct_answer, sentenceFull: feedback.sentence_full, quality: feedback.quality, nextReview: feedback.next_review_at }}
@@ -90,16 +112,13 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
               <ContentContextBadges context={currentCard.content_context} />
             </aside>
           </div>
+        ) : isSubmitting ? (
+          <LoadingState label="Preparando a próxima atividade…" />
         ) : (
-          <div className="surface-panel py-20 text-center">
-            <div className="mx-auto mb-5 size-11 animate-spin rounded-full border-2 border-white/10 border-t-primary-400" />
-            <p className="text-gray-300">
-              {isSubmitting ? 'Preparando a próxima atividade…' : 'Nenhuma atividade disponível agora.'}
-            </p>
-            {isSubmitting && (
-              <p className="mt-2 text-sm text-gray-500">Consultando seu progresso…</p>
-            )}
-          </div>
+          <EmptyState
+            title="Nenhuma atividade disponível"
+            description="Volte mais tarde ou troque de modo para continuar praticando."
+          />
         )}
 
         <div data-testid="insights-container">

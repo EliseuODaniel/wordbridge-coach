@@ -1,11 +1,13 @@
 /** Main App Component */
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import StudySession from './components/StudySession';
 import LingvistSession from './components/LingvistSession';
 import ChatCoachSession from './components/ChatCoachSession';
 import UserSelection from './components/UserSelection';
+import ConnectionBanner from './components/ConnectionBanner';
 import type { TrainingMode } from './components/trainingModes';
+import { healthApi } from './services/apiHealth';
 import './index.css';
 
 function getInitialTrainingMode(): TrainingMode {
@@ -26,9 +28,21 @@ function getInitialTrainingMode(): TrainingMode {
 function App() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<TrainingMode>(getInitialTrainingMode);
+  const [apiOffline, setApiOffline] = useState(false);
 
-  // API health is checked implicitly by downstream requests; no log needed here.
-  // Connection status is surfaced by a dedicated banner (Fase D3).
+  const checkHealth = useCallback(async () => {
+    try {
+      await healthApi.checkHealth();
+      setApiOffline(false);
+    } catch {
+      setApiOffline(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch de saúde na montagem; setState é assíncrono
+    checkHealth();
+  }, [checkHealth]);
 
   const handleUserSelected = (userId: string) => {
     setSelectedUserId(userId);
@@ -45,6 +59,7 @@ function App() {
 
   return (
     <div className="App app-frame">
+      <ConnectionBanner hasError={apiOffline} onRetry={checkHealth} />
       {!selectedUserId ? (
         <UserSelection
           onUserSelected={handleUserSelected}

@@ -19,7 +19,7 @@ const CompetencyPanel = ({ competency }: CompetencyPanelProps) => {
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-500">Competência {competency.framework_level}</div>
-        <div className="truncate text-sm font-semibold text-gray-100">{competency.name}</div>
+        <div className="line-clamp-2 break-words text-sm font-semibold leading-snug text-gray-100">{competency.name}</div>
       </div>
       <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-primary-200">{Math.round(competency.mastery_probability * 100)}%</span>
       <InfoTooltip label="Detalhes da competência">
