@@ -54,6 +54,8 @@ PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433
 
 O spec `tests/e2e/tests/chat-coach.spec.ts` deve aguardar explicitamente a bolha persistida do aluno, uma bolha não vazia do assistente e `teacher-analysis` na lateral. Apenas encontrar o texto digitado na página não prova entrega, pois o mesmo conteúdo também aparece no editor e no preview de feedback.
 
+O contrato OpenCode também simula uma primeira resposta estruturada `incomplete` e exige sucesso na segunda e última tentativa; não devem existir retries ilimitados nem retry de erros 4xx permanentes.
+
 No smoke histórico do runtime `llama.cpp`, a primeira execução após o rebuild entregou o primeiro token em 3,82 s (limite de 5 s). Com os serviços aquecidos, uma mensagem digitada a 20 ms por tecla, seguida por 800 ms de pausa, produziu um único `draft_feedback`, primeiro token em 143 ms e `assistant_done` em 586 ms. Esses números não são baseline do OpenCode. O cenário anterior à correção acumulava aproximadamente 3 min 45 s de fila.
 
 ## Objetivo

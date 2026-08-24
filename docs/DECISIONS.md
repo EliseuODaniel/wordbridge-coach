@@ -2331,8 +2331,10 @@ O caminho de LLM real dependia de três serviços `llama.cpp`, modelos GGUF, CUD
 - montar a chave no container como um único arquivo somente leitura, mantendo o segredo fora de `.env`, logs e configuração renderizada
 - preservar `mock` sem rede como default e `llama.cpp` como alternativa local legada
 - usar o Spark também no feedback multidimensional durante a digitação, substituindo a parte correspondente da decisão de 2026-08-14 que restringia essa fase ao LanguageTool
+- exigir scores separados de gramática, ortografia, sintaxe, naturalidade e alinhamento; nenhuma dimensão visual pode usar valor constante como se fosse inferência
 - produzir a sugestão fantasma junto da microavaliação, aplicar backpressure latest-only no cliente e reutilizar o payload cacheado no autocomplete, mantendo uma chamada por rascunho estável
 - tratar microavaliação e autocomplete como trabalho cancelável; `user_message` interrompe esse trabalho e sempre recebe prioridade no mesmo WebSocket
+- repetir saída estruturada no máximo uma vez quando houver falha transitória ou `incomplete`, sem esconder erros permanentes de autenticação/contrato e sem misturar streaming parcial com mock
 
 ### Evidência e impacto
 

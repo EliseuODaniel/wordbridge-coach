@@ -11,6 +11,7 @@ def _evaluation(*, draft: str, issues: list[dict], grammar_score: float = 75) ->
     return {
         "grammar_score": grammar_score,
         "spelling_score": 100,
+        "syntax_score": grammar_score,
         "naturalness_score": 90,
         "lesson_alignment_score": 95,
         "top_issues": issues,

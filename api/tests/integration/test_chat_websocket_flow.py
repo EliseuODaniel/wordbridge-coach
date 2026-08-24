@@ -20,6 +20,7 @@ class FakeChatProvider:
         return {
             "spelling_score": 95,
             "grammar_score": 70,
+            "syntax_score": 76,
             "lesson_alignment_score": 88,
             "naturalness_score": 82,
             "top_issues": [

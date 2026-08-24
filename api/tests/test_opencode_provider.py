@@ -192,6 +192,69 @@ def test_teacher_analysis_uses_responses_json_schema_without_tools():
     assert "tools" not in payload
 
 
+def test_structured_output_retries_one_incomplete_response():
+    call_count = 0
+    structured_output = {
+        "grammar_score": 72,
+        "spelling_score": 98,
+        "syntax_score": 80,
+        "naturalness_score": 78,
+        "lesson_alignment_score": 91,
+        "top_issues": [],
+        "suggested_next_words": ["to school"],
+        "ghost_suggestion": "to school",
+        "micro_tip": "Revise o tempo verbal.",
+        "self_check_prompt": "Qual tempo combina com ontem?",
+        "encouragement": "A ideia está clara.",
+        "topic": "daily life",
+        "intent": "past experience",
+        "rewrite": "I went to school yesterday.",
+    }
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return httpx.Response(200, json={"status": "incomplete", "output": []})
+        return httpx.Response(
+            200,
+            json={
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {"type": "output_text", "text": json.dumps(structured_output)}
+                        ],
+                    }
+                ],
+            },
+        )
+
+    async def run():
+        provider = OpenCodeLLMProvider(
+            "test-key",
+            transport=httpx.MockTransport(handler),
+            fallback_to_mock=False,
+        )
+        try:
+            return await provider.micro_eval(
+                context="",
+                lesson_frame={},
+                draft="I go yesterday.",
+                student_profile={
+                    "target_language": "English",
+                    "feedback_language": "Portuguese",
+                },
+            )
+        finally:
+            await provider.close()
+
+    result = asyncio.run(run())
+    assert call_count == 2
+    assert result["syntax_score"] == 80
+
+
 def test_provider_restricts_tiers_and_models_to_the_muse_contract():
     with pytest.raises(ValueError, match="must be 'zen' or 'go'"):
         OpenCodeLLMProvider("test-key", tier="other")

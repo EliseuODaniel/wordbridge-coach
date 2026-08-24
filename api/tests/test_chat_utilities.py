@@ -454,6 +454,7 @@ def test_freeze_user_message_feedback_sends_snapshot_payload():
             return {
                 "spelling_score": 95,
                 "grammar_score": 90,
+                "syntax_score": 92,
                 "lesson_alignment_score": 88,
                 "naturalness_score": 85,
                 "top_issues": [],

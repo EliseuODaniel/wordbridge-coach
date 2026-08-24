@@ -197,6 +197,7 @@ async def test_llamacpp_provider_micro_eval_uses_structured_output():
                                 {
                                     "grammar_score": 84,
                                     "spelling_score": 96,
+                                    "syntax_score": 80,
                                     "naturalness_score": 78,
                                     "lesson_alignment_score": 88,
                                     "top_issues": [
@@ -237,6 +238,7 @@ async def test_llamacpp_provider_micro_eval_uses_structured_output():
     )
 
     assert result["grammar_score"] == 84
+    assert result["syntax_score"] == 80
     assert result["top_issues"][0]["highlight_text"] == "go"
     assert result["self_check_prompt"] is not None
 

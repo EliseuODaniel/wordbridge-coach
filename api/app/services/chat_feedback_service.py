@@ -164,7 +164,7 @@ def build_draft_feedback(
     bar_score_raw = (
         eval_result["spelling_score"] * 0.20
         + eval_result["grammar_score"] * 0.25
-        + 100 * 0.10
+        + eval_result["syntax_score"] * 0.10
         + eval_result["lesson_alignment_score"] * 0.30
         + eval_result["naturalness_score"] * 0.15
     )
@@ -224,7 +224,7 @@ def build_draft_feedback(
         bar_score_components={
             "spelling": eval_result["spelling_score"],
             "grammar": eval_result["grammar_score"],
-            "syntax": 100.0,
+            "syntax": eval_result["syntax_score"],
             "lesson_alignment": eval_result["lesson_alignment_score"],
             "naturalness": eval_result["naturalness_score"],
         },
@@ -254,12 +254,14 @@ def build_realtime_draft_evaluation(
     """Build bounded live feedback without occupying the generative LLM."""
     issues = grammar_issues[:3]
     spelling_count = sum(issue.get("category") == "spelling" for issue in issues)
-    grammar_count = sum(issue.get("category") in {"grammar", "syntax"} for issue in issues)
+    grammar_count = sum(issue.get("category") == "grammar" for issue in issues)
+    syntax_count = sum(issue.get("category") == "syntax" for issue in issues)
     style_count = sum(issue.get("category") == "style" for issue in issues)
 
     return {
         "spelling_score": max(0.0, 100.0 - spelling_count * 20.0),
         "grammar_score": max(0.0, 100.0 - grammar_count * 20.0),
+        "syntax_score": max(0.0, 100.0 - syntax_count * 20.0),
         "lesson_alignment_score": 100.0,
         "naturalness_score": max(0.0, 100.0 - style_count * 10.0),
         "top_issues": issues,

@@ -62,6 +62,7 @@ class LLMProvider(ABC):
             Dict with:
             - grammar_score (0-100)
             - spelling_score (0-100)
+            - syntax_score (0-100)
             - naturalness_score (0-100)
             - lesson_alignment_score (0-100)
             - top_issues (list of issue dicts)

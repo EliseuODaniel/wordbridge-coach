@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any, AsyncGenerator
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.llm.mock_provider import MockLLMProvider
 from app.llm.pedagogical_tasks import (
@@ -37,6 +38,7 @@ _MAX_INPUT_CHARS = 50_000
 _MIN_CHAT_OUTPUT_TOKENS = 4_096
 _MIN_STRUCTURED_OUTPUT_TOKENS = 4_096
 _MAX_OUTPUT_TOKENS = 4_096
+_STRUCTURED_MAX_ATTEMPTS = 2
 
 
 class OpenCodeLLMProvider(LLMProvider):
@@ -227,10 +229,38 @@ class OpenCodeLLMProvider(LLMProvider):
                 },
             }
         )
-        response = await self.client.post(self.responses_url, json=payload)
-        response.raise_for_status()
-        content = self._response_text(response.json())
-        return response_model.model_validate(json.loads(content)).model_dump()
+        for attempt in range(_STRUCTURED_MAX_ATTEMPTS):
+            try:
+                response = await self.client.post(self.responses_url, json=payload)
+                response.raise_for_status()
+                content = self._response_text(response.json())
+                return response_model.model_validate(json.loads(content)).model_dump()
+            except httpx.HTTPStatusError as error:
+                status = error.response.status_code
+                retryable = status in {408, 429} or status >= 500
+                if not retryable or attempt + 1 >= _STRUCTURED_MAX_ATTEMPTS:
+                    raise
+                logger.warning(
+                    "OpenCode structured request returned HTTP %s; retrying once",
+                    status,
+                )
+            except (
+                httpx.TimeoutException,
+                httpx.NetworkError,
+                json.JSONDecodeError,
+                ValidationError,
+                RuntimeError,
+                ValueError,
+            ) as error:
+                if attempt + 1 >= _STRUCTURED_MAX_ATTEMPTS:
+                    raise
+                logger.warning(
+                    "OpenCode structured request failed with %s; retrying once",
+                    type(error).__name__,
+                )
+            await asyncio.sleep(0.25)
+
+        raise RuntimeError("OpenCode structured request exhausted its retry budget")
 
     async def micro_eval(
         self,

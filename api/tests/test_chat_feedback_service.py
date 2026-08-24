@@ -48,6 +48,7 @@ def test_build_draft_feedback_generates_micro_tip_when_no_issues():
         eval_result={
             "spelling_score": 95,
             "grammar_score": 90,
+            "syntax_score": 86,
             "lesson_alignment_score": 88,
             "naturalness_score": 84,
             "top_issues": [],
@@ -84,6 +85,7 @@ def test_evaluate_draft_feedback_combines_muse_dimensions_with_language_tool(mon
             return {
                 "spelling_score": 96,
                 "grammar_score": 72,
+                "syntax_score": 81,
                 "lesson_alignment_score": 91,
                 "naturalness_score": 78,
                 "top_issues": [
@@ -141,6 +143,7 @@ def test_evaluate_draft_feedback_combines_muse_dimensions_with_language_tool(mon
     assert payload["issues"][0]["highlight_spans"] == [{"start": 2, "end": 4}]
     assert payload["issues"][1]["category"] == "style"
     assert payload["bar_score_components"]["grammar"] == 72.0
+    assert payload["bar_score_components"]["syntax"] == 81.0
     assert payload["bar_score_components"]["naturalness"] == 78.0
     assert payload["lesson_alignment_score"] == 91.0
     assert payload["ghost_suggestion"] == "to the market"
@@ -159,6 +162,7 @@ def test_build_realtime_draft_evaluation_is_bounded_and_deterministic():
     assert len(result["top_issues"]) == 3
     assert result["grammar_score"] == 80.0
     assert result["spelling_score"] == 80.0
+    assert result["syntax_score"] == 100.0
     assert result["naturalness_score"] == 90.0
     assert result["topic"] == "travel"
     assert result["intent"] == "share"
@@ -170,6 +174,7 @@ def test_freeze_user_message_feedback_sends_snapshot_payload():
             return {
                 "spelling_score": 95,
                 "grammar_score": 90,
+                "syntax_score": 92,
                 "lesson_alignment_score": 88,
                 "naturalness_score": 85,
                 "top_issues": [],

@@ -15,7 +15,9 @@ O stack padrão usa `CHAT_LLM_PROVIDER=mock`: não abre conexão com provedores 
 
 O provider usa Responses API com streaming SSE e JSON Schema para toda a tutoria generativa: análise multidimensional do rascunho, sugestão fantasma, resposta conversacional e análise pós-turno. Como o Muse pode consumir mais de 2.048 tokens internos antes de produzir texto, o adaptador reserva 4.096 tokens de saída, que também é o teto atual.
 
-A microavaliação do Spark retorna em uma única chamada gramática, ortografia, naturalidade, alinhamento com a aula, até três problemas concretos, dica cognitiva, pergunta metacognitiva, incentivo, rewrite e sugestão fantasma. O frontend mantém no máximo uma análise em voo e substitui a fila pelo rascunho mais recente; o autocomplete reaproveita o resultado cacheado. Ao enviar, timers pendentes são limpos e a API cancela a análise efêmera em voo para priorizar a resposta da tutora. Isso evita repetir o antigo padrão de uma chamada por tecla ou deixar o turno preso atrás do feedback lateral.
+Saídas estruturadas têm no máximo duas tentativas. A única repetição aceita cobre timeout, falha de rede, HTTP 408/429/5xx, resposta `incomplete` ou conteúdo/schema inválido; autenticação, permissão e demais erros 4xx falham imediatamente. Streaming parcial nunca é misturado com resposta mock.
+
+A microavaliação do Spark retorna em uma única chamada gramática, ortografia, sintaxe, naturalidade, alinhamento com a aula, até três problemas concretos, dica cognitiva, pergunta metacognitiva, incentivo, rewrite e sugestão fantasma. As cinco barras usam os scores reais do schema; sintaxe não é mais um `100` fixo. O frontend mantém no máximo uma análise em voo e substitui a fila pelo rascunho mais recente; o autocomplete reaproveita o resultado cacheado. Ao enviar, timers pendentes são limpos e a API cancela a análise efêmera em voo para priorizar a resposta da tutora. Isso evita repetir o antigo padrão de uma chamada por tecla ou deixar o turno preso atrás do feedback lateral.
 
 ### Fronteira de dados e privacidade
 

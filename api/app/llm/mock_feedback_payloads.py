@@ -191,11 +191,13 @@ async def micro_eval(
         spelling_score = 70 + (rng.randint(0, 99) % 30)  # 70-100
         naturalness_score = 40 + (rng.randint(0, 99) % 40)  # 40-80
         lesson_alignment_score = 50 + (rng.randint(0, 99) % 40)  # 50-90
+        syntax_score = 45 + (rng.randint(0, 99) % 30)  # 45-75
     else:
         grammar_score = 80 + (rng.randint(0, 99) % 20)  # 80-100 (good)
         spelling_score = 85 + (rng.randint(0, 99) % 15)  # 85-100
         naturalness_score = 70 + (rng.randint(0, 99) % 30)  # 70-100
         lesson_alignment_score = 70 + (rng.randint(0, 99) % 30)  # 70-100
+        syntax_score = 82 + (rng.randint(0, 99) % 18)  # 82-100
 
     # Generate issues from detected_errors in analysis
     issues = []
@@ -269,6 +271,7 @@ async def micro_eval(
     return {
         "grammar_score": float(grammar_score),
         "spelling_score": float(spelling_score),
+        "syntax_score": float(syntax_score),
         "naturalness_score": float(naturalness_score),
         "lesson_alignment_score": float(lesson_alignment_score),
         "top_issues": issues[:3],  # Max 3 issues
