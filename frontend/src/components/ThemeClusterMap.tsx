@@ -1,9 +1,11 @@
-/** Theme Cluster Map Component */
+/** Mapa de temas por desempenho — lista honesta, sem artifícios visuais. */
+import React, { useEffect, useState } from 'react';
 
-import React, { useState, useEffect } from 'react';
 import { insightsApi, type ThemePerformanceResponse } from '../services/apiInsights';
 import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from '../services/apiErrors';
 import { withRetry } from '../utils/apiUtils';
+import { Skeleton } from './ui/LoadingState';
+import InfoTooltip from './InfoTooltip';
 
 interface ThemeClusterMapProps {
   userId: string;
@@ -16,50 +18,44 @@ const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigge
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [retryKey, setRetryKey] = useState(0);
+
   useEffect(() => {
+    let cancelled = false;
     const fetchThemes = async () => {
       setLoading(true);
       setError(null);
-
       try {
-        const themesData = await withRetry(
-          () => insightsApi.getUserThemes(userId),
-          { maxRetries: 2, baseDelay: 1000 }
-        );
-        setThemes(themesData);
+        const data = await withRetry(() => insightsApi.getUserThemes(userId), {
+          maxRetries: 2,
+          baseDelay: 1000,
+        });
+        if (!cancelled) setThemes(data);
       } catch (err) {
-        console.error('Error fetching theme performance after retries:', err);
+        if (cancelled) return;
         const status = getApiErrorStatus(err);
         const code = getApiErrorCode(err);
-        const message = getApiErrorMessage(err, 'Unknown error');
-
-        if (status === 404) {
-          setError('No theme data available yet');
-        } else if (typeof status === 'number' && status >= 500) {
-          setError('Server temporarily unavailable - please refresh');
-        } else if (code === 'NETWORK_ERROR' || message.includes('Network Error')) {
-          setError('Network error - check your connection');
-        } else {
-          setError(`Error: ${message}`);
-        }
+        const message = getApiErrorMessage(err, 'Erro desconhecido');
+        if (status === 404) setError('Ainda não há dados de temas.');
+        else if (typeof status === 'number' && status >= 500) setError('Servidor temporariamente indisponível. Tente novamente.');
+        else if (code === 'NETWORK_ERROR' || message.includes('Network Error')) setError('Erro de rede — verifique a conexão.');
+        else setError(message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-
     fetchThemes();
-  }, [userId, refreshTrigger]);
+    return () => { cancelled = true; };
+  }, [userId, refreshTrigger, retryKey]);
 
   if (loading) {
     return (
-      <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-        <div className="animate-pulse">
-          <div className="h-4 bg-gray-700 rounded w-3/4 mb-3"></div>
-          <div className="space-y-2">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="h-12 bg-gray-700 rounded"></div>
-            ))}
-          </div>
+      <div className={`surface-soft p-4 ${className}`} aria-busy="true" aria-label="Carregando temas">
+        <div className="mb-3 h-4 w-3/4 animate-pulse rounded bg-white/[0.06]" />
+        <div className="space-y-2">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
         </div>
       </div>
     );
@@ -67,98 +63,113 @@ const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigge
 
   if (error) {
     return (
-      <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-        <h3 className="text-sm font-medium text-gray-300 mb-2">Performance by Theme</h3>
-        <div className="text-gray-500 text-sm">
-          {error}
+      <div className={`surface-soft p-4 ${className}`} role="alert" data-testid="theme-performance">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-200">Desempenho por tema</h3>
+          <InfoTooltip label="Sobre este painel">Cada tema mostra sua precisão média nas últimas sessões.</InfoTooltip>
         </div>
+        <p className="text-sm text-red-200">{error}</p>
+        <button type="button" onClick={() => setRetryKey((k) => k + 1)} className="btn btn-secondary mt-3 min-h-9 text-xs">
+          Tentar novamente
+        </button>
       </div>
     );
   }
 
   if (themes.length === 0) {
     return (
-      <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-        <h3 className="text-sm font-medium text-gray-300 mb-2">Performance by Theme</h3>
-        <div className="text-gray-500 text-sm">
-          No theme data available yet. Keep practicing to see your performance by word themes!
-        </div>
+      <div className={`surface-soft p-4 ${className}`} data-testid="theme-performance">
+        <h3 className="text-sm font-semibold text-gray-200">Desempenho por tema</h3>
+        <p className="mt-2 text-sm leading-6 text-gray-400">Ainda não há dados de temas. Continue praticando para ver seu desempenho por tema aqui.</p>
       </div>
     );
   }
 
-  // Sort themes by accuracy (worst first) for better visibility
   const sortedThemes = [...themes].sort((a, b) => a.accuracy - b.accuracy);
 
-  const getAccuracyColor = (accuracy: number) => {
-    if (accuracy >= 0.8) return 'bg-green-500';
-    if (accuracy >= 0.6) return 'bg-yellow-500';
+  // Fill color (solid) + track is always bg-white/[0.07]
+  const getFillColor = (accuracy: number) => {
+    if (accuracy >= 0.8) return 'bg-emerald-500';
+    if (accuracy >= 0.6) return 'bg-amber-400';
     if (accuracy >= 0.4) return 'bg-orange-500';
     return 'bg-red-500';
   };
 
-  
-  return (
-    <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-      <h3 className="text-sm font-medium text-gray-300 mb-3">Performance by Theme</h3>
+  const getDotColor = (accuracy: number) => {
+    if (accuracy >= 0.8) return 'bg-emerald-500';
+    if (accuracy >= 0.6) return 'bg-amber-400';
+    if (accuracy >= 0.4) return 'bg-orange-500';
+    return 'bg-red-500';
+  };
 
-      {/* Simple list-based visualization */}
-      <div className="space-y-2">
+  // Text alternatives for screen readers
+  const summary = sortedThemes.map((t) => `${t.name}: ${(t.accuracy * 100).toFixed(0)}% (${t.attempts} tentativas)`).join('; ');
+
+  return (
+    <div className={`surface-soft p-4 ${className}`} data-testid="theme-performance">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-gray-200">Desempenho por tema</h3>
+        <InfoTooltip label="Sobre este painel">Ordenado do tema com menor precisão para o maior.</InfoTooltip>
+      </div>
+
+      <div
+        role="img"
+        aria-label={`Desempenho por tema: ${summary}`}
+        className="space-y-2.5"
+      >
         {sortedThemes.map((theme) => (
-          <div key={theme.theme_id} className="flex items-center space-x-3">
-            {/* Theme name */}
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium text-gray-200 truncate">
-                {theme.name}
-              </div>
+          <div key={theme.theme_id} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium text-gray-200">{theme.name}</div>
               <div className="text-xs text-gray-400">
-                {theme.attempts} attempts • {Math.round(theme.avg_response_time_ms / 1000)}s avg
+                {theme.attempts} tentativas · {(theme.avg_response_time_ms / 1000).toFixed(1)}s em média
               </div>
             </div>
 
-            {/* Accuracy indicator */}
-            <div className="flex items-center space-x-2">
-              <div className="text-sm font-medium text-gray-300">
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="min-w-9 text-right text-sm font-semibold tabular-nums text-gray-200">
                 {(theme.accuracy * 100).toFixed(0)}%
-              </div>
-              <div className={`w-12 h-2 rounded-full ${getAccuracyColor(theme.accuracy)}`}>
+              </span>
+              <div className="h-2 w-16 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
                 <div
-                  className={`h-2 rounded-full ${getAccuracyColor(theme.accuracy)}`}
-                  style={{ width: `${theme.accuracy * 100}%` }}
-                ></div>
+                  className={`h-full rounded-full transition-all ${getFillColor(theme.accuracy)}`}
+                  style={{ width: `${Math.round(theme.accuracy * 100)}%` }}
+                />
               </div>
+              <span className={`size-2 shrink-0 rounded-full ${getDotColor(theme.accuracy)}`} aria-hidden="true" />
             </div>
           </div>
         ))}
       </div>
 
-      {/* Legend */}
-      <div className="mt-3 pt-3 border-t border-gray-700">
-        <div className="flex items-center justify-between text-xs text-gray-400">
-          <span>Performance:</span>
-          <div className="flex items-center space-x-2">
-            <span className="flex items-center">
-              <span className="w-2 h-2 bg-red-500 rounded-full mr-1"></span>
-              Poor
-            </span>
-            <span className="flex items-center">
-              <span className="w-2 h-2 bg-yellow-500 rounded-full mr-1"></span>
-              Fair
-            </span>
-            <span className="flex items-center">
-              <span className="w-2 h-2 bg-green-500 rounded-full mr-1"></span>
-              Good
-            </span>
-          </div>
-        </div>
-      </div>
+      <details className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+        <summary className="cursor-pointer text-xs font-medium text-gray-300">Ver dados em tabela</summary>
+        <table className="mt-2 w-full text-left text-xs">
+          <thead>
+            <tr className="text-gray-500">
+              <th className="py-1 font-medium">Tema</th>
+              <th className="py-1 text-right font-medium">Precisão</th>
+              <th className="py-1 text-right font-medium">Tentativas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedThemes.map((theme) => (
+              <tr key={`row-${theme.theme_id}`} className="border-t border-white/[0.06]">
+                <td className="py-1.5 text-gray-200">{theme.name}</td>
+                <td className="py-1.5 text-right tabular-nums text-gray-300">{(theme.accuracy * 100).toFixed(0)}%</td>
+                <td className="py-1.5 text-right tabular-nums text-gray-400">{theme.attempts}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
 
-      {/* Difficulty words hint */}
-      {themes.some(t => t.difficulty_words.length > 0) && (
-        <div className="mt-2 text-xs text-gray-500">
-          Themes with larger circles and red colors indicate areas where you struggle most.
-        </div>
-      )}
+      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-3 text-xs text-gray-500">
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-red-500" aria-hidden="true" /> &lt;40%</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-orange-500" aria-hidden="true" /> 40–59%</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-400" aria-hidden="true" /> 60–79%</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" /> ≥80%</span>
+      </div>
     </div>
   );
 };

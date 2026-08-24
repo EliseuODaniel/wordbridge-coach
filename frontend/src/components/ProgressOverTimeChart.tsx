@@ -1,9 +1,10 @@
-/** Progress Over Time Chart Component */
+/** Progresso ao longo do tempo — séries separadas com escala real. */
+import React, { useEffect, useState } from 'react';
 
-import React, { useState, useEffect } from 'react';
 import { insightsApi, type DailyStatsResponse } from '../services/apiInsights';
 import { getApiErrorCode, getApiErrorStatus } from '../services/apiErrors';
 import { withRetry } from '../utils/apiUtils';
+import InfoTooltip from './InfoTooltip';
 
 interface ProgressOverTimeChartProps {
   userId: string;
@@ -11,51 +12,53 @@ interface ProgressOverTimeChartProps {
   className?: string;
 }
 
+function formatDateLabel(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
 const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, refreshTrigger, className = '' }) => {
   const [data, setData] = useState<DailyStatsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchDailyStats = async () => {
       setLoading(true);
       setError(null);
-
       try {
-        const dailyStats = await withRetry(
-          () => insightsApi.getUserDailyStats(userId, 30),
-          { maxRetries: 2, baseDelay: 1000 }
-        );
-        setData(dailyStats);
+        const d = await withRetry(() => insightsApi.getUserDailyStats(userId, 30), { maxRetries: 2, baseDelay: 1000 });
+        if (!cancelled) setData(d);
       } catch (err) {
-        console.error('Error fetching daily stats after retries:', err);
+        if (cancelled) return;
         const status = getApiErrorStatus(err);
         const code = getApiErrorCode(err);
-
-        if (status === 404) {
-          setError('No progress data yet');
-        } else if (typeof status === 'number' && status >= 500) {
-          setError('Server temporarily unavailable - please refresh');
-        } else if (code === 'NETWORK_ERROR') {
-          setError('Network error - check your connection');
-        } else {
-          setError('Failed to load progress data');
-        }
+        if (status === 404) setError('Ainda não há dados de progresso.');
+        else if (typeof status === 'number' && status >= 500) setError('Servidor temporariamente indisponível. Tente novamente.');
+        else if (code === 'NETWORK_ERROR') setError('Erro de rede — verifique a conexão.');
+        else setError('Não foi possível carregar o progresso.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-
     fetchDailyStats();
-  }, [userId, refreshTrigger]);
+    return () => { cancelled = true; };
+  }, [userId, refreshTrigger, retryKey]);
 
   if (loading) {
     return (
-      <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
+      <div className={`surface-soft p-4 ${className}`} aria-busy="true" aria-label="Carregando progresso">
         <div className="animate-pulse">
-          <div className="h-4 bg-gray-700 rounded w-3/4 mb-3"></div>
-          <div className="h-32 bg-gray-700 rounded mb-3"></div>
-          <div className="h-3 bg-gray-700 rounded w-1/2"></div>
+          <div className="mb-3 h-4 w-3/4 rounded bg-white/[0.06]" />
+          <div className="mb-3 h-32 rounded bg-white/[0.06]" />
+          <div className="h-3 w-1/2 rounded bg-white/[0.06]" />
         </div>
       </div>
     );
@@ -63,11 +66,14 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
 
   if (error || !data) {
     return (
-      <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-        <h3 className="text-sm font-medium text-gray-300 mb-2">Progress Over Time</h3>
-        <div className="text-gray-500 text-sm">
-          {error || 'No progress data available'}
-        </div>
+      <div className={`surface-soft p-4 ${className}`} role="alert" data-testid="progress-chart">
+        <h3 className="mb-2 text-sm font-semibold text-gray-200">Progresso ao longo do tempo</h3>
+        <p className="text-sm text-gray-400">{error || 'Sem dados de progresso.'}</p>
+        {error && (
+          <button type="button" onClick={() => setRetryKey((k) => k + 1)} className="btn btn-secondary mt-3 min-h-9 text-xs">
+            Tentar novamente
+          </button>
+        )}
       </div>
     );
   }
@@ -76,171 +82,126 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
 
   if (daily_stats.length === 0) {
     return (
-      <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-        <h3 className="text-sm font-medium text-gray-300 mb-2">Progress Over Time</h3>
-        <div className="text-gray-500 text-sm">
-          No daily progress data yet. Keep studying to see your learning trends!
-        </div>
+      <div className={`surface-soft p-4 ${className}`} data-testid="progress-chart">
+        <h3 className="mb-2 text-sm font-semibold text-gray-200">Progresso ao longo do tempo</h3>
+        <p className="text-sm leading-6 text-gray-400">Ainda não há dados diários. Continue estudando para ver sua evolução aqui.</p>
       </div>
     );
   }
 
-  // Find max values for scaling
-  const maxMasteredWords = Math.max(...daily_stats.map(d => d.cumulative_mastered_words));
+  // Single-day: avoid division by zero
+  const isSingleDay = daily_stats.length === 1;
+  const maxMasteredWords = Math.max(1, ...daily_stats.map((d) => d.cumulative_mastered_words), 1);
 
-  // Generate chart paths
-  const generateVocabularyPath = () => {
-    return daily_stats
-      .map((stat, index) => {
-        const x = 40 + (index / (daily_stats.length - 1)) * 220;
-        const y = 110 - (stat.cumulative_mastered_words / maxMasteredWords) * 80;
-        return `${index === 0 ? 'M' : 'L'} ${x},${y}`;
-      })
-      .join(' ');
+  const xFor = (index: number) => {
+    if (isSingleDay) return 40 + 110;
+    return 40 + (index / (daily_stats.length - 1)) * 220;
   };
 
-  const generateAccuracyPath = () => {
-    return daily_stats
-      .map((stat, index) => {
-        const x = 40 + (index / (daily_stats.length - 1)) * 220;
-        const y = 110 - (stat.accuracy * 80);
-        return `${index === 0 ? 'M' : 'L'} ${x},${y}`;
-      })
-      .join(' ');
-  };
+  const yVocab = (v: number) => 110 - (v / maxMasteredWords) * 80;
+  const yAcc = (acc: number) => 110 - acc * 80;
 
-  const vocabularyPath = generateVocabularyPath();
-  const accuracyPath = generateAccuracyPath();
+  const vocabularyPath = daily_stats.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)},${yVocab(s.cumulative_mastered_words)}`).join(' ');
+  const accuracyPath = daily_stats.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)},${yAcc(s.accuracy)}`).join(' ');
+
+  const summaryText = `${summary.vocabulary_growth} palavras, precisão média ${(summary.avg_accuracy * 100).toFixed(1)}%, ${summary.total_days} dias ativos`;
 
   return (
-    <div className={`bg-gray-800 rounded-lg p-4 border border-gray-700 ${className}`}>
-      <h3 className="text-sm font-medium text-gray-300 mb-3">Progress Over Time</h3>
+    <div className={`surface-soft p-4 ${className}`} data-testid="progress-chart">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-gray-200">Progresso ao longo do tempo</h3>
+        <InfoTooltip label="Sobre este gráfico">Vocabulário acumulado (linha contínua) e precisão diária (tracejada). Cada eixo tem sua escala.</InfoTooltip>
+      </div>
 
-      {/* Dual-axis chart */}
-      <div className="mb-3 h-32">
-        <svg width="100%" height="128" viewBox="0 0 300 128" className="text-xs">
-          {/* Grid lines */}
-          {[0, 20, 40, 60, 80, 100].map((pct, i) => (
-            <line
-              key={i}
-              x1="40"
-              y1={110 - (pct * 0.8)}
-              x2="260"
-              y2={110 - (pct * 0.8)}
-              stroke="#374151"
-              strokeWidth="1"
-            />
+      <div
+        className="mb-3"
+        role="img"
+        aria-label={`Gráfico de progresso: ${summaryText}`}
+      >
+        <svg width="100%" height="148" viewBox="0 0 300 148" aria-hidden="true">
+          {[0, 25, 50, 75, 100].map((pct) => (
+            <line key={pct} x1="40" y1={110 - pct * 0.8} x2="260" y2={110 - pct * 0.8} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
           ))}
 
-          {/* Vocabulary growth line */}
-          <path
-            d={vocabularyPath}
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="2"
-          />
+          <path d={vocabularyPath} fill="none" stroke="#2dd4bf" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={accuracyPath} fill="none" stroke="#6677f5" strokeWidth="2" strokeDasharray="4,3" strokeLinejoin="round" strokeLinecap="round" />
 
-          {/* Accuracy line */}
-          <path
-            d={accuracyPath}
-            fill="none"
-            stroke="#3b82f6"
-            strokeWidth="2"
-            strokeDasharray="4,2"
-          />
+          {daily_stats.map((stat, i) => (
+            <circle key={i} cx={xFor(i)} cy={yVocab(stat.cumulative_mastered_words)} r="2.5" fill="#2dd4bf" />
+          ))}
+          {daily_stats.map((stat, i) => (
+            <circle key={`acc-${i}`} cx={xFor(i)} cy={yAcc(stat.accuracy)} r="2.5" fill="#6677f5" />
+          ))}
 
-          {/* Data points for vocabulary */}
-          {daily_stats.map((stat, index) => {
-            const x = 40 + (index / (daily_stats.length - 1)) * 220;
-            const y = 110 - (stat.cumulative_mastered_words / maxMasteredWords) * 80;
-            return (
-              <circle
-                key={index}
-                cx={x}
-                cy={y}
-                r="2"
-                fill="#10b981"
-              />
-            );
-          })}
+          {/* Y labels */}
+          <text x="35" y="115" textAnchor="end" fill="#66758c" fontSize="9">0</text>
+          <text x="35" y="75" textAnchor="end" fill="#66758c" fontSize="9">50</text>
+          <text x="35" y="35" textAnchor="end" fill="#66758c" fontSize="9">100</text>
+          <text x="6" y="20" fill="#2dd4bf" fontSize="8" textAnchor="start">palavras</text>
+          <text x="6" y="132" fill="#6677f5" fontSize="8" textAnchor="start">precisão %</text>
 
-          {/* Data points for accuracy */}
-          {daily_stats.map((stat, index) => {
-            const x = 40 + (index / (daily_stats.length - 1)) * 220;
-            const y = 110 - (stat.accuracy * 80);
-            return (
-              <circle
-                key={`acc-${index}`}
-                cx={x}
-                cy={y}
-                r="2"
-                fill="#3b82f6"
-              />
-            );
-          })}
-
-          {/* Y-axis labels */}
-          <text x="35" y="115" textAnchor="end" fill="#9ca3af" fontSize="10">0</text>
-          <text x="35" y="65" textAnchor="end" fill="#9ca3af" fontSize="10">50</text>
-          <text x="35" y="25" textAnchor="end" fill="#9ca3af" fontSize="10">100</text>
-          <text x="35" y="15" textAnchor="end" fill="#10b981" fontSize="9">Words</text>
-          <text x="35" y="125" textAnchor="end" fill="#3b82f6" fontSize="9">Accuracy%</text>
+          {/* X labels: first, middle, last */}
+          {daily_stats.length > 1 ? (
+            <>
+              <text x={xFor(0)} y="128" textAnchor="middle" fill="#66758c" fontSize="9">{formatDateLabel(daily_stats[0].date)}</text>
+              {daily_stats.length > 2 && (
+                <text x={xFor(Math.floor(daily_stats.length / 2))} y="128" textAnchor="middle" fill="#66758c" fontSize="9">
+                  {formatDateLabel(daily_stats[Math.floor(daily_stats.length / 2)].date)}
+                </text>
+              )}
+              <text x={xFor(daily_stats.length - 1)} y="128" textAnchor="middle" fill="#66758c" fontSize="9">
+                {formatDateLabel(daily_stats[daily_stats.length - 1].date)}
+              </text>
+            </>
+          ) : (
+            <text x={xFor(0)} y="128" textAnchor="middle" fill="#66758c" fontSize="9">{formatDateLabel(daily_stats[0].date)}</text>
+          )}
         </svg>
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center justify-center space-x-4 text-xs text-gray-400 mb-3">
-        <span className="flex items-center">
-          <span className="w-3 h-0.5 bg-green-500 mr-1"></span>
-          Vocabulary
-        </span>
-        <span className="flex items-center">
-          <span className="w-3 h-0.5 bg-blue-500 border-dashed mr-1"></span>
-          Accuracy
-        </span>
+      <div className="mb-3 flex items-center justify-center gap-4 text-xs text-gray-400">
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-teal-400" aria-hidden="true" /> Vocabulário (acumulado)</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 border-t-2 border-dashed border-primary-400" aria-hidden="true" /> Precisão (%)</span>
       </div>
 
-      {/* Summary statistics */}
+      <details className="mb-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+        <summary className="cursor-pointer text-xs font-medium text-gray-300">Ver dados em tabela</summary>
+        <table className="mt-2 w-full text-left text-xs">
+          <thead>
+            <tr className="text-gray-500">
+              <th className="py-1 font-medium">Data</th>
+              <th className="py-1 text-right font-medium">Acumulado</th>
+              <th className="py-1 text-right font-medium">Precisão</th>
+            </tr>
+          </thead>
+          <tbody>
+            {daily_stats.map((s) => (
+              <tr key={s.date} className="border-t border-white/[0.06]">
+                <td className="py-1.5 text-gray-300">{formatDateLabel(s.date)}</td>
+                <td className="py-1.5 text-right tabular-nums text-gray-200">{s.cumulative_mastered_words}</td>
+                <td className="py-1.5 text-right tabular-nums text-gray-300">{(s.accuracy * 100).toFixed(0)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
-          <div className="text-gray-400">Total Vocabulary</div>
-          <div className="text-lg font-semibold text-gray-200">
-            {summary.vocabulary_growth.toLocaleString()} words
-          </div>
+          <div className="text-xs text-gray-400">Vocabulário total</div>
+          <div className="text-lg font-semibold tabular-nums text-white">{summary.vocabulary_growth.toLocaleString('pt-BR')} palavras</div>
         </div>
         <div>
-          <div className="text-gray-400">Avg Daily Accuracy</div>
-          <div className="text-lg font-semibold text-gray-200">
-            {(summary.avg_accuracy * 100).toFixed(1)}%
-          </div>
+          <div className="text-xs text-gray-400">Precisão média</div>
+          <div className="text-lg font-semibold tabular-nums text-white">{(summary.avg_accuracy * 100).toFixed(1)}%</div>
         </div>
         <div>
-          <div className="text-gray-400">Avg Daily Cards</div>
-          <div className="text-lg font-semibold text-gray-200">
-            {summary.avg_daily_cards.toFixed(1)}
-          </div>
+          <div className="text-xs text-gray-400">Média diária</div>
+          <div className="text-lg font-semibold tabular-nums text-white">{summary.avg_daily_cards.toFixed(1)} cards</div>
         </div>
         <div>
-          <div className="text-gray-400">Active Days</div>
-          <div className="text-lg font-semibold text-gray-200">
-            {summary.total_days}
-          </div>
-        </div>
-      </div>
-
-      {/* Progress indicator */}
-      <div className="mt-3 pt-3 border-t border-gray-700">
-        <div className="flex items-center justify-between text-xs text-gray-400">
-          <span>Learning Progress</span>
-          <span>{summary.total_new_words} new words mastered</span>
-        </div>
-        <div className="mt-1 w-full bg-gray-700 rounded-full h-1.5">
-          <div
-            className="bg-green-500 h-1.5 rounded-full"
-            style={{
-              width: `${Math.min(100, (summary.vocabulary_growth / 100) * 100)}%`
-            }}
-          ></div>
+          <div className="text-xs text-gray-400">Dias ativos</div>
+          <div className="text-lg font-semibold tabular-nums text-white">{summary.total_days}</div>
         </div>
       </div>
     </div>
