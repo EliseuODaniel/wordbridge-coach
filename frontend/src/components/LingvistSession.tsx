@@ -34,6 +34,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     handlePlaySentenceAudio,
     handlePlayWordAudio,
     handleRetryLoad,
+    handleSkipAudio,
     handleSubmit,
     handleUserEdit,
   } = useLingvistSession(userId);
@@ -120,7 +121,14 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                       </div>
                       {!feedback.correct && <div className="text-xs text-gray-400">Tentativa {attempts} · nível de pista {hintLevel}</div>}
                     </div>
-                    {isPlayingAudio && <span className="status-pill">reproduzindo áudio</span>}
+                    {isPlayingAudio && (
+                      <>
+                        <span className="status-pill">reproduzindo áudio</span>
+                        <button type="button" onClick={handleSkipAudio} className="btn btn-secondary min-h-9 shrink-0 px-3 text-xs">
+                          Pular áudio
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
 

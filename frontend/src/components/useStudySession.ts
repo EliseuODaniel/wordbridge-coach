@@ -5,22 +5,30 @@ import { getApiErrorMessage, getApiErrorStatus } from '../services/apiErrors';
 import { audioService } from '../services/audio';
 import { statsService, type SettingsData, type StatsData } from '../services/stats';
 
+const AUTO_ADVANCE_MS = 3500;
+const AUTO_ADVANCE_STORAGE_KEY = 'wb-auto-advance-enabled';
+
 interface UseStudySessionResult {
   attempts: number;
   currentCard: CardResponse | null;
   feedback: AnswerResponse | null;
   isSubmitting: boolean;
   loadingAudio: boolean;
+  isAutoPlayingAudio: boolean;
   stats: StatsData | null;
   settings: SettingsData | null;
   refreshTrigger: number;
   loadError: string | null;
   submitError: string | null;
+  autoAdvanceCountdown: number | null;
+  isAutoAdvanceEnabled: boolean;
   handlePlaySentenceAudio: () => Promise<void>;
   handlePlayWordAudio: () => Promise<void>;
   handleSubmit: (answer: string) => Promise<void>;
   handleRetryLoad: () => void;
   clearSubmitError: () => void;
+  handleAdvanceNow: () => void;
+  handleToggleAutoAdvance: () => void;
 }
 
 export const useStudySession = (userId?: string): UseStudySessionResult => {
@@ -35,9 +43,20 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [autoAdvanceCountdown, setAutoAdvanceCountdown] = useState<number | null>(null);
+  const [isAutoAdvanceEnabled, setIsAutoAdvanceEnabled] = useState(() => {
+    try {
+      const stored = localStorage.getItem(AUTO_ADVANCE_STORAGE_KEY);
+      return stored === null ? true : stored === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [isAutoPlayingAudio, setIsAutoPlayingAudio] = useState(false);
   const [userHasInteracted, setUserHasInteracted] = useState(false);
   const nextCardTimeoutRef = useRef<number | null>(null);
   const retryLoadTimeoutRef = useRef<number | null>(null);
+  const countdownIntervalRef = useRef<number | null>(null);
   const previousCardIdRef = useRef<string | null>(null);
 
   const clearPendingNextCardTimeout = useCallback(() => {
@@ -45,6 +64,11 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       clearTimeout(nextCardTimeoutRef.current);
       nextCardTimeoutRef.current = null;
     }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    setAutoAdvanceCountdown(null);
   }, []);
 
   const clearPendingRetryTimeout = useCallback(() => {
@@ -137,11 +161,29 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
   const scheduleNextCardLoad = useCallback((cardId?: string) => {
     clearPendingNextCardTimeout();
+    if (!isAutoAdvanceEnabled) return;
+    const totalMs = AUTO_ADVANCE_MS;
+    setAutoAdvanceCountdown(Math.ceil(totalMs / 1000));
+    const startTime = Date.now();
+    countdownIntervalRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const remaining = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+      setAutoAdvanceCountdown(remaining > 0 ? remaining : null);
+      if (remaining <= 0 && countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+    }, 200);
     nextCardTimeoutRef.current = window.setTimeout(() => {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+      setAutoAdvanceCountdown(null);
       loadNextCard(cardId);
       nextCardTimeoutRef.current = null;
-    }, 1500);
-  }, [clearPendingNextCardTimeout, loadNextCard]);
+    }, totalMs);
+  }, [clearPendingNextCardTimeout, isAutoAdvanceEnabled, loadNextCard]);
 
   const handleSubmit = useCallback(async (answer: string) => {
     if (!currentCard || isSubmitting) {
@@ -205,9 +247,11 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     previousCardIdRef.current = currentCardId;
 
     if (currentCard.audio_sentence_url && userHasInteracted && currentCardId !== previousCardId) {
-      audioService.playFromUrl(currentCard.audio_sentence_url).catch(() => {
-        // Autoplay pode ser bloqueado pelo navegador; usuário pode tocar manualmente.
-      });
+      setIsAutoPlayingAudio(true);
+      audioService
+        .playFromUrl(currentCard.audio_sentence_url)
+        .catch(() => {})
+        .finally(() => setIsAutoPlayingAudio(false));
     }
   }, [currentCard?.audio_sentence_url, currentCard?.card_id, userHasInteracted]);
 
@@ -241,21 +285,50 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
   const clearSubmitError = useCallback(() => setSubmitError(null), []);
 
+  const handleAdvanceNow = useCallback(() => {
+    clearPendingNextCardTimeout();
+    if (currentCard?.card_id) {
+      loadNextCard(currentCard.card_id);
+    } else {
+      loadNextCard();
+    }
+  }, [clearPendingNextCardTimeout, currentCard?.card_id, loadNextCard]);
+
+  const handleToggleAutoAdvance = useCallback(() => {
+    setIsAutoAdvanceEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(AUTO_ADVANCE_STORAGE_KEY, String(next));
+      } catch {
+        // localStorage pode estar indisponível (modo privado/SSR)
+      }
+      if (!next) {
+        clearPendingNextCardTimeout();
+      }
+      return next;
+    });
+  }, [clearPendingNextCardTimeout]);
+
   return {
     attempts,
     currentCard,
     feedback,
     isSubmitting,
     loadingAudio,
+    isAutoPlayingAudio,
     stats,
     settings,
     refreshTrigger,
     loadError,
     submitError,
+    autoAdvanceCountdown,
+    isAutoAdvanceEnabled,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
     handleSubmit,
     handleRetryLoad,
     clearSubmitError,
+    handleAdvanceNow,
+    handleToggleAutoAdvance,
   };
 };

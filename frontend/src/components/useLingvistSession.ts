@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import { cardsApi, type LingvistCardResponse, type AnswerResponse } from '../services/apiCards';
 import { getApiErrorMessage, getApiErrorStatus } from '../services/apiErrors';
@@ -19,6 +19,7 @@ interface UseLingvistSessionResult {
   handlePlayWordAudio: () => Promise<void>;
   handleRetryLoad: () => Promise<void>;
   handleSubmit: (answer: string) => Promise<void>;
+  handleSkipAudio: () => Promise<void>;
   handleUserEdit: () => void;
 }
 
@@ -120,6 +121,8 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     );
   }, [currentCard?.audio_sentence_url, playAudioUrl]);
 
+  const pendingAudioResolveRef = React.useRef<(() => void) | null>(null);
+
   const handleSubmit = useCallback(async (answer: string) => {
     if (!currentCard || isSubmitting || isInputLocked) {
       return;
@@ -133,8 +136,16 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       setIsInputLocked(true);
       setIsPlayingAudio(true);
 
-      audioPromise = audioService.playFromUrlAndWaitEnded(currentCard.audio_sentence_url)
-        .catch(() => {});
+      audioPromise = new Promise<void>((resolve) => {
+        pendingAudioResolveRef.current = resolve;
+        audioService
+          .playFromUrlAndWaitEnded(currentCard.audio_sentence_url)
+          .catch(() => {})
+          .finally(() => {
+            pendingAudioResolveRef.current = null;
+            resolve();
+          });
+      });
     }
 
     try {
@@ -176,6 +187,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       }
     } finally {
       setIsSubmitting(false);
+      pendingAudioResolveRef.current = null;
       if (!isCorrectLocal) {
         setIsPlayingAudio(false);
       }
@@ -185,6 +197,18 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   useEffect(() => {
     loadNextCard();
   }, [loadNextCard]);
+
+  const handleSkipAudio = useCallback(async () => {
+    audioService.stopCurrentAudio();
+    if (pendingAudioResolveRef.current) {
+      pendingAudioResolveRef.current();
+      pendingAudioResolveRef.current = null;
+    }
+    setIsPlayingAudio(false);
+    if (currentCard?.card_id) {
+      await loadNextCard(currentCard.card_id);
+    }
+  }, [currentCard?.card_id, loadNextCard]);
 
   return {
     attempts,
@@ -203,6 +227,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       await loadNextCard();
     },
     handleSubmit,
+    handleSkipAudio,
     handleUserEdit,
   };
 };

@@ -29,16 +29,21 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
     feedback,
     isSubmitting,
     loadingAudio,
+    isAutoPlayingAudio,
     loadError,
     stats,
     settings,
     refreshTrigger,
     submitError,
+    autoAdvanceCountdown,
+    isAutoAdvanceEnabled,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
     handleRetryLoad,
     handleSubmit,
     clearSubmitError,
+    handleAdvanceNow,
+    handleToggleAutoAdvance,
   } = useStudySession(userId);
 
   
@@ -52,6 +57,24 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
         onExit={onExit}
       />
       <main className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" data-testid="study-container">
+        {/* Meta diária concluída — celebração (E4) */}
+        {stats && settings && stats.new_cards_today >= settings.daily_new_limit && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200" aria-hidden="true">✓</span>
+              <div>
+                <p className="text-sm font-semibold text-emerald-100">Meta do dia concluída!</p>
+                <p className="text-xs text-emerald-200/70">Você já viu {stats.new_cards_today} palavras novas hoje. Continue revisando ou troque de modo.</p>
+              </div>
+            </div>
+            {currentCard?.learning_context?.next_mode_hint && (
+              <span className="status-pill border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
+                Próximo: {currentCard.learning_context.next_mode_hint}
+              </span>
+            )}
+          </div>
+        )}
+
         {stats && settings && (
           <SessionCounter
             stats={stats}
@@ -74,6 +97,12 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
                 onPlaySentenceAudio={handlePlaySentenceAudio}
                 loadingAudio={loadingAudio}
               />
+              {isAutoPlayingAudio && (
+                <div className="flex items-center gap-2 rounded-xl border border-teal-400/20 bg-teal-400/10 px-3 py-2 text-xs text-teal-100" aria-live="polite">
+                  <span className="size-2 animate-pulse rounded-full bg-teal-400" aria-hidden="true" />
+                  Reproduzindo áudio da frase…
+                </div>
+              )}
               <div className="surface-card p-4 sm:p-5">
                 <p className="mb-3 text-center text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Complete a lacuna</p>
                 <AnswerInput
@@ -103,6 +132,40 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
                   hint={currentCard.grammar_hint}
                   attempts={attempts}
                 />
+              )}
+              {feedback?.correct && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+                  {isAutoAdvanceEnabled && autoAdvanceCountdown !== null ? (
+                    <>
+                      <div className="h-1.5 min-w-20 flex-1 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+                        <div
+                          className="h-full rounded-full bg-primary-400 transition-all duration-200"
+                          style={{ width: `${Math.max(0, (autoAdvanceCountdown / 4) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="text-xs tabular-nums text-gray-400" aria-live="polite">
+                        Próximo em {autoAdvanceCountdown}s
+                      </span>
+                    </>
+                  ) : isAutoAdvanceEnabled ? (
+                    <span className="text-xs text-gray-400">Avançando…</span>
+                  ) : (
+                    <span className="text-xs text-gray-400">Avanço automático pausado</span>
+                  )}
+                  <div className="ml-auto flex items-center gap-2">
+                    <button type="button" onClick={handleAdvanceNow} className="btn btn-primary min-h-9 px-3 text-xs">
+                      Próxima agora
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleAutoAdvance}
+                      className="btn btn-secondary min-h-9 px-3 text-xs"
+                      aria-pressed={!isAutoAdvanceEnabled}
+                    >
+                      {isAutoAdvanceEnabled ? 'Pausar' : 'Retomar'} auto-avanço
+                    </button>
+                  </div>
+                </div>
               )}
             </section>
 
