@@ -22,6 +22,10 @@ function formatDateLabel(iso: string): string {
   }
 }
 
+function clampRatio(value: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+}
+
 const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, refreshTrigger, className = '' }) => {
   const [data, setData] = useState<DailyStatsResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -91,20 +95,28 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
 
   // Single-day: avoid division by zero
   const isSingleDay = daily_stats.length === 1;
-  const maxMasteredWords = Math.max(1, ...daily_stats.map((d) => d.cumulative_mastered_words), 1);
+  const maxMasteredWordsRaw = Math.max(0, ...daily_stats.map((d) => Math.max(0, d.cumulative_mastered_words)));
+  const maxMasteredWords = Math.max(1, maxMasteredWordsRaw);
+  const plotLeft = 42;
+  const plotRight = 252;
+  const plotWidth = plotRight - plotLeft;
 
   const xFor = (index: number) => {
-    if (isSingleDay) return 40 + 110;
-    return 40 + (index / (daily_stats.length - 1)) * 220;
+    if (isSingleDay) return plotLeft + plotWidth / 2;
+    return plotLeft + (index / (daily_stats.length - 1)) * plotWidth;
   };
 
-  const yVocab = (v: number) => 110 - (v / maxMasteredWords) * 80;
-  const yAcc = (acc: number) => 110 - acc * 80;
+  const yVocab = (v: number) => 110 - (Math.min(maxMasteredWords, Math.max(0, v)) / maxMasteredWords) * 80;
+  const yAcc = (acc: number) => 110 - clampRatio(acc) * 80;
+  const vocabularyTicks = maxMasteredWordsRaw > 0
+    ? [0, maxMasteredWordsRaw / 2, maxMasteredWordsRaw]
+    : [0];
 
   const vocabularyPath = daily_stats.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)},${yVocab(s.cumulative_mastered_words)}`).join(' ');
   const accuracyPath = daily_stats.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)},${yAcc(s.accuracy)}`).join(' ');
 
-  const summaryText = `${summary.vocabulary_growth} palavras, precisão média ${(summary.avg_accuracy * 100).toFixed(1)}%, ${summary.total_days} dias ativos`;
+  const averageAccuracy = clampRatio(summary.avg_accuracy);
+  const summaryText = `${summary.vocabulary_growth} palavras, precisão média ${(averageAccuracy * 100).toFixed(1)}%, ${summary.total_days} dias ativos`;
 
   return (
     <div className={`surface-soft p-4 ${className}`} data-testid="progress-chart">
@@ -120,7 +132,7 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
       >
         <svg width="100%" height="148" viewBox="0 0 300 148" aria-hidden="true">
           {[0, 25, 50, 75, 100].map((pct) => (
-            <line key={pct} x1="40" y1={110 - pct * 0.8} x2="260" y2={110 - pct * 0.8} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
+            <line key={pct} x1={plotLeft} y1={110 - pct * 0.8} x2={plotRight} y2={110 - pct * 0.8} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
           ))}
 
           <path d={vocabularyPath} fill="none" stroke="#2dd4bf" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
@@ -133,12 +145,21 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
             <circle key={`acc-${i}`} cx={xFor(i)} cy={yAcc(stat.accuracy)} r="2.5" fill="#6677f5" />
           ))}
 
-          {/* Y labels */}
-          <text x="35" y="115" textAnchor="end" fill="#66758c" fontSize="9">0</text>
-          <text x="35" y="75" textAnchor="end" fill="#66758c" fontSize="9">50</text>
-          <text x="35" y="35" textAnchor="end" fill="#66758c" fontSize="9">100</text>
-          <text x="6" y="20" fill="#2dd4bf" fontSize="8" textAnchor="start">palavras</text>
-          <text x="6" y="132" fill="#6677f5" fontSize="8" textAnchor="start">precisão %</text>
+          {/* Eixo esquerdo: vocabulário na escala observada */}
+          {vocabularyTicks.map((value) => (
+            <text key={`vocab-${value}`} x={plotLeft - 6} y={yVocab(value) + 4} textAnchor="end" fill="#2dd4bf" fontSize="9">
+              {Math.round(value)}
+            </text>
+          ))}
+          <text x="4" y="20" fill="#2dd4bf" fontSize="8" textAnchor="start">palavras</text>
+
+          {/* Eixo direito: precisão fixa em 0–100% */}
+          {[0, 50, 100].map((pct) => (
+            <text key={`accuracy-${pct}`} x={plotRight + 6} y={110 - pct * 0.8 + 4} textAnchor="start" fill="#818cf8" fontSize="9">
+              {pct}%
+            </text>
+          ))}
+          <text x="257" y="20" fill="#818cf8" fontSize="8" textAnchor="start">%</text>
 
           {/* X labels: first, middle, last */}
           {daily_stats.length > 1 ? (
@@ -179,7 +200,7 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
               <tr key={s.date} className="border-t border-white/[0.06]">
                 <td className="py-1.5 text-gray-300">{formatDateLabel(s.date)}</td>
                 <td className="py-1.5 text-right tabular-nums text-gray-200">{s.cumulative_mastered_words}</td>
-                <td className="py-1.5 text-right tabular-nums text-gray-300">{(s.accuracy * 100).toFixed(0)}%</td>
+                <td className="py-1.5 text-right tabular-nums text-gray-300">{(clampRatio(s.accuracy) * 100).toFixed(0)}%</td>
               </tr>
             ))}
           </tbody>
@@ -193,7 +214,7 @@ const ProgressOverTimeChart: React.FC<ProgressOverTimeChartProps> = ({ userId, r
         </div>
         <div>
           <div className="text-xs text-gray-400">Precisão média</div>
-          <div className="text-lg font-semibold tabular-nums text-white">{(summary.avg_accuracy * 100).toFixed(1)}%</div>
+          <div className="text-lg font-semibold tabular-nums text-white">{(averageAccuracy * 100).toFixed(1)}%</div>
         </div>
         <div>
           <div className="text-xs text-gray-400">Média diária</div>

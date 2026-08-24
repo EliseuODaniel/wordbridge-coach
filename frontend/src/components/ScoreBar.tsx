@@ -37,7 +37,9 @@ const tierConfig: Record<ScoreTier, { fillClass: string; textClass: string; labe
 };
 
 const ScoreBar: React.FC<ScoreBarProps> = ({ score, size = 'md', showLabel = true, className = '' }) => {
-  const displayedScore = Math.max(0, Math.min(100, Math.round(score)));
+  const displayedScore = Number.isFinite(score)
+    ? Math.max(0, Math.min(100, Math.round(score)))
+    : 0;
   const tier = getTier(displayedScore);
   const { fillClass, textClass, label } = tierConfig[tier];
 

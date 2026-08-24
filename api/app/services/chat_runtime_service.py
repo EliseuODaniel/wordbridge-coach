@@ -7,9 +7,13 @@ from typing import Awaitable, Callable, Optional
 from fastapi import WebSocket
 from sqlalchemy.orm import Session
 
-from app.llm.factory import get_llm_provider_for_profile
+from app.core.config import Settings
+from app.llm.factory import get_llm_provider_for_profile, get_llm_provider_from_env
+from app.llm.provider_base import LLMProvider
 from app.models import ChatConversation
-from app.schemas.chat import ErrorOut, Pong
+from pydantic import ValidationError
+
+from app.schemas.chat import DraftUpdate, ErrorOut, Ping, Pong, RequestAutocomplete, UserMessageIn
 from app.services.user_llm_preferences_service import get_user_model_profiles
 
 logger = logging.getLogger(__name__)
@@ -20,8 +24,8 @@ class ChatWebSocketRuntime:
     """Resolved runtime dependencies for a chat websocket session."""
 
     conversation: ChatConversation
-    chat_provider: object
-    teacher_provider: object
+    chat_provider: LLMProvider
+    teacher_provider: LLMProvider
 
 
 @dataclass
@@ -46,8 +50,17 @@ def get_websocket_conversation(db: Session, conversation_id: str) -> Optional[Ch
         ).first()
 
 
-def load_chat_providers_for_conversation(db: Session, conversation: ChatConversation) -> tuple[object, object]:
+def load_chat_providers_for_conversation(
+    db: Session,
+    conversation: ChatConversation,
+    config: Settings | None = None,
+) -> tuple[LLMProvider, LLMProvider]:
     """Load the chat and teacher LLM providers for a conversation."""
+    runtime = config or Settings()
+    if runtime.CHAT_LLM_PROVIDER != "llamacpp":
+        provider = get_llm_provider_from_env(runtime)
+        return provider, provider
+
     profiles = get_user_model_profiles(db, conversation.user_id)
     chat_profile_id = profiles["chat_model_profile"]
     teacher_profile_id = profiles["teacher_model_profile"]
@@ -57,8 +70,12 @@ def load_chat_providers_for_conversation(db: Session, conversation: ChatConversa
         f"chat={chat_profile_id}, teacher={teacher_profile_id}"
     )
 
-    chat_provider = get_llm_provider_for_profile(chat_profile_id)
-    teacher_provider = get_llm_provider_for_profile(teacher_profile_id)
+    chat_provider = get_llm_provider_for_profile(chat_profile_id, runtime)
+    teacher_provider = (
+        chat_provider
+        if teacher_profile_id == chat_profile_id
+        else get_llm_provider_for_profile(teacher_profile_id, runtime)
+    )
     return chat_provider, teacher_provider
 
 
@@ -88,6 +105,40 @@ async def route_websocket_event(
     """Dispatch websocket events to the correct chat handler."""
     event_type = data.get("type")
 
+    event_schemas = {
+        "draft_update": DraftUpdate,
+        "request_autocomplete": RequestAutocomplete,
+        "user_message": UserMessageIn,
+        "ping": Ping,
+    }
+    event_schema = event_schemas.get(event_type)
+    if event_schema is None:
+        await send_error(
+            websocket,
+            message=f"Unknown event type: {event_type}",
+            code="UNKNOWN_EVENT",
+        )
+        return
+
+    try:
+        data = event_schema.model_validate(data).model_dump()
+    except ValidationError:
+        await send_error(
+            websocket,
+            message="Invalid event payload",
+            code="INVALID_EVENT",
+        )
+        return
+
+    event_conversation_id = data.get("conversation_id")
+    if event_conversation_id is not None and event_conversation_id != str(runtime.conversation.id):
+        await send_error(
+            websocket,
+            message="Event conversation does not match the active websocket",
+            code="CONVERSATION_MISMATCH",
+        )
+        return
+
     if event_type == "draft_update":
         await handlers.draft_update(websocket, data, runtime.conversation, now_ms, db)
     elif event_type == "request_autocomplete":
@@ -103,9 +154,3 @@ async def route_websocket_event(
         )
     elif event_type == "ping":
         await websocket.send_json(Pong(type="pong", ts=data.get("ts", now_ms)).model_dump())
-    else:
-        await send_error(
-            websocket,
-            message=f"Unknown event type: {event_type}",
-            code="UNKNOWN_EVENT",
-        )

@@ -2287,3 +2287,27 @@ O Chat Coach distribuía a largura disponível quase inteira para a conversa e c
 - o canvas elimina margens ociosas, enquanto a coluna editorial impede que mensagens se espalhem demais em telas largas
 - a sidebar bloqueia overflow horizontal e reserva largura adicional para conteúdo pedagógico em viewports amplas
 - nenhum dado pedagógico é removido; a densidade é controlada por hierarquia e interação explícita
+
+## 2026-08-24 - Confirmar persistência do chat e isolar recursos assíncronos por sessão
+
+Status: aceito
+
+### Contexto
+
+Depois da Fase 11, o frontend ainda podia limpar uma mensagem logo após escrevê-la no socket, sem confirmação de persistência, e callbacks atrasados de áudio, REST ou WebSocket podiam alcançar uma conversa ou card já substituído. O runtime de LLM também resolvia parte da configuração fora do modelo tipado e não tinha um contrato uniforme de fechamento.
+
+### Decisão
+
+- incluir `client_message_id` em `user_message` e emitir `user_message_accepted` somente após persistir a mensagem
+- manter o texto no composer até receber o ACK correlacionado; bloquear um segundo envio enquanto o turno está pendente
+- validar payload e `conversation_id` de cada evento na borda WebSocket
+- usar epochs e `AbortController` para ignorar trabalho assíncrono de cards, áudio, histórico e conversas obsoletas
+- resolver providers pela configuração tipada; consultar perfis de modelo apenas em modo `llamacpp`
+- fechar uma única vez cada provider criado por sessão e fechar o provider global no lifespan da API
+
+### Impacto
+
+- uma falha de transporte antes do ACK preserva o texto digitado para nova tentativa
+- eventos atrasados não vazam entre conversas ou rodadas de estudo
+- o primeiro evento de um envio passa a ser `user_message_accepted`, seguido por `assistant_stream_token`; a análise pedagógica continua pós-turno
+- o stack padrão permanece leve e funcional com `mock`, sem tentar carregar perfis ou conexões do perfil `ai`

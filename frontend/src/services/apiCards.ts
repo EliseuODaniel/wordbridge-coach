@@ -133,16 +133,18 @@ const buildCardQueryParams = (userId?: string, excludeCardId?: string): CardQuer
 };
 
 export const cardsApi = {
-  getNextCard: async (userId?: string, excludeCardId?: string): Promise<CardResponse> => {
+  getNextCard: async (userId?: string, excludeCardId?: string, signal?: AbortSignal): Promise<CardResponse> => {
     const response = await api.get('/api/v1/cards/next-spec4', {
       params: buildCardQueryParams(userId, excludeCardId),
+      signal,
     });
     return response.data;
   },
 
-  getNextLingvistCard: async (userId?: string, excludeCardId?: string): Promise<LingvistCardResponse> => {
+  getNextLingvistCard: async (userId?: string, excludeCardId?: string, signal?: AbortSignal): Promise<LingvistCardResponse> => {
     const response = await api.get('/api/v1/cards/next-lingvist', {
       params: buildCardQueryParams(userId, excludeCardId),
+      signal,
     });
     return response.data;
   },
@@ -150,7 +152,8 @@ export const cardsApi = {
   submitAnswer: async (
     cardId: string,
     answerData: AnswerRequest,
-    userId?: string
+    userId?: string,
+    signal?: AbortSignal
   ): Promise<AnswerResponse> => {
     const params = userId ? { user_id: userId } : {};
     const payload = {
@@ -158,7 +161,7 @@ export const cardsApi = {
       attempts: answerData.attempts ?? 1,
       hints_used: answerData.hints_used ?? 0,
     };
-    const response = await api.post(`/api/v1/cards/${cardId}/answer`, payload, { params });
+    const response = await api.post(`/api/v1/cards/${cardId}/answer`, payload, { params, signal });
     return response.data;
   },
 };

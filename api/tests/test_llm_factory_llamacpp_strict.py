@@ -116,8 +116,8 @@ def test_factory_mock_provider():
         assert isinstance(provider, MockLLMProvider)
 
 
-def test_factory_default_is_llamacpp():
-    """Test factory defaults to llamacpp when CHAT_LLM_PROVIDER not set."""
+def test_factory_default_is_mock():
+    """Test factory defaults to the lightweight mock provider."""
 
     env_vars = {
         "CHAT_LLM_BASE_URL": "http://llm:8080/v1"
@@ -126,8 +126,7 @@ def test_factory_default_is_llamacpp():
     with patch.dict(os.environ, env_vars, clear=True):
         provider = get_llm_provider_from_env()
 
-        # Default should be llamacpp
-        assert isinstance(provider, LlamaCppLLMProvider)
+        assert isinstance(provider, MockLLMProvider)
 
 
 def test_factory_unknown_provider():

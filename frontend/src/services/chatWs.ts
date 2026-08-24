@@ -17,6 +17,7 @@ import type {
   DraftFeedbackEvent,
   AssistantStreamTokenEvent,
   AssistantDoneEvent,
+  UserMessageAcceptedEvent,
   TeacherAnalysisEvent,
   PongEvent,
   ErrorEvent,
@@ -30,6 +31,7 @@ export interface ChatWSConfig {
   onDraftFeedback?: (event: DraftFeedbackEvent) => void;
   onStreamToken?: (event: AssistantStreamTokenEvent) => void;
   onAssistantDone?: (event: AssistantDoneEvent) => void;
+  onUserMessageAccepted?: (event: UserMessageAcceptedEvent) => void;
   onTeacherAnalysis?: (event: TeacherAnalysisEvent) => void;
   onPong?: (event: PongEvent) => void;
   onError?: (event: ErrorEvent) => void;
@@ -75,13 +77,10 @@ export class ChatWS {
     }
 
     const wsUrl = this.getWebSocketUrl();
-    console.log('[ChatWS] Connecting to:', wsUrl);
-
     try {
       this.ws = new WebSocket(wsUrl);
 
       this.ws.onopen = () => {
-        console.log('[ChatWS] Connected');
         this.reconnectAttempts = 0;
         this.startHeartbeat();
         this.config.onConnectionChange?.(true);
@@ -91,8 +90,7 @@ export class ChatWS {
         this.handleMessage(event.data);
       };
 
-      this.ws.onclose = (event) => {
-        console.log('[ChatWS] Disconnected:', event.code, event.reason);
+      this.ws.onclose = () => {
         this.stopHeartbeat();
         this.ws = null;
         this.config.onConnectionChange?.(false);
@@ -103,11 +101,11 @@ export class ChatWS {
         }
       };
 
-      this.ws.onerror = (error) => {
-        console.error('[ChatWS] Error:', error);
+      this.ws.onerror = () => {
+        this.config.onConnectionChange?.(false);
       };
-    } catch (error) {
-      console.error('[ChatWS] Failed to create WebSocket:', error);
+    } catch {
+      this.config.onConnectionChange?.(false);
       this.scheduleReconnect();
     }
   }
@@ -139,8 +137,11 @@ export class ChatWS {
           this.config.onAssistantDone?.(event);
           break;
 
+        case 'user_message_accepted':
+          this.config.onUserMessageAccepted?.(event);
+          break;
+
         case 'teacher_analysis':
-          console.log('[ChatWS] teacher_analysis event received, calling onTeacherAnalysis callback');
           this.config.onTeacherAnalysis?.(event);
           break;
 
@@ -153,10 +154,18 @@ export class ChatWS {
           break;
 
         default:
-          console.warn('[ChatWS] Unknown event type:', event);
+          this.config.onError?.({
+            type: 'error',
+            code: 'UNKNOWN_EVENT',
+            message: 'Evento desconhecido recebido do servidor.',
+          });
       }
-    } catch (error) {
-      console.error('[ChatWS] Failed to parse message:', error, data);
+    } catch {
+      this.config.onError?.({
+        type: 'error',
+        code: 'INVALID_EVENT',
+        message: 'O servidor enviou uma resposta inválida.',
+      });
     }
   }
 
@@ -165,15 +174,17 @@ export class ChatWS {
    */
   private scheduleReconnect(): void {
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.error('[ChatWS] Max reconnection attempts reached');
+      this.config.onError?.({
+        type: 'error',
+        code: 'RECONNECT_EXHAUSTED',
+        message: 'Não foi possível restabelecer a conexão.',
+      });
       return;
     }
 
     // Get delay based on attempt number (cycle through delays)
     const delayIndex = Math.min(this.reconnectAttempts, this.reconnectDelays.length - 1);
     const delay = this.reconnectDelays[delayIndex];
-
-    console.log(`[ChatWS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempts + 1})`);
 
     this.reconnectTimeout = window.setTimeout(() => {
       this.reconnectAttempts++;
@@ -204,12 +215,12 @@ export class ChatWS {
   /**
    * Send draft_update event (with throttling)
    */
-  sendDraftUpdate(draftText: string, cursor: number): void {
+  sendDraftUpdate(draftText: string, cursor: number): boolean {
     const now = Date.now();
 
     // Client-side throttle (backend has additional 90ms throttle)
     if (now - this.lastDraftUpdate < this.draftUpdateThrottleMs) {
-      return;
+      return false;
     }
 
     this.lastDraftUpdate = now;
@@ -222,27 +233,28 @@ export class ChatWS {
       client_ts_ms: now,
     };
 
-    this.send(event);
+    return this.send(event);
   }
 
   /**
    * Send user_message event
    */
-  sendUserMessage(content: string): void {
+  sendUserMessage(content: string, clientMessageId: string): boolean {
     const event: UserMessageEvent = {
       type: 'user_message',
       conversation_id: this.conversationId,
+      client_message_id: clientMessageId,
       content,
       client_ts_ms: Date.now(),
     };
 
-    this.send(event);
+    return this.send(event);
   }
 
   /**
    * Send request_autocomplete event
    */
-  sendRequestAutocomplete(draftText: string, mode: 'soft' | 'hard' = 'soft'): void {
+  sendRequestAutocomplete(draftText: string, mode: 'soft' | 'hard' = 'soft'): boolean {
     const event: RequestAutocompleteEvent = {
       type: 'request_autocomplete',
       conversation_id: this.conversationId,
@@ -251,7 +263,7 @@ export class ChatWS {
       mode,
     };
 
-    this.send(event);
+    return this.send(event);
   }
 
   /**
@@ -269,12 +281,12 @@ export class ChatWS {
   /**
    * Send event to server
    */
-  private send(event: ChatWSClientEvent): void {
+  private send(event: ChatWSClientEvent): boolean {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(event));
-    } else {
-      console.warn('[ChatWS] Cannot send message, WebSocket not connected:', event);
+      return true;
     }
+    return false;
   }
 
   /**

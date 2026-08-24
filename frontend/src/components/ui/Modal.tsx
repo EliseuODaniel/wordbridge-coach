@@ -17,6 +17,11 @@
  * restaura body.style.overflow ao valor anterior.
  */
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+
+const modalStack: string[] = [];
+let originalBodyOverflow: string | null = null;
+let originalRootInert: boolean | null = null;
 
 interface ModalProps {
   isOpen: boolean;
@@ -25,7 +30,7 @@ interface ModalProps {
   children: React.ReactNode;
   variant?: 'default' | 'danger';
   labelledById?: string;
-  describedById?: string;
+  describedById?: string | null;
   closeOnOverlayClick?: boolean;
 }
 
@@ -34,7 +39,13 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
     root.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     )
-  );
+  ).filter((element) => (
+    !element.hidden
+    && element.getAttribute('aria-hidden') !== 'true'
+    && !element.closest('[inert]')
+    && window.getComputedStyle(element).display !== 'none'
+    && window.getComputedStyle(element).visibility !== 'hidden'
+  ));
 }
 
 const Modal: React.FC<ModalProps> = ({
@@ -49,28 +60,48 @@ const Modal: React.FC<ModalProps> = ({
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const previousOverflowRef = useRef<string>('');
   const previousActiveRef = useRef<HTMLElement | null>(null);
+  const modalId = React.useId();
   const headingId = React.useId();
-  const bodyId = React.useId();
   const resolvedLabelId = labelledById ?? headingId;
-  const resolvedDescId = describedById ?? bodyId;
+  const resolvedDescId = describedById ?? undefined;
 
   // Scroll lock + restore
   useEffect(() => {
     if (!isOpen) return;
     previousActiveRef.current = document.activeElement as HTMLElement | null;
-    previousOverflowRef.current = document.body.style.overflow;
+    if (modalStack.length === 0) {
+      originalBodyOverflow = document.body.style.overflow;
+      const appRoot = document.getElementById('root');
+      originalRootInert = appRoot?.inert ?? false;
+      if (appRoot) appRoot.inert = true;
+    }
+    modalStack.push(modalId);
     document.body.style.overflow = 'hidden';
 
     return () => {
-      document.body.style.overflow = previousOverflowRef.current;
-      // restore focus to trigger element
-      if (previousActiveRef.current && previousActiveRef.current.focus) {
-        previousActiveRef.current.focus();
+      const stackIndex = modalStack.lastIndexOf(modalId);
+      if (stackIndex >= 0) modalStack.splice(stackIndex, 1);
+      if (modalStack.length === 0) {
+        document.body.style.overflow = originalBodyOverflow ?? '';
+        originalBodyOverflow = null;
+        const appRoot = document.getElementById('root');
+        if (appRoot) appRoot.inert = originalRootInert ?? false;
+        originalRootInert = null;
+      }
+      const restoreTarget = previousActiveRef.current;
+      const containingModalId = restoreTarget
+        ?.closest<HTMLElement>('[data-modal-id]')
+        ?.dataset.modalId;
+      const activeModalId = modalStack[modalStack.length - 1];
+      if (
+        restoreTarget?.isConnected
+        && (modalStack.length === 0 || containingModalId === activeModalId)
+      ) {
+        restoreTarget.focus();
       }
     };
-  }, [isOpen]);
+  }, [isOpen, modalId]);
 
   // Focus first focusable element inside dialog
   useEffect(() => {
@@ -93,13 +124,14 @@ const Modal: React.FC<ModalProps> = ({
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (modalStack[modalStack.length - 1] !== modalId) return;
         event.preventDefault();
         onClose();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, modalId, onClose]);
 
   // Focus trap
   const handleTrapKeyDown = (event: React.KeyboardEvent) => {
@@ -130,14 +162,19 @@ const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   const handleOverlayClick = (event: React.MouseEvent) => {
-    if (closeOnOverlayClick && event.target === overlayRef.current) {
+    if (
+      closeOnOverlayClick
+      && event.target === overlayRef.current
+      && modalStack[modalStack.length - 1] === modalId
+    ) {
       onClose();
     }
   };
 
-  return (
+  return createPortal(
     <div
       ref={overlayRef}
+      data-modal-id={modalId}
       onClick={handleOverlayClick}
       className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/70 p-4 backdrop-blur-sm"
       aria-hidden={false}
@@ -157,11 +194,12 @@ const Modal: React.FC<ModalProps> = ({
             {title}
           </h2>
         </div>
-        <div id={resolvedDescId} className="px-6 py-5">
+        <div className="px-6 py-5">
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

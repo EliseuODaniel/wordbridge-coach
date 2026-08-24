@@ -49,6 +49,19 @@ class Settings(BaseSettings):
     # TTS Service
     TTS_SERVICE_URL: str = "http://localhost:8001"
     AUDIO_CACHE_PATH: str = "./audio"
+
+    # Chat Coach providers and transport
+    CHAT_LLM_PROVIDER: str = "mock"
+    CHAT_LLM_BASE_URL: str | None = None
+    CHAT_LLM_MODEL: str = "qwen3.5-9b"
+    CHAT_LLM_STRICT: bool = False
+    CHAT_LLM_NETWORK_ENABLED: bool = False
+    CHAT_OPENAI_API_KEY: str | None = None
+    CHAT_OPENAI_MODEL: str = "gpt-4o-mini"
+    CHAT_OPENAI_TIMEOUT_S: int = Field(default=60, gt=0, le=600)
+    CHAT_MICRO_EVAL_MIN_INTERVAL_MS: int = Field(default=250, ge=0, le=10000)
+    CHAT_DRAFT_GRAMMAR_PROVIDER: str = "heuristic"
+    CHAT_LANGUAGETOOL_URL: str = "http://languagetool:8010"
     
     # SRS Settings
     DEFAULT_EASINESS_FACTOR: float = 2.5
@@ -73,6 +86,7 @@ class Settings(BaseSettings):
         if not self.ALLOWED_HOSTS:
             raise ValueError("ALLOWED_HOSTS must contain at least one allowed origin")
         self.SECRET_KEY = self.SECRET_KEY.strip()
+        self.CHAT_LLM_PROVIDER = self.CHAT_LLM_PROVIDER.lower().strip()
         return self
 
 

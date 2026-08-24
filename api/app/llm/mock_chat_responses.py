@@ -6,10 +6,16 @@ from typing import Any, AsyncGenerator, Dict, List
 from app.llm.mock_text_analysis import _analyze_text
 
 
+def _response_seed(text: str, analysis: dict, size: int) -> int:
+    """Keep mock variety deterministic while considering recent conversation context."""
+    context_signature = analysis.get("_context_signature", "")
+    return sum(ord(char) for char in f"{text.lower()}|{context_signature}") % size
+
+
 def _generate_greeting_response(text: str, analysis: dict) -> str:
     """Generate conversational response for greetings."""
     # Random but deterministic greeting responses
-    seed = sum(ord(c) for c in text.lower()) % 3
+    seed = _response_seed(text, analysis, 3)
 
     greetings = [
         f"Hi! I'm doing well, thanks for asking. What would you like to practice today?",
@@ -55,7 +61,7 @@ def _generate_meta_help_response(text: str, analysis: dict) -> str:
     }
 
     topic_suggestions = suggestions.get(topic, suggestions["general"])
-    seed = sum(ord(c) for c in text.lower()) % len(topic_suggestions)
+    seed = _response_seed(text, analysis, len(topic_suggestions))
     return topic_suggestions[seed]
 
 
@@ -78,7 +84,7 @@ def _generate_question_response(text: str, analysis: dict) -> str:
         return "Tell me more about who you're asking about."
     else:
         # Generic question response
-        seed = sum(ord(c) for c in text.lower()) % 3
+        seed = _response_seed(text, analysis, 3)
         responses = [
             "Can you tell me more details?",
             "That's interesting. Can you elaborate?",
@@ -101,8 +107,18 @@ def _generate_command_response(text: str, analysis: dict) -> str:
     elif "no" in text_lower:
         return "No problem. What would you prefer instead?"
     else:
+        contextual_follow_ups = {
+            "hobbies": "Nice! What do you enjoy most about it?",
+            "work": "I see! What part of your work would you like to discuss?",
+            "past_simple": "Got it! What happened next?",
+            "future": "Great! What will you do next?",
+        }
+        topic = analysis.get("topic", "general")
+        if topic in contextual_follow_ups:
+            return contextual_follow_ups[topic]
+
         # Generic command acknowledgment
-        seed = sum(ord(c) for c in text_lower) % 3
+        seed = _response_seed(text_lower, analysis, 3)
         responses = [
             "Got it! What would you like to do next?",
             "Alright! Tell me more.",
@@ -153,14 +169,14 @@ def _generate_statement_response(text: str, analysis: dict) -> str:
             "Got it! What do you do exactly?"
         ],
         "general": [
-            "I see! Tell me more about that.",
+            "I see! Can you tell me more about that?",
             "That's interesting. Can you elaborate?",
             "Okay! What else would you like to share?"
         ]
     }
 
     topic_responses = responses_by_topic.get(topic, responses_by_topic["general"])
-    seed = sum(ord(c) for c in text.lower()) % len(topic_responses)
+    seed = _response_seed(text, analysis, len(topic_responses))
     return topic_responses[seed]
 
 
@@ -188,6 +204,15 @@ async def chat_stream(
 
     # Use unified text analysis
     analysis = _analyze_text(last_user_content, lesson_frame)
+    previous_messages = messages[:-1][-6:]
+    analysis["_context_signature"] = "|".join(
+        [system_prompt, *(f"{message.get('role', '')}:{message.get('content', '')}" for message in previous_messages)]
+    )
+    if len(user_messages) > 1 and analysis.get("topic", "general") == "general":
+        previous_user_content = user_messages[-2].get("content", "")
+        previous_topic = _analyze_text(previous_user_content, lesson_frame).get("topic", "general")
+        if previous_topic != "general":
+            analysis["topic"] = previous_topic
     intent = analysis.get("intent", "statement")
 
     # Route by intent to generate appropriate response

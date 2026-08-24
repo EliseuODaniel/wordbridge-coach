@@ -22,7 +22,6 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
   <div
     role="status"
     aria-live="polite"
-    aria-label={label}
     className={`flex flex-col items-center justify-center py-10 text-center ${className}`}
   >
     <div
@@ -30,7 +29,6 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
       aria-hidden="true"
     />
     <p className="mt-4 text-sm text-gray-400">{label}</p>
-    <span className="sr-only">{label}</span>
   </div>
 );
 

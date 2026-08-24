@@ -45,6 +45,9 @@ class FakeChatProvider:
         yield "Nice! What happened next?"
         yield "\n\n\"I went home.\""
 
+    async def close(self):
+        return None
+
 
 class FakeTeacherProvider:
     model = "fake-teacher"
@@ -64,6 +67,9 @@ class FakeTeacherProvider:
             "reflection_question": "Which word in your sentence signals that the action happened in the past?",
             "encouragement": "You are very close. Try the same idea once more with the corrected verb.",
         }
+
+    async def close(self):
+        return None
 
 
 def test_chat_websocket_user_message_flow(db_session, monkeypatch):
@@ -116,24 +122,8 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
 
     monkeypatch.setattr(
         chat_runtime_service,
-        "get_user_model_profiles",
-        lambda db, user_id: {
-            "chat_model_profile": "chat-profile",
-            "teacher_model_profile": "teacher-profile",
-        },
-    )
-
-    def fake_get_provider_for_profile(profile_id):
-        if profile_id == "chat-profile":
-            return FakeChatProvider()
-        if profile_id == "teacher-profile":
-            return FakeTeacherProvider()
-        raise AssertionError(f"Unexpected profile id: {profile_id}")
-
-    monkeypatch.setattr(
-        chat_runtime_service,
-        "get_llm_provider_for_profile",
-        fake_get_provider_for_profile,
+        "load_chat_providers_for_conversation",
+        lambda db, loaded_conversation: (FakeChatProvider(), FakeTeacherProvider()),
     )
 
     client = TestClient(app)
@@ -143,28 +133,31 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
             websocket.send_json({
                 "type": "user_message",
                 "conversation_id": str(conversation_id),
+                "client_message_id": "integration-message-1",
                 "content": "I go to school yesterday",
                 "client_ts_ms": 123456,
             })
 
             events = []
-            while len(events) < 4:
+            while len(events) < 5:
                 event = websocket.receive_json()
                 events.append(event)
                 if event["type"] == "teacher_analysis":
                     break
 
         assert [event["type"] for event in events] == [
+            "user_message_accepted",
             "assistant_stream_token",
             "assistant_stream_token",
             "assistant_done",
             "teacher_analysis",
         ]
 
-        assistant_done = events[2]
-        teacher_analysis = events[3]
+        assert events[0]["client_message_id"] == "integration-message-1"
+        assistant_done = events[3]
+        teacher_analysis = events[4]
 
-        assert events[0]["token"] == "Nice! What happened next?"
+        assert events[1]["token"] == "Nice! What happened next?"
         assert assistant_done["full_content"] == "Nice! What happened next?"
         assert teacher_analysis["analysis"]["rewrite"] == "I went to school yesterday."
         assert teacher_analysis["student_profile"]["feedback_language"] == "Portuguese"

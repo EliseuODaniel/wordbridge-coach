@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Route } from '@playwright/test';
 
 test.describe('Word Insights and Statistics', () => {
   test.beforeEach(async ({ page }) => {
@@ -50,6 +50,55 @@ test.describe('Word Insights and Statistics', () => {
     } else {
       console.log('Insights section not visible - test passes as insights are optional');
     }
+  });
+
+  test('mantém eixos reais e idioma do dado nos gráficos', async ({ page }) => {
+    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    test.skip(!hasCards, 'O seed não forneceu card para abrir os insights.');
+
+    await page.route('**/api/v1/insights/user/*/daily**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          daily_stats: [
+            { date: '2026-08-23', cards_answered: 4, new_words_learned: 2, reviews_done: 2, accuracy: 0.5, cumulative_mastered_words: 12 },
+            { date: '2026-08-24', cards_answered: 5, new_words_learned: 3, reviews_done: 2, accuracy: 0.8, cumulative_mastered_words: 37 },
+          ],
+          summary: { total_days: 2, avg_daily_cards: 4.5, avg_accuracy: 0.65, total_new_words: 5, vocabulary_growth: 37 },
+        }),
+      });
+    });
+    const fulfillFrenchWordInsight = async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          word_id: 'word-fr',
+          word: 'bonjour',
+          language_code: 'fr',
+          rank: 420,
+          coverage_pct: 68,
+          frequency_score: 0.9,
+          band: 1,
+          grammar_info: { part_of_speech: 'noun', classification: 'noun', grammar_hint: '' },
+          frequency_description: '',
+          coverage_description: '',
+        }),
+      });
+    };
+    await page.route('**/api/v1/insights/word/**', fulfillFrenchWordInsight);
+    await page.route('**/api/v1/insights/word-by-card/**', fulfillFrenchWordInsight);
+
+    await page.getByRole('button', { name: 'Explorar' }).click();
+
+    const progress = page.getByTestId('progress-chart');
+    await expect(progress).toBeVisible();
+    await expect(progress.locator('svg').getByText('37', { exact: true })).toBeVisible();
+    await expect(progress.locator('svg').getByText('100%', { exact: true })).toBeVisible();
+
+    const frequency = page.getByTestId('frequency-chart');
+    await expect(frequency).toContainText('francês');
   });
 
   test('shows recent performance after answering cards', async ({ page }) => {

@@ -5,7 +5,14 @@ from app.services.chat_turn_service import ChatUserMessageTurnHelpers, process_u
 
 
 def test_process_user_message_turn_orchestrates_steps_in_order():
-    websocket = object()
+    class FakeWebSocket:
+        def __init__(self):
+            self.sent = []
+
+        async def send_json(self, payload):
+            self.sent.append(payload)
+
+    websocket = FakeWebSocket()
     db = object()
     conversation = SimpleNamespace(id="conv-1")
     user_message = SimpleNamespace(id="msg-1")
@@ -65,7 +72,7 @@ def test_process_user_message_turn_orchestrates_steps_in_order():
     asyncio.run(
         process_user_message_turn(
             websocket=websocket,
-            data={"content": "hello"},
+            data={"content": "hello", "client_message_id": "client-msg-1"},
             conversation=conversation,
             db=db,
             chat_provider=object(),
@@ -83,3 +90,9 @@ def test_process_user_message_turn_orchestrates_steps_in_order():
         ("generate_teacher_analysis_with_fallback", "hello"),
         ("persist_and_emit_teacher_analysis", "ok"),
     ]
+    assert websocket.sent == [{
+        "type": "user_message_accepted",
+        "conversation_id": "conv-1",
+        "client_message_id": "client-msg-1",
+        "message_id": "msg-1",
+    }]

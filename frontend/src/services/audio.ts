@@ -6,6 +6,7 @@ export class AudioService {
   private audioCache = new Map<string, HTMLAudioElement>();
   private blobUrlCache = new Map<string, string>();
   private currentAudio: HTMLAudioElement | null = null;
+  private currentPlaybackCancel: (() => void) | null = null;
 
   getAudioUrl(text: string, language: string, audioType: 'word' | 'sentence'): string {
     const slug = this.generateSlug(text);
@@ -68,6 +69,10 @@ export class AudioService {
   }
 
   stopCurrentAudio(): void {
+    const cancelPendingPlayback = this.currentPlaybackCancel;
+    this.currentPlaybackCancel = null;
+    cancelPendingPlayback?.();
+
     if (!this.currentAudio) {
       return;
     }
@@ -166,7 +171,23 @@ export class AudioService {
     this.audioCache.clear();
   }
 
-  async playFromUrlAndWaitEnded(url: string, timeoutMs: number = 60000): Promise<void> {
+  async playFromUrlAndWaitEnded(
+    url: string,
+    timeoutMs: number = 60000,
+    signal?: AbortSignal
+  ): Promise<void> {
+    if (signal?.aborted) {
+      return;
+    }
+
+    this.stopCurrentAudio();
+
+    const cachedAudio = this.audioCache.get(url);
+    const audio = cachedAudio ?? new Audio(resolveBrowserUrl(url));
+    audio.currentTime = 0;
+    this.attachLifecycleListeners(audio);
+    this.currentAudio = audio;
+
     return new Promise((resolve) => {
       let timeoutHandle: number | null = null;
       let hasResolved = false;
@@ -175,6 +196,12 @@ export class AudioService {
         if (timeoutHandle) {
           clearTimeout(timeoutHandle);
           timeoutHandle = null;
+        }
+        audio.removeEventListener('ended', resolveOnce);
+        audio.removeEventListener('error', resolveOnce);
+        signal?.removeEventListener('abort', handleAbort);
+        if (this.currentPlaybackCancel === cancelPlayback) {
+          this.currentPlaybackCancel = null;
         }
       };
 
@@ -186,18 +213,31 @@ export class AudioService {
         }
       };
 
-      timeoutHandle = window.setTimeout(() => {
+      const cancelPlayback = () => {
         resolveOnce();
+      };
+
+      const handleAbort = () => {
+        if (this.currentAudio === audio) {
+          audio.pause();
+          audio.currentTime = 0;
+          this.currentAudio = null;
+        }
+        resolveOnce();
+      };
+
+      this.currentPlaybackCancel = cancelPlayback;
+      audio.addEventListener('ended', resolveOnce, { once: true });
+      audio.addEventListener('error', resolveOnce, { once: true });
+      signal?.addEventListener('abort', handleAbort, { once: true });
+
+      timeoutHandle = window.setTimeout(() => {
+        handleAbort();
       }, timeoutMs);
 
-      this.playFromUrl(url)
+      audio.play()
         .then(() => {
-          if (this.currentAudio) {
-            this.currentAudio.addEventListener('ended', () => resolveOnce(), { once: true });
-            this.currentAudio.addEventListener('error', () => resolveOnce(), { once: true });
-          } else {
-            resolveOnce();
-          }
+          this.audioCache.set(url, audio);
         })
         .catch(() => {
           resolveOnce();

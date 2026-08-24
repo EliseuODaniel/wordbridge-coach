@@ -1,6 +1,6 @@
 # Architecture
 
-Data de referência: 2026-08-14
+Data de referência: 2026-08-24
 
 ## Visão geral
 
@@ -99,7 +99,7 @@ Topologia operacional padrão:
 - stack default: `db`, `api`, `frontend`
 - stack com áudio local: `docker compose --profile audio up -d --build`
 - stack com IA local: `docker compose --profile ai up -d --build`
-- `Chat Coach` completo depende do perfil `ai`; áudio local depende do perfil `audio`; Study Session e Lingvist seguem funcionais no stack padrão
+- o Chat Coach funciona com provider `mock` no stack padrão; respostas por `llama.cpp` dependem do perfil `ai`; áudio local depende do perfil `audio`
 - o perfil `audio` usa uma imagem TTS pequena e sob demanda; modelos Piper ficam no volume `tts_models` e devem ser baixados separadamente quando áudio real for necessário
 
 ## Fronteiras operacionais atuais
@@ -114,6 +114,7 @@ Topologia operacional padrão:
 - payloads de áudio e TTS usam URLs relativas, reduzindo acoplamento com host fixo
 - o lookup e a serialização de insights por palavra/card vivem em um service dedicado, reduzindo duplicação na borda HTTP
 - o runtime base da API não instala Argos Translate; tradução offline é extra opcional via `INSTALL_ARGOS=true`
+- a configuração tipada resolve `mock`, `llamacpp` e providers compatíveis com OpenAI; apenas o modo `llamacpp` consulta perfis de modelo do usuário, e providers criados por WebSocket são fechados ao encerrar a sessão
 
 ## Fluxos principais
 
@@ -139,11 +140,12 @@ Topologia operacional padrão:
 1. frontend abre sessão de chat
 2. API combina contexto da conversa, perfil longitudinal do aluno, analytics recentes e provider de LLM
 3. durante a digitação, o frontend agrupa mudanças após uma pausa curta e a API usa LanguageTool para feedback imediato sem ocupar o slot generativo
-4. ao enviar, o streaming do chat tem prioridade e não espera uma microavaliação; autocomplete usa um payload curto e `teacher_analysis` mantém o structured output rico depois da resposta
-5. `api/app/services/chat_profile_service.py` deriva o perfil pedagógico de `User` + histórico recente de `teacher_analysis`, agrega `pedagogical_metrics` reais de `UserCardState`, `ReviewEvent` e `UserSessionStats`, mantém um `pedagogical_state` explícito e recalcula `student_profile_json`, `lesson_frame_json` e `session_summary` a cada turno
-6. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
-7. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
-8. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
+4. ao enviar, o backend valida o evento e a conversa, persiste a mensagem e emite `user_message_accepted` correlacionado por `client_message_id`; o frontend só então limpa o editor, antes de receber o streaming
+5. o streaming do chat tem prioridade e não espera uma microavaliação; autocomplete usa um payload curto e `teacher_analysis` mantém o structured output rico depois da resposta
+6. `api/app/services/chat_profile_service.py` deriva o perfil pedagógico de `User` + histórico recente de `teacher_analysis`, agrega `pedagogical_metrics` reais de `UserCardState`, `ReviewEvent` e `UserSessionStats`, mantém um `pedagogical_state` explícito e recalcula `student_profile_json`, `lesson_frame_json` e `session_summary` a cada turno
+7. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
+8. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
+9. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
 
 ## Estado pedagógico compartilhado
 

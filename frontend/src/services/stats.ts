@@ -21,16 +21,18 @@ export interface SettingsData {
 }
 
 class StatsService {
-  async getBasicStats(userId: string): Promise<StatsData> {
+  async getBasicStats(userId: string, signal?: AbortSignal): Promise<StatsData> {
     const response = await api.get('/api/v1/stats/basic', {
       params: { user_id: userId },
+      signal,
     });
     return response.data;
   }
 
-  async getSettings(userId: string): Promise<SettingsData> {
+  async getSettings(userId: string, signal?: AbortSignal): Promise<SettingsData> {
     const response = await api.get('/api/v1/settings/', {
       params: { user_id: userId },
+      signal,
     });
     return response.data;
   }

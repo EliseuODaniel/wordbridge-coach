@@ -12,7 +12,7 @@ sys.path.insert(0, '/home/edann/projects/wordbridge-coach/api')
 from app.llm.mock_provider import MockLLMProvider
 
 
-async def test_manual():
+async def run_manual_demo():
     """Manual test showing contextual responses."""
     provider = MockLLMProvider()
 
@@ -102,4 +102,4 @@ async def test_manual():
 
 
 if __name__ == "__main__":
-    asyncio.run(test_manual())
+    asyncio.run(run_manual_demo())

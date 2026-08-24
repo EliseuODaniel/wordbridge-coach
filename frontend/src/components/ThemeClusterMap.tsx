@@ -13,6 +13,10 @@ interface ThemeClusterMapProps {
   className?: string;
 }
 
+const normalizedRatio = (value: number): number => (
+  Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
+);
+
 const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigger, className = '' }) => {
   const [themes, setThemes] = useState<ThemePerformanceResponse[]>([]);
   const [loading, setLoading] = useState(false);
@@ -85,7 +89,7 @@ const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigge
     );
   }
 
-  const sortedThemes = [...themes].sort((a, b) => a.accuracy - b.accuracy);
+  const sortedThemes = [...themes].sort((a, b) => normalizedRatio(a.accuracy) - normalizedRatio(b.accuracy));
 
   // Fill color (solid) + track is always bg-white/[0.07]
   const getFillColor = (accuracy: number) => {
@@ -103,7 +107,7 @@ const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigge
   };
 
   // Text alternatives for screen readers
-  const summary = sortedThemes.map((t) => `${t.name}: ${(t.accuracy * 100).toFixed(0)}% (${t.attempts} tentativas)`).join('; ');
+  const summary = sortedThemes.map((t) => `${t.name}: ${(normalizedRatio(t.accuracy) * 100).toFixed(0)}% (${t.attempts} tentativas)`).join('; ');
 
   return (
     <div className={`surface-soft p-4 ${className}`} data-testid="theme-performance">
@@ -122,21 +126,21 @@ const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigge
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium text-gray-200">{theme.name}</div>
               <div className="text-xs text-gray-400">
-                {theme.attempts} tentativas · {(theme.avg_response_time_ms / 1000).toFixed(1)}s em média
+                {theme.attempts} tentativas · {(Math.max(0, Number.isFinite(theme.avg_response_time_ms) ? theme.avg_response_time_ms : 0) / 1000).toFixed(1)}s em média
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
               <span className="min-w-9 text-right text-sm font-semibold tabular-nums text-gray-200">
-                {(theme.accuracy * 100).toFixed(0)}%
+                {(normalizedRatio(theme.accuracy) * 100).toFixed(0)}%
               </span>
               <div className="h-2 w-16 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
                 <div
-                  className={`h-full rounded-full transition-all ${getFillColor(theme.accuracy)}`}
-                  style={{ width: `${Math.round(theme.accuracy * 100)}%` }}
+                  className={`h-full rounded-full transition-all ${getFillColor(normalizedRatio(theme.accuracy))}`}
+                  style={{ width: `${Math.round(normalizedRatio(theme.accuracy) * 100)}%` }}
                 />
               </div>
-              <span className={`size-2 shrink-0 rounded-full ${getDotColor(theme.accuracy)}`} aria-hidden="true" />
+              <span className={`size-2 shrink-0 rounded-full ${getDotColor(normalizedRatio(theme.accuracy))}`} aria-hidden="true" />
             </div>
           </div>
         ))}
@@ -156,7 +160,7 @@ const ThemeClusterMap: React.FC<ThemeClusterMapProps> = ({ userId, refreshTrigge
             {sortedThemes.map((theme) => (
               <tr key={`row-${theme.theme_id}`} className="border-t border-white/[0.06]">
                 <td className="py-1.5 text-gray-200">{theme.name}</td>
-                <td className="py-1.5 text-right tabular-nums text-gray-300">{(theme.accuracy * 100).toFixed(0)}%</td>
+                <td className="py-1.5 text-right tabular-nums text-gray-300">{(normalizedRatio(theme.accuracy) * 100).toFixed(0)}%</td>
                 <td className="py-1.5 text-right tabular-nums text-gray-400">{theme.attempts}</td>
               </tr>
             ))}

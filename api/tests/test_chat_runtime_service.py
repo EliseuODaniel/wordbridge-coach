@@ -1,6 +1,8 @@
 import asyncio
 from types import SimpleNamespace
 
+from app.core.config import Settings
+from app.llm.mock_provider import MockLLMProvider
 from app.services import chat_runtime_service
 from app.services.chat_runtime_service import (
     ChatWebSocketHandlers,
@@ -8,6 +10,7 @@ from app.services.chat_runtime_service import (
     build_chat_websocket_runtime,
     build_ws_error_payload,
     route_websocket_event,
+    load_chat_providers_for_conversation,
 )
 
 
@@ -66,6 +69,28 @@ def test_build_chat_websocket_runtime_loads_conversation_and_providers(monkeypat
     )
 
 
+def test_mock_runtime_does_not_load_llamacpp_profiles(monkeypatch):
+    conversation = SimpleNamespace(id="conv-1", user_id="user-1")
+
+    def fail_if_profiles_are_loaded(*args, **kwargs):
+        raise AssertionError("mock runtime must not resolve llama.cpp profiles")
+
+    monkeypatch.setattr(
+        chat_runtime_service,
+        "get_user_model_profiles",
+        fail_if_profiles_are_loaded,
+    )
+
+    chat_provider, teacher_provider = load_chat_providers_for_conversation(
+        db=object(),
+        conversation=conversation,
+        config=Settings(CHAT_LLM_PROVIDER="mock"),
+    )
+
+    assert isinstance(chat_provider, MockLLMProvider)
+    assert teacher_provider is chat_provider
+
+
 def test_route_websocket_event_dispatches_user_message():
     websocket = FakeWebSocket()
     runtime = ChatWebSocketRuntime(
@@ -96,7 +121,13 @@ def test_route_websocket_event_dispatches_user_message():
     async def run():
         await route_websocket_event(
             websocket=websocket,
-            data={"type": "user_message", "content": "hello"},
+            data={
+                "type": "user_message",
+                "conversation_id": "conv-1",
+                "client_message_id": "client-msg-1",
+                "content": "hello",
+                "client_ts_ms": 123,
+            },
             runtime=runtime,
             now_ms=123,
             db=object(),
@@ -109,7 +140,85 @@ def test_route_websocket_event_dispatches_user_message():
     assert len(calls) == 1
     assert calls[0][0] == "user_message"
     assert calls[0][1][1]["content"] == "hello"
+    assert calls[0][1][1]["client_message_id"] == "client-msg-1"
     assert calls[0][1][2] is runtime.conversation
+
+
+def test_route_websocket_event_rejects_invalid_payload():
+    websocket = FakeWebSocket()
+    runtime = ChatWebSocketRuntime(
+        conversation=SimpleNamespace(id="conv-1"),
+        chat_provider=object(),
+        teacher_provider=object(),
+    )
+    captured = {}
+
+    async def noop(*args):
+        raise AssertionError("invalid payload must not reach a handler")
+
+    handlers = ChatWebSocketHandlers(
+        draft_update=noop,
+        request_autocomplete=noop,
+        user_message=noop,
+    )
+
+    async def send_error(_websocket, message, code):
+        captured.update(message=message, code=code)
+
+    asyncio.run(route_websocket_event(
+        websocket=websocket,
+        data={"type": "user_message", "conversation_id": "conv-1", "content": ""},
+        runtime=runtime,
+        now_ms=123,
+        db=object(),
+        handlers=handlers,
+        send_error=send_error,
+    ))
+
+    assert captured == {"message": "Invalid event payload", "code": "INVALID_EVENT"}
+
+
+def test_route_websocket_event_rejects_conversation_mismatch():
+    websocket = FakeWebSocket()
+    runtime = ChatWebSocketRuntime(
+        conversation=SimpleNamespace(id="conv-1"),
+        chat_provider=object(),
+        teacher_provider=object(),
+    )
+    captured = {}
+
+    async def noop(*args):
+        raise AssertionError("mismatched conversation must not reach a handler")
+
+    handlers = ChatWebSocketHandlers(
+        draft_update=noop,
+        request_autocomplete=noop,
+        user_message=noop,
+    )
+
+    async def send_error(_websocket, message, code):
+        captured.update(message=message, code=code)
+
+    asyncio.run(route_websocket_event(
+        websocket=websocket,
+        data={
+            "type": "draft_update",
+            "conversation_id": "conv-other",
+            "draft_text": "hello",
+            "cursor": 5,
+            "client_ts_ms": 123,
+        },
+        runtime=runtime,
+        now_ms=123,
+        db=object(),
+        handlers=handlers,
+        send_error=send_error,
+    ))
+
+    assert captured == {
+        "message": "Event conversation does not match the active websocket",
+        "code": "CONVERSATION_MISMATCH",
+    }
 
 
 def test_route_websocket_event_returns_pong():

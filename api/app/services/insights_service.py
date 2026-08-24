@@ -121,6 +121,7 @@ def build_word_insight_payload(db: Session, word: Word) -> dict:
     return {
         'word_id': str(word.id),
         'word': word.text,
+        'language_code': language_code,
         'rank': rank,
         'coverage_pct': coverage_pct,
         'frequency_score': frequency_score,

@@ -1,9 +1,9 @@
 """Analytics and insights endpoints for WordBridge Coach."""
 
-from typing import Optional, List
+from typing import Literal, Optional, List
 from fastapi import APIRouter, HTTPException, Depends, Query
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uuid
 from datetime import datetime, date, timedelta
 
@@ -25,10 +25,11 @@ class WordInsightResponse(BaseModel):
     """Response model for word insights"""
     word_id: str
     word: str
-    rank: Optional[int]
-    coverage_pct: Optional[float]
-    frequency_score: Optional[float]
-    band: Optional[int]
+    language_code: str
+    rank: Optional[int] = Field(default=None, ge=1)
+    coverage_pct: Optional[float] = Field(default=None, ge=0, le=100)
+    frequency_score: Optional[float] = Field(default=None, ge=0)
+    band: Optional[int] = Field(default=None, ge=1)
     grammar_info: dict
     frequency_description: str
     coverage_description: str
@@ -38,10 +39,10 @@ class ThemePerformanceResponse(BaseModel):
     """Response model for theme performance"""
     theme_id: str
     name: str
-    attempts: int
-    correct: int
-    accuracy: float
-    avg_response_time_ms: float
+    attempts: int = Field(ge=0)
+    correct: int = Field(ge=0)
+    accuracy: float = Field(ge=0, le=1)
+    avg_response_time_ms: float = Field(ge=0)
     last_practiced_at: Optional[str]
     difficulty_words: List[str]
 
@@ -49,17 +50,46 @@ class ThemePerformanceResponse(BaseModel):
 class UserDailyStatsResponse(BaseModel):
     """Response model for daily statistics"""
     date: str
-    cards_answered: int
-    new_words_learned: int
-    reviews_done: int
-    accuracy: float
-    cumulative_mastered_words: int
+    cards_answered: int = Field(ge=0)
+    new_words_learned: int = Field(ge=0)
+    reviews_done: int = Field(ge=0)
+    accuracy: float = Field(ge=0, le=1)
+    cumulative_mastered_words: int = Field(ge=0)
+
+
+class DailyStatsSummaryResponse(BaseModel):
+    total_days: int = Field(ge=0)
+    avg_daily_cards: float = Field(ge=0)
+    avg_accuracy: float = Field(ge=0, le=1)
+    total_new_words: int = Field(ge=0)
+    vocabulary_growth: int = Field(ge=0)
+
+
+class DailyStatsResponse(BaseModel):
+    daily_stats: List[UserDailyStatsResponse]
+    summary: DailyStatsSummaryResponse
+
+
+class RecentResponseItem(BaseModel):
+    card_id: str
+    word: str
+    was_correct: bool
+    response_time_ms: int = Field(ge=0)
+    quality: int = Field(ge=0, le=5)
+    timestamp: str
+
+
+class RecentMetricsResponse(BaseModel):
+    accuracy_recent: float = Field(ge=0, le=1)
+    avg_response_time_ms: float = Field(ge=0)
+    trend_direction: Literal['improving', 'declining', 'stable', 'insufficient_data', 'no_data']
+    session_cards: int = Field(ge=0)
 
 
 class RecentPerformanceResponse(BaseModel):
     """Response model for recent performance"""
-    recent_responses: List[dict]
-    metrics: dict
+    recent_responses: List[RecentResponseItem]
+    metrics: RecentMetricsResponse
 
 
 @router.get("/word/{word_id}", response_model=WordInsightResponse)
@@ -174,10 +204,10 @@ async def get_user_theme_performance(
         )
 
 
-@router.get("/user/{user_id}/daily")
+@router.get("/user/{user_id}/daily", response_model=DailyStatsResponse)
 async def get_user_daily_progress(
     user_id: str,
-    days: Optional[int] = Query(30, description="Number of days to include"),
+    days: Optional[int] = Query(30, ge=1, le=365, description="Number of days to include"),
     db: Session = Depends(get_db)
 ):
     """
@@ -261,7 +291,7 @@ async def get_user_daily_progress(
 @router.get("/user/{user_id}/recent", response_model=RecentPerformanceResponse)
 async def get_recent_performance(
     user_id: str,
-    responses: Optional[int] = Query(30, description="Number of recent responses to analyze"),
+    responses: Optional[int] = Query(30, ge=1, le=100, description="Number of recent responses to analyze"),
     db: Session = Depends(get_db)
 ):
     """

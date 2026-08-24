@@ -2,12 +2,16 @@ import React from 'react';
 
 import ScoreBar from './ScoreBar';
 import InfoTooltip from './InfoTooltip';
+import type { ChatConnectionState } from './useChatCoachSession';
+import { strings } from '../content/strings';
 
 interface ChatCoachComposerProps {
   barScore: number;
   draftText: string;
   ghostSuggestion: string | null;
   isStreaming: boolean;
+  isTurnPending: boolean;
+  connectionState: ChatConnectionState;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onDraftChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -19,6 +23,8 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
   draftText,
   ghostSuggestion,
   isStreaming,
+  isTurnPending,
+  connectionState,
   textareaRef,
   onDraftChange,
   onKeyDown,
@@ -37,7 +43,7 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
             value={draftText}
             onChange={onDraftChange}
             onKeyDown={onKeyDown}
-            placeholder="Escreva sua mensagem…"
+            placeholder={strings.session.chat.composerPlaceholder}
             className="input w-full resize-none pb-11 pr-24 text-sm leading-6"
             rows={2}
             autoFocus
@@ -45,12 +51,18 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
 
           <button
             onClick={onSendMessage}
-            disabled={!draftText.trim() || isStreaming}
+            disabled={!draftText.trim() || isStreaming || isTurnPending || connectionState !== 'connected'}
             className="btn btn-primary absolute bottom-2.5 right-2.5 min-h-9 px-4 text-xs"
           >
-            Enviar
+            {strings.session.chat.sendLabel}
           </button>
         </div>
+
+        {connectionState !== 'connected' && (
+          <p className="mt-1.5 text-xs text-amber-200" role="status" aria-live="polite">
+            {connectionState === 'connecting' ? strings.session.chat.connecting : strings.session.chat.reconnecting}
+          </p>
+        )}
 
         {ghostSuggestion && (
           <div className="mt-1.5 flex items-center gap-2 text-xs text-gray-500" aria-live="polite">

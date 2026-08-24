@@ -1,6 +1,6 @@
 """Pydantic schemas for Chat Coach operations (REST + WebSocket)"""
 
-from typing import Optional, Dict, Any, List
+from typing import Literal, Optional, Dict, Any, List
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 import uuid
@@ -83,34 +83,35 @@ class ChatMessageResponse(BaseModel):
 
 class DraftUpdate(BaseModel):
     """Client event: draft_update (sent while typing)"""
-    type: str = Field(default="draft_update", description="Event type")
+    type: Literal["draft_update"] = Field(default="draft_update", description="Event type")
     conversation_id: str = Field(..., description="Conversation ID")
-    draft_text: str = Field(..., description="Current draft text")
-    cursor: int = Field(default=0, description="Cursor position")
-    client_ts_ms: int = Field(..., description="Client timestamp (milliseconds)")
+    draft_text: str = Field(..., max_length=4000, description="Current draft text")
+    cursor: int = Field(default=0, ge=0, description="Cursor position")
+    client_ts_ms: int = Field(..., ge=0, description="Client timestamp (milliseconds)")
 
 
 class UserMessageIn(BaseModel):
     """Client event: user_message (send final message)"""
-    type: str = Field(default="user_message", description="Event type")
+    type: Literal["user_message"] = Field(default="user_message", description="Event type")
     conversation_id: str = Field(..., description="Conversation ID")
-    content: str = Field(..., description="Message content")
-    client_ts_ms: int = Field(..., description="Client timestamp (milliseconds)")
+    client_message_id: str = Field(..., min_length=1, max_length=100, description="Client correlation ID")
+    content: str = Field(..., min_length=1, max_length=4000, description="Message content")
+    client_ts_ms: int = Field(..., ge=0, description="Client timestamp (milliseconds)")
 
 
 class RequestAutocomplete(BaseModel):
     """Client event: request_autocomplete (after idle time)"""
-    type: str = Field(default="request_autocomplete", description="Event type")
+    type: Literal["request_autocomplete"] = Field(default="request_autocomplete", description="Event type")
     conversation_id: str = Field(..., description="Conversation ID")
-    draft_text: str = Field(..., description="Current draft text")
-    client_ts_ms: int = Field(..., description="Client timestamp (milliseconds)")
-    mode: str = Field(default="soft", description="idle mode: soft|hard")
+    draft_text: str = Field(..., min_length=1, max_length=4000, description="Current draft text")
+    client_ts_ms: int = Field(..., ge=0, description="Client timestamp (milliseconds)")
+    mode: Literal["soft", "hard"] = Field(default="soft", description="idle mode: soft|hard")
 
 
 class Ping(BaseModel):
     """Client event: ping (heartbeat)"""
-    type: str = Field(default="ping", description="Event type")
-    ts: int = Field(..., description="Timestamp (milliseconds)")
+    type: Literal["ping"] = Field(default="ping", description="Event type")
+    ts: int = Field(..., ge=0, description="Timestamp (milliseconds)")
 
 
 # Server → Client Events
@@ -184,6 +185,14 @@ class AssistantStreamTokenOut(BaseModel):
     type: str = Field(default="assistant_stream_token", description="Event type")
     conversation_id: str = Field(..., description="Conversation ID")
     token: str = Field(..., description="Token from LLM")
+
+
+class UserMessageAcceptedOut(BaseModel):
+    """Server event emitted after the learner message is durably persisted."""
+    type: Literal["user_message_accepted"] = "user_message_accepted"
+    conversation_id: str
+    client_message_id: str
+    message_id: str
 
 
 class AssistantDoneOut(BaseModel):

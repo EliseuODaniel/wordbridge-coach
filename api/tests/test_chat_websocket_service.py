@@ -23,6 +23,9 @@ class FakeLogger:
     def exception(self, message, *args):
         self.records.append(("exception", message % args if args else message))
 
+    def warning(self, message, *args):
+        self.records.append(("warning", message % args if args else message))
+
 
 class FakeDb:
     def __init__(self):
@@ -30,6 +33,14 @@ class FakeDb:
 
     def close(self):
         self.closed = True
+
+
+class FakeProvider:
+    def __init__(self):
+        self.close_count = 0
+
+    async def close(self):
+        self.close_count += 1
 
 
 class FakeWebSocket:
@@ -122,7 +133,12 @@ def test_run_chat_websocket_session_dispatches_events_until_disconnect():
     logger = FakeLogger()
     db = FakeDb()
     websocket = FakeWebSocket(received=[{"type": "ping", "ts": 1}])
-    runtime = SimpleNamespace(conversation=SimpleNamespace(id="conv-1"))
+    provider = FakeProvider()
+    runtime = SimpleNamespace(
+        conversation=SimpleNamespace(id="conv-1"),
+        chat_provider=provider,
+        teacher_provider=provider,
+    )
     calls = []
 
     async def route_event(**kwargs):
@@ -150,6 +166,7 @@ def test_run_chat_websocket_session_dispatches_events_until_disconnect():
     assert calls[1]["runtime"] is runtime
     assert calls[1]["now_ms"] == 999
     assert calls[1]["handlers"] == "handlers"
+    assert provider.close_count == 1
     assert db.closed is True
 
 
@@ -157,7 +174,13 @@ def test_run_chat_websocket_session_reports_internal_errors():
     logger = FakeLogger()
     db = FakeDb()
     websocket = FakeWebSocket(received=[{"type": "ping"}])
-    runtime = SimpleNamespace(conversation=SimpleNamespace(id="conv-1"))
+    chat_provider = FakeProvider()
+    teacher_provider = FakeProvider()
+    runtime = SimpleNamespace(
+        conversation=SimpleNamespace(id="conv-1"),
+        chat_provider=chat_provider,
+        teacher_provider=teacher_provider,
+    )
     sent_errors = []
 
     async def route_event(**kwargs):
@@ -181,4 +204,6 @@ def test_run_chat_websocket_session_reports_internal_errors():
 
     assert sent_errors == [("boom", "INTERNAL_ERROR")]
     assert any(level == "exception" for level, _ in logger.records)
+    assert chat_provider.close_count == 1
+    assert teacher_provider.close_count == 1
     assert db.closed is True

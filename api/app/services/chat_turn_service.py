@@ -8,6 +8,7 @@ from fastapi import WebSocket
 from sqlalchemy.orm import Session
 
 from app.models import ChatConversation, ChatMessage
+from app.schemas.chat import UserMessageAcceptedOut
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,13 @@ async def process_user_message_turn(
     )
 
     user_message = helpers.persist_user_message(db, conversation, content)
+    await websocket.send_json(
+        UserMessageAcceptedOut(
+            conversation_id=conversation_id,
+            client_message_id=data["client_message_id"],
+            message_id=str(user_message.id),
+        ).model_dump()
+    )
     messages, system_prompt, generation_config = helpers.build_generation_inputs(conversation, db)
 
     full_response = await helpers.stream_assistant_response(

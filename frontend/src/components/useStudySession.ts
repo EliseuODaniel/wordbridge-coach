@@ -21,6 +21,7 @@ interface UseStudySessionResult {
   loadError: string | null;
   submitError: string | null;
   autoAdvanceCountdown: number | null;
+  autoAdvanceProgressPercent: number | null;
   isAutoAdvanceEnabled: boolean;
   handlePlaySentenceAudio: () => Promise<void>;
   handlePlayWordAudio: () => Promise<void>;
@@ -44,6 +45,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [autoAdvanceCountdown, setAutoAdvanceCountdown] = useState<number | null>(null);
+  const [autoAdvanceProgressPercent, setAutoAdvanceProgressPercent] = useState<number | null>(null);
   const [isAutoAdvanceEnabled, setIsAutoAdvanceEnabled] = useState(() => {
     try {
       const stored = localStorage.getItem(AUTO_ADVANCE_STORAGE_KEY);
@@ -58,6 +60,14 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
   const retryLoadTimeoutRef = useRef<number | null>(null);
   const countdownIntervalRef = useRef<number | null>(null);
   const previousCardIdRef = useRef<string | null>(null);
+  const mountedRef = useRef(false);
+  const loadRequestRef = useRef(0);
+  const statsRequestRef = useRef(0);
+  const settingsRequestRef = useRef(0);
+  const cardLoadInFlightRef = useRef(false);
+  const cardRequestAbortRef = useRef<AbortController | null>(null);
+  const submitRequestAbortRef = useRef<AbortController | null>(null);
+  const autoAudioAbortRef = useRef<AbortController | null>(null);
 
   const clearPendingNextCardTimeout = useCallback(() => {
     if (nextCardTimeoutRef.current) {
@@ -69,6 +79,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       countdownIntervalRef.current = null;
     }
     setAutoAdvanceCountdown(null);
+    setAutoAdvanceProgressPercent(null);
   }, []);
 
   const clearPendingRetryTimeout = useCallback(() => {
@@ -92,6 +103,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
   }, []);
 
   const loadStats = useCallback(async () => {
+    const requestId = ++statsRequestRef.current;
     if (!userId) {
       setStats(null);
       return;
@@ -99,13 +111,14 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
     try {
       const statsData = await statsService.getBasicStats(userId);
-      setStats(statsData);
+      if (mountedRef.current && requestId === statsRequestRef.current) setStats(statsData);
     } catch {
       // Stats are best-effort; empty state handles the missing data.
     }
   }, [userId]);
 
   const loadSettings = useCallback(async () => {
+    const requestId = ++settingsRequestRef.current;
     if (!userId) {
       setSettings(null);
       return;
@@ -113,13 +126,19 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
     try {
       const settingsData = await statsService.getSettings(userId);
-      setSettings(settingsData);
+      if (mountedRef.current && requestId === settingsRequestRef.current) setSettings(settingsData);
     } catch {
       // Settings are best-effort; session counters degrade to skeletons.
     }
   }, [userId]);
 
   const loadNextCard = useCallback(async (excludeCardId?: string, retryCount = 0) => {
+    if (cardLoadInFlightRef.current) return;
+    cardLoadInFlightRef.current = true;
+    const requestId = ++loadRequestRef.current;
+    cardRequestAbortRef.current?.abort();
+    const requestAbort = new AbortController();
+    cardRequestAbortRef.current = requestAbort;
     const maxRetries = 3;
     const baseDelay = 1000;
 
@@ -132,7 +151,9 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       setAttempts(0);
       setStartTime(Date.now());
 
-      const card = await cardsApi.getNextCard(userId, excludeCardId);
+      const card = await cardsApi.getNextCard(userId, excludeCardId, requestAbort.signal);
+
+      if (!mountedRef.current || requestId !== loadRequestRef.current) return;
 
       if (!card || !card.card_id || !card.sentence) {
         throw new Error('Invalid card response: missing required fields');
@@ -140,6 +161,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
       setCurrentCard(card);
     } catch (error) {
+      if (!mountedRef.current || requestId !== loadRequestRef.current || requestAbort.signal.aborted) return;
       if (retryCount < maxRetries) {
         const delay = baseDelay * Math.pow(2, retryCount);
         clearPendingRetryTimeout();
@@ -155,7 +177,9 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       setLoadError(status ? `Erro ${status}: ${message}` : message);
       setCurrentCard(null);
     } finally {
-      setIsSubmitting(false);
+      if (cardRequestAbortRef.current === requestAbort) cardRequestAbortRef.current = null;
+      cardLoadInFlightRef.current = false;
+      if (mountedRef.current && requestId === loadRequestRef.current) setIsSubmitting(false);
     }
   }, [clearPendingRetryTimeout, userId]);
 
@@ -164,11 +188,13 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     if (!isAutoAdvanceEnabled) return;
     const totalMs = AUTO_ADVANCE_MS;
     setAutoAdvanceCountdown(Math.ceil(totalMs / 1000));
+    setAutoAdvanceProgressPercent(100);
     const startTime = Date.now();
     countdownIntervalRef.current = window.setInterval(() => {
       const elapsed = Date.now() - startTime;
       const remaining = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
       setAutoAdvanceCountdown(remaining > 0 ? remaining : null);
+      setAutoAdvanceProgressPercent(Math.max(0, ((totalMs - elapsed) / totalMs) * 100));
       if (remaining <= 0 && countdownIntervalRef.current) {
         clearInterval(countdownIntervalRef.current);
         countdownIntervalRef.current = null;
@@ -180,6 +206,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
         countdownIntervalRef.current = null;
       }
       setAutoAdvanceCountdown(null);
+      setAutoAdvanceProgressPercent(null);
       loadNextCard(cardId);
       nextCardTimeoutRef.current = null;
     }, totalMs);
@@ -195,6 +222,10 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       setIsSubmitting(true);
       const responseTime = Date.now() - startTime;
 
+      submitRequestAbortRef.current?.abort();
+      const submitAbort = new AbortController();
+      submitRequestAbortRef.current = submitAbort;
+      const submittedCardId = currentCard.card_id;
       const response = await cardsApi.submitAnswer(
         currentCard.card_id,
         {
@@ -205,8 +236,11 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
           mode: 'spec4',
           task_type: 'gap_recall',
         },
-        userId
+        userId,
+        submitAbort.signal
       );
+
+      if (!mountedRef.current || submitAbort.signal.aborted || currentCard.card_id !== submittedCardId) return;
 
       setFeedback(response);
       setAttempts((prev) => prev + 1);
@@ -220,12 +254,14 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
         clearPendingNextCardTimeout();
       }
     } catch (error) {
+      if (!mountedRef.current || submitRequestAbortRef.current?.signal.aborted) return;
       const status = getApiErrorStatus(error);
       const errorMessage = getApiErrorMessage(error, 'Não foi possível enviar a resposta. Tente novamente.');
       setSubmitError(status ? `Erro ${status}: ${errorMessage}` : errorMessage);
       clearPendingNextCardTimeout();
     } finally {
-      setIsSubmitting(false);
+      submitRequestAbortRef.current = null;
+      if (mountedRef.current) setIsSubmitting(false);
     }
   }, [attempts, clearPendingNextCardTimeout, currentCard, isSubmitting, loadStats, scheduleNextCardLoad, startTime, userId]);
 
@@ -247,15 +283,24 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     previousCardIdRef.current = currentCardId;
 
     if (currentCard.audio_sentence_url && userHasInteracted && currentCardId !== previousCardId) {
+      autoAudioAbortRef.current?.abort();
+      const audioAbort = new AbortController();
+      autoAudioAbortRef.current = audioAbort;
       setIsAutoPlayingAudio(true);
       audioService
-        .playFromUrl(currentCard.audio_sentence_url)
+        .playFromUrlAndWaitEnded(currentCard.audio_sentence_url, 60000, audioAbort.signal)
         .catch(() => {})
-        .finally(() => setIsAutoPlayingAudio(false));
+        .finally(() => {
+          if (autoAudioAbortRef.current === audioAbort) {
+            autoAudioAbortRef.current = null;
+            if (mountedRef.current) setIsAutoPlayingAudio(false);
+          }
+        });
     }
   }, [currentCard?.audio_sentence_url, currentCard?.card_id, userHasInteracted]);
 
   useEffect(() => {
+    mountedRef.current = true;
     loadNextCard();
     loadStats();
     loadSettings();
@@ -269,6 +314,14 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     document.addEventListener('touchstart', handleUserInteraction, { once: true });
 
     return () => {
+      mountedRef.current = false;
+      loadRequestRef.current += 1;
+      statsRequestRef.current += 1;
+      settingsRequestRef.current += 1;
+      cardLoadInFlightRef.current = false;
+      cardRequestAbortRef.current?.abort();
+      submitRequestAbortRef.current?.abort();
+      autoAudioAbortRef.current?.abort();
       audioService.clearCache();
       clearPendingNextCardTimeout();
       clearPendingRetryTimeout();
@@ -286,13 +339,14 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
   const clearSubmitError = useCallback(() => setSubmitError(null), []);
 
   const handleAdvanceNow = useCallback(() => {
+    if (cardLoadInFlightRef.current || isSubmitting) return;
     clearPendingNextCardTimeout();
     if (currentCard?.card_id) {
       loadNextCard(currentCard.card_id);
     } else {
       loadNextCard();
     }
-  }, [clearPendingNextCardTimeout, currentCard?.card_id, loadNextCard]);
+  }, [clearPendingNextCardTimeout, currentCard?.card_id, isSubmitting, loadNextCard]);
 
   const handleToggleAutoAdvance = useCallback(() => {
     setIsAutoAdvanceEnabled((prev) => {
@@ -322,6 +376,7 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     loadError,
     submitError,
     autoAdvanceCountdown,
+    autoAdvanceProgressPercent,
     isAutoAdvanceEnabled,
     handlePlaySentenceAudio,
     handlePlayWordAudio,

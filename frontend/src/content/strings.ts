@@ -86,6 +86,12 @@ export const strings = {
       draftDiscardTitle: 'Sair da conversa?',
       draftDiscardBody: 'O rascunho atual será descartado.',
       ghostHint: 'Tab para aceitar',
+      connecting: 'Conectando à conversa…',
+      reconnecting: 'Reconectando à conversa… Seu texto será preservado.',
+      reconnectFailed: 'Não foi possível restabelecer a conexão.',
+      messagePreserved: 'A mensagem não foi enviada porque a conexão caiu. Seu texto foi preservado.',
+      startError: 'Não foi possível iniciar a conversa. Tente novamente.',
+      openError: 'Não foi possível abrir esta conversa. Tente novamente.',
     },
   },
   hints: {

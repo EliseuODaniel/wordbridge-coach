@@ -31,8 +31,13 @@ async def lifespan(app: FastAPI):
     """Manage application startup and shutdown checks."""
     run_startup_checks()
     logger.info("WordBridge Coach API started")
-    yield
-    logger.info("WordBridge Coach API stopped")
+    try:
+        yield
+    finally:
+        from app.api.api_v1.endpoints.chat import llm_provider
+
+        await llm_provider.close()
+        logger.info("WordBridge Coach API stopped")
 
 
 app = FastAPI(

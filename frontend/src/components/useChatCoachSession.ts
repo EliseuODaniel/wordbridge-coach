@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 
 import {
   chatApi,
@@ -7,7 +7,9 @@ import {
   type AssistantStreamTokenEvent,
   type ChatConversation,
   type DraftFeedbackEvent,
+  type ErrorEvent,
   type TeacherAnalysisEvent,
+  type UserMessageAcceptedEvent,
 } from '../services/apiChat';
 import type ChatWS from '../services/chatWs';
 import {
@@ -25,6 +27,7 @@ import {
   type MessageDisplay,
 } from './chatCoachSessionHelpers';
 import { bootstrapChatSession, createChatSessionWs } from './chatCoachSessionTransport';
+import { strings } from '../content/strings';
 
 interface Correction {
   mistake: string;
@@ -43,6 +46,53 @@ export interface TeacherAnalysis {
   encouragement: string | null;
 }
 
+export type ChatConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+interface ChatTransportState {
+  connectionState: ChatConnectionState;
+  isTurnPending: boolean;
+  sessionError: string | null;
+}
+
+type ChatTransportAction =
+  | { type: 'transition' }
+  | { type: 'connected' }
+  | { type: 'reconnecting' }
+  | { type: 'sendAccepted' }
+  | { type: 'turnComplete' }
+  | { type: 'failure'; message: string; disconnected?: boolean };
+
+const initialChatTransportState: ChatTransportState = {
+  connectionState: 'connecting',
+  isTurnPending: false,
+  sessionError: null,
+};
+
+function chatTransportReducer(
+  state: ChatTransportState,
+  action: ChatTransportAction
+): ChatTransportState {
+  switch (action.type) {
+    case 'transition':
+      return initialChatTransportState;
+    case 'connected':
+      return { ...state, connectionState: 'connected', sessionError: null };
+    case 'reconnecting':
+      return { ...state, connectionState: 'reconnecting', isTurnPending: false };
+    case 'sendAccepted':
+      return { ...state, isTurnPending: true, sessionError: null };
+    case 'turnComplete':
+      return { ...state, isTurnPending: false };
+    case 'failure':
+      return {
+        ...state,
+        connectionState: action.disconnected ? 'disconnected' : state.connectionState,
+        isTurnPending: false,
+        sessionError: action.message,
+      };
+  }
+}
+
 interface UseChatCoachSessionResult {
   barScore: number;
   currentAssistantResponse: string;
@@ -52,7 +102,10 @@ interface UseChatCoachSessionResult {
   isLoading: boolean;
   isSettingsOpen: boolean;
   isHistoryOpen: boolean;
+  isTurnPending: boolean;
   isStreaming: boolean;
+  connectionState: ChatConnectionState;
+  sessionError: string | null;
   issues: ReturnType<typeof buildChatFeedbackSnapshot>['issues'];
   messageListRef: React.RefObject<HTMLDivElement | null>;
   messages: MessageDisplay[];
@@ -80,6 +133,7 @@ interface UseChatCoachSessionResult {
   closeHistory: () => void;
   handleSwitchConversation: (conversationId: string) => Promise<void>;
   handleNewConversation: () => Promise<void>;
+  handleRetryConnection: () => void;
 }
 
 export const useChatCoachSession = (
@@ -98,7 +152,22 @@ export const useChatCoachSession = (
   const [currentAssistantResponse, setCurrentAssistantResponse] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [transportState, dispatchTransport] = useReducer(
+    chatTransportReducer,
+    initialChatTransportState
+  );
+  const { connectionState, isTurnPending, sessionError } = transportState;
   const chatWsRef = useRef<ChatWS | null>(null);
+  const activeConversationIdRef = useRef<string | null>(null);
+  const conversationEpochRef = useRef(0);
+  const mountedRef = useRef(false);
+  const turnPendingRef = useRef(false);
+  const conversationRequestAbortRef = useRef<AbortController | null>(null);
+  const pendingOutboundRef = useRef<{
+    clientMessageId: string;
+    content: string;
+    feedback: ChatFeedbackSnapshot;
+  } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
   const pinnedToBottomRef = useRef(true);
@@ -136,6 +205,7 @@ export const useChatCoachSession = (
   const disconnectChatWs = useCallback(() => {
     if (chatWsRef.current) {
       chatWsRef.current.disconnect();
+      chatWsRef.current = null;
     }
   }, []);
 
@@ -199,6 +269,8 @@ export const useChatCoachSession = (
   }, []);
 
   const handleAssistantDone = useCallback((event: AssistantDoneEvent) => {
+    turnPendingRef.current = false;
+    dispatchTransport({ type: 'turnComplete' });
     setIsStreaming(false);
     appendMessage('assistant', event.full_content);
     setConversation((prev) => {
@@ -211,12 +283,27 @@ export const useChatCoachSession = (
       };
     });
     setCurrentAssistantResponse('');
-    clearComposerState();
     focusTextarea();
-  }, [appendMessage, clearComposerState, focusTextarea]);
+  }, [appendMessage, focusTextarea]);
 
-  const handleError = useCallback(() => {
-    // WebSocket errors are surfaced via the chat UI; keep channel silent in production.
+  const handleUserMessageAccepted = useCallback((event: UserMessageAcceptedEvent) => {
+    const pending = pendingOutboundRef.current;
+    if (!pending || pending.clientMessageId !== event.client_message_id) return;
+
+    pendingOutboundRef.current = null;
+    appendMessage('user', pending.content);
+    lastFeedbackRef.current = pending.feedback;
+    setIsShowingLastFeedback(true);
+    clearDraftFeedbackTimeout();
+    clearAutocompleteTimeout();
+    clearComposerState();
+  }, [appendMessage, clearAutocompleteTimeout, clearComposerState, clearDraftFeedbackTimeout]);
+
+  const handleError = useCallback((event: ErrorEvent) => {
+    turnPendingRef.current = false;
+    pendingOutboundRef.current = null;
+    setIsStreaming(false);
+    dispatchTransport({ type: 'failure', message: event.message || 'A conexão da conversa falhou. Tente novamente.' });
   }, []);
 
   const handleTeacherAnalysis = useCallback((event: TeacherAnalysisEvent) => {
@@ -234,36 +321,100 @@ export const useChatCoachSession = (
     });
   }, []);
 
-  const connectWsForConversation = useCallback((conversationId: string) => {
+  const connectWsForConversation = useCallback((conversationId: string, epoch: number) => {
     disconnectChatWs();
+    activeConversationIdRef.current = conversationId;
+    dispatchTransport({ type: 'transition' });
+
+    const isCurrentConnection = () => (
+      mountedRef.current
+      && conversationEpochRef.current === epoch
+      && activeConversationIdRef.current === conversationId
+    );
+
     chatWsRef.current = createChatSessionWs(conversationId, {
-      onDraftFeedback: handleDraftFeedback,
-      onStreamToken: handleStreamToken,
-      onAssistantDone: handleAssistantDone,
-      onTeacherAnalysis: handleTeacherAnalysis,
-      onError: handleError,
-      onConnectionChange: () => {},
+      onDraftFeedback: (event) => {
+        if (isCurrentConnection() && event.conversation_id === conversationId) handleDraftFeedback(event);
+      },
+      onStreamToken: (event) => {
+        if (isCurrentConnection() && event.conversation_id === conversationId) handleStreamToken(event);
+      },
+      onAssistantDone: (event) => {
+        if (isCurrentConnection() && event.conversation_id === conversationId) handleAssistantDone(event);
+      },
+      onUserMessageAccepted: (event) => {
+        if (isCurrentConnection() && event.conversation_id === conversationId) handleUserMessageAccepted(event);
+      },
+      onTeacherAnalysis: (event) => {
+        if (isCurrentConnection() && event.conversation_id === conversationId) handleTeacherAnalysis(event);
+      },
+      onError: (event) => {
+        if (isCurrentConnection()) handleError(event);
+      },
+      onConnectionChange: (connected) => {
+        if (!isCurrentConnection()) return;
+        turnPendingRef.current = connected ? turnPendingRef.current : false;
+        if (!connected) pendingOutboundRef.current = null;
+        dispatchTransport({ type: connected ? 'connected' : 'reconnecting' });
+      },
     });
-  }, [disconnectChatWs, handleAssistantDone, handleDraftFeedback, handleError, handleStreamToken, handleTeacherAnalysis]);
+  }, [disconnectChatWs, handleAssistantDone, handleDraftFeedback, handleError, handleStreamToken, handleTeacherAnalysis, handleUserMessageAccepted]);
+
+  const beginConversationTransition = useCallback(() => {
+    const epoch = ++conversationEpochRef.current;
+    clearDraftFeedbackTimeout();
+    clearAutocompleteTimeout();
+    disconnectChatWs();
+    conversationRequestAbortRef.current?.abort();
+    const requestAbort = new AbortController();
+    conversationRequestAbortRef.current = requestAbort;
+    activeConversationIdRef.current = null;
+    turnPendingRef.current = false;
+    pendingOutboundRef.current = null;
+    setIsStreaming(false);
+    setCurrentAssistantResponse('');
+    dispatchTransport({ type: 'transition' });
+    return { epoch, requestAbort };
+  }, [clearAutocompleteTimeout, clearDraftFeedbackTimeout, disconnectChatWs]);
 
   const initNewConversation = useCallback(async () => {
+    const { epoch, requestAbort } = beginConversationTransition();
     setIsLoading(true);
     try {
-      const session = await bootstrapChatSession(userId);
+      const session = await bootstrapChatSession(userId, requestAbort.signal);
+      if (!mountedRef.current || conversationEpochRef.current !== epoch) return;
       setConversation(session.conversation);
       setMessages(session.messages);
       setTeacherAnalysis(null);
       setFeedbackState(initialChatFeedbackState);
       setDraftText('');
-      connectWsForConversation(session.conversation.id);
+      connectWsForConversation(session.conversation.id, epoch);
+    } catch (error) {
+      if (requestAbort.signal.aborted) return;
+      if (mountedRef.current && conversationEpochRef.current === epoch) {
+        dispatchTransport({ type: 'failure', message: strings.session.chat.startError, disconnected: true });
+      }
+      throw error;
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && conversationEpochRef.current === epoch) {
+        setIsLoading(false);
+      }
+      if (conversationRequestAbortRef.current === requestAbort) {
+        conversationRequestAbortRef.current = null;
+      }
     }
-  }, [connectWsForConversation, userId]);
+  }, [beginConversationTransition, connectWsForConversation, userId]);
 
   useEffect(() => {
-    initNewConversation();
+    mountedRef.current = true;
+    const initTimer = window.setTimeout(() => {
+      void initNewConversation().catch(() => {});
+    }, 0);
     return () => {
+      mountedRef.current = false;
+      window.clearTimeout(initTimer);
+      conversationEpochRef.current += 1;
+      conversationRequestAbortRef.current?.abort();
       disconnectChatWs();
       clearDraftFeedbackTimeout();
       clearAutocompleteTimeout();
@@ -271,14 +422,16 @@ export const useChatCoachSession = (
   }, [clearAutocompleteTimeout, clearDraftFeedbackTimeout, disconnectChatWs, initNewConversation]);
 
   const handleSwitchConversation = useCallback(async (conversationId: string) => {
+    const { epoch, requestAbort } = beginConversationTransition();
     setIsLoading(true);
     try {
       // Fetch conversation detail via list + find (não existe GET /conversations/{id})
-      const list = await chatApi.listConversations(userId);
+      const list = await chatApi.listConversations(userId, requestAbort.signal);
       const found = list.find((c) => c.id === conversationId);
       if (!found) throw new Error('Conversa não encontrada');
 
-      const loaded = await chatApi.getConversationMessages(conversationId);
+      const loaded = await chatApi.getConversationMessages(conversationId, 100, 0, requestAbort.signal);
+      if (!mountedRef.current || conversationEpochRef.current !== epoch) return;
       const conversationData: ChatConversation = {
         id: found.id,
         user_id: found.user_id,
@@ -297,11 +450,22 @@ export const useChatCoachSession = (
       setDraftText('');
       setIsStreaming(false);
       setCurrentAssistantResponse('');
-      connectWsForConversation(conversationId);
+      connectWsForConversation(conversationId, epoch);
+    } catch (error) {
+      if (requestAbort.signal.aborted) return;
+      if (mountedRef.current && conversationEpochRef.current === epoch) {
+        dispatchTransport({ type: 'failure', message: strings.session.chat.openError, disconnected: true });
+      }
+      throw error;
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && conversationEpochRef.current === epoch) {
+        setIsLoading(false);
+      }
+      if (conversationRequestAbortRef.current === requestAbort) {
+        conversationRequestAbortRef.current = null;
+      }
     }
-  }, [connectWsForConversation, userId]);
+  }, [beginConversationTransition, connectWsForConversation, userId]);
 
   const handleNewConversation = useCallback(async () => {
     await initNewConversation();
@@ -316,10 +480,18 @@ export const useChatCoachSession = (
     }
 
     const cursorPosition = event.target.selectionStart;
+    const scheduledEpoch = conversationEpochRef.current;
+    const scheduledConversationId = activeConversationIdRef.current;
+    const scheduledWs = chatWsRef.current;
     clearDraftFeedbackTimeout();
     draftFeedbackTimeoutRef.current = window.setTimeout(() => {
-      if (chatWsRef.current && conversation) {
-        chatWsRef.current.sendDraftUpdate(newText, cursorPosition);
+      if (
+        scheduledWs
+        && scheduledWs === chatWsRef.current
+        && scheduledEpoch === conversationEpochRef.current
+        && scheduledConversationId === activeConversationIdRef.current
+      ) {
+        scheduledWs.sendDraftUpdate(newText, cursorPosition);
       }
       draftFeedbackTimeoutRef.current = null;
     }, 600);
@@ -327,8 +499,14 @@ export const useChatCoachSession = (
     clearAutocompleteTimeout();
 
     autocompleteTimeoutRef.current = window.setTimeout(() => {
-      if (chatWsRef.current && newText.trim().length > 0) {
-        chatWsRef.current.sendRequestAutocomplete(newText, 'soft');
+      if (
+        scheduledWs
+        && scheduledWs === chatWsRef.current
+        && scheduledEpoch === conversationEpochRef.current
+        && scheduledConversationId === activeConversationIdRef.current
+        && newText.trim().length > 0
+      ) {
+        scheduledWs.sendRequestAutocomplete(newText, 'soft');
       }
       autocompleteTimeoutRef.current = null;
     }, 1200);
@@ -336,33 +514,41 @@ export const useChatCoachSession = (
     clearAutocompleteTimeout,
     clearDraftFeedbackTimeout,
     clearLastFeedbackSnapshot,
-    conversation,
     isShowingLastFeedback,
   ]);
 
   const handleSendMessage = useCallback(() => {
     const trimmedText = draftText.trim();
-    if (!trimmedText || !chatWsRef.current || isStreaming) {
+    if (
+      !trimmedText
+      || !chatWsRef.current
+      || connectionState !== 'connected'
+      || turnPendingRef.current
+    ) {
       return;
     }
 
-    appendMessage('user', trimmedText);
-    lastFeedbackRef.current = buildChatFeedbackSnapshot(feedbackState);
-    setIsShowingLastFeedback(true);
-    clearDraftFeedbackTimeout();
-    chatWsRef.current.sendUserMessage(trimmedText);
-    clearComposerState();
-    clearAutocompleteTimeout();
-    focusTextarea();
+    const clientMessageId = globalThis.crypto?.randomUUID?.()
+      ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const feedbackSnapshot = buildChatFeedbackSnapshot(feedbackState);
+    const sent = chatWsRef.current.sendUserMessage(trimmedText, clientMessageId);
+    if (!sent) {
+      dispatchTransport({ type: 'failure', message: strings.session.chat.messagePreserved });
+      dispatchTransport({ type: 'reconnecting' });
+      return;
+    }
+
+    turnPendingRef.current = true;
+    pendingOutboundRef.current = {
+      clientMessageId,
+      content: trimmedText,
+      feedback: feedbackSnapshot,
+    };
+    dispatchTransport({ type: 'sendAccepted' });
   }, [
-    appendMessage,
-    clearAutocompleteTimeout,
-    clearDraftFeedbackTimeout,
-    clearComposerState,
     draftText,
     feedbackState,
-    focusTextarea,
-    isStreaming,
+    connectionState,
   ]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -379,10 +565,23 @@ export const useChatCoachSession = (
   }, [ghostSuggestion, handleSendMessage]);
 
   const handleExitClick = useCallback(() => {
+    conversationEpochRef.current += 1;
     disconnectChatWs();
+    clearDraftFeedbackTimeout();
     clearAutocompleteTimeout();
     onExit();
-  }, [clearAutocompleteTimeout, disconnectChatWs, onExit]);
+  }, [clearAutocompleteTimeout, clearDraftFeedbackTimeout, disconnectChatWs, onExit]);
+
+  const handleRetryConnection = useCallback(() => {
+    const conversationId = activeConversationIdRef.current;
+    if (!conversationId) {
+      void initNewConversation().catch(() => {});
+      return;
+    }
+    const epoch = ++conversationEpochRef.current;
+    dispatchTransport({ type: 'transition' });
+    connectWsForConversation(conversationId, epoch);
+  }, [connectWsForConversation, initNewConversation]);
 
   return {
     barScore,
@@ -393,7 +592,10 @@ export const useChatCoachSession = (
     isLoading,
     isSettingsOpen,
     isHistoryOpen,
+    isTurnPending,
     isStreaming,
+    connectionState,
+    sessionError,
     issues,
     messageListRef,
     messages,
@@ -421,5 +623,6 @@ export const useChatCoachSession = (
     closeHistory: () => setIsHistoryOpen(false),
     handleSwitchConversation,
     handleNewConversation,
+    handleRetryConnection,
   };
 };

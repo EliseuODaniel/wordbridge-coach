@@ -30,6 +30,7 @@ class TestInsightsFrequency:
         # Check required fields
         assert "word_id" in data
         assert "word" in data
+        assert data["language_code"] == "en"
         assert "rank" in data
         assert "coverage_pct" in data
         assert "frequency_score" in data
@@ -62,6 +63,7 @@ class TestInsightsFrequency:
 
         # Should return French word data
         assert data["word"] == fr_word.text
+        assert data["language_code"] == "fr"
         assert data["rank"] is not None
         assert data["coverage_pct"] is not None
 

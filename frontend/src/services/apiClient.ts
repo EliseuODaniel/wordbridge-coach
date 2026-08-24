@@ -15,7 +15,6 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
-    console.error('API Request Error:', error);
     return Promise.reject(error);
   }
 );
@@ -25,7 +24,6 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    console.error('API Error:', error.response?.status, error.config?.baseURL + error.config?.url);
     return Promise.reject(error);
   }
 );

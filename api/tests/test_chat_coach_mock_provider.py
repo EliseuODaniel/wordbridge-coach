@@ -117,6 +117,32 @@ async def test_mock_provider_contextual_elements():
     print(f"   Contains question mark: {'?' in response}")
 
 
+@pytest.mark.asyncio
+async def test_mock_provider_uses_recent_conversation_context():
+    provider = MockLLMProvider()
+    latest_message = {"role": "user", "content": "It is interesting."}
+    hobby_context = [
+        {"role": "user", "content": "I play tennis every weekend."},
+        {"role": "assistant", "content": "What do you enjoy about it?"},
+        latest_message,
+    ]
+    work_context = [
+        {"role": "user", "content": "My work is challenging."},
+        {"role": "assistant", "content": "What is the hardest part?"},
+        latest_message,
+    ]
+
+    async def collect(messages):
+        return "".join([token async for token in provider.chat_stream(messages, "You are a teacher.", {})])
+
+    hobby_response = await collect(hobby_context)
+    work_response = await collect(work_context)
+
+    assert hobby_response != work_response
+    assert "You wrote" not in hobby_response
+    assert "You wrote" not in work_response
+
+
 if __name__ == "__main__":
     # Run tests manually
     print("=" * 60)
@@ -444,3 +470,7 @@ async def test_mock_provider_v3_topic_inference():
     print(f"\n✅ Topic inference test passed")
     print(f"   Text1 suggestion: {result1['ghost_suggestion']} (reason: {result1['reason']})")
     print(f"   Text2 suggestion: {result2['ghost_suggestion']} (reason: {result2['reason']})")
+
+
+def test_mock_provider_exposes_operational_model_name():
+    assert MockLLMProvider().model == "mock"

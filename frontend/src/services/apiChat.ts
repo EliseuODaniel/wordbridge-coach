@@ -49,6 +49,7 @@ export interface DraftUpdateEvent {
 export interface UserMessageEvent {
   type: 'user_message';
   conversation_id: string;
+  client_message_id: string;
   content: string;
   client_ts_ms: number;
 }
@@ -112,6 +113,13 @@ export interface AssistantDoneEvent {
   summary_update: string;
 }
 
+export interface UserMessageAcceptedEvent {
+  type: 'user_message_accepted';
+  conversation_id: string;
+  client_message_id: string;
+  message_id: string;
+}
+
 export interface PongEvent {
   type: 'pong';
   ts: number;
@@ -152,28 +160,31 @@ export type WebSocketServerEvent =
   | DraftFeedbackEvent
   | AssistantStreamTokenEvent
   | AssistantDoneEvent
+  | UserMessageAcceptedEvent
   | TeacherAnalysisEvent
   | PongEvent
   | ErrorEvent;
 
 export const chatApi = {
-  createConversation: async (requestData: CreateConversationRequest): Promise<ChatConversation> => {
-    const response = await api.post('/api/v1/chat/conversations', requestData);
+  createConversation: async (requestData: CreateConversationRequest, signal?: AbortSignal): Promise<ChatConversation> => {
+    const response = await api.post('/api/v1/chat/conversations', requestData, { signal });
     return response.data;
   },
 
-  listConversations: async (userId: string): Promise<ChatConversationList[]> => {
-    const response = await api.get(`/api/v1/chat/conversations?user_id=${userId}`);
+  listConversations: async (userId: string, signal?: AbortSignal): Promise<ChatConversationList[]> => {
+    const response = await api.get(`/api/v1/chat/conversations?user_id=${userId}`, { signal });
     return response.data;
   },
 
   getConversationMessages: async (
     conversationId: string,
     limit: number = 100,
-    offset: number = 0
+    offset: number = 0,
+    signal?: AbortSignal
   ): Promise<ChatMessage[]> => {
     const response = await api.get(
-      `/api/v1/chat/conversations/${conversationId}/messages?limit=${limit}&offset=${offset}`
+      `/api/v1/chat/conversations/${conversationId}/messages?limit=${limit}&offset=${offset}`,
+      { signal }
     );
     return response.data;
   },

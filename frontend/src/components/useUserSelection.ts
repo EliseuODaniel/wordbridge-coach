@@ -86,8 +86,7 @@ export const useUserSelection = (
               ...user,
               stats: buildProfileStats(stats),
             } satisfies Profile;
-          } catch (error) {
-            console.warn(`Failed to load stats for user ${user.id}:`, error);
+          } catch {
             return {
               ...user,
               stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
@@ -98,8 +97,7 @@ export const useUserSelection = (
 
       setUsers(usersWithStats);
     } catch (error) {
-      console.error('Error loading users:', error);
-      setErrorMessage(getApiErrorMessage(error, 'Failed to load profiles.'));
+      setErrorMessage(getApiErrorMessage(error, 'Não foi possível carregar os perfis.'));
     } finally {
       setProfilesLoading(false);
     }
@@ -134,8 +132,7 @@ export const useUserSelection = (
       localStorage.setItem('preferredTrainingMode', selectedMode);
       onUserSelected(newUser.id);
     } catch (error) {
-      console.error('Error creating user:', error);
-      setErrorMessage(getApiErrorMessage(error, 'Failed to create profile.'));
+      setErrorMessage(getApiErrorMessage(error, 'Não foi possível criar o perfil.'));
     } finally {
       setLoading(false);
     }
@@ -198,8 +195,7 @@ export const useUserSelection = (
       )));
       handleCancelEdit();
     } catch (error) {
-      console.error('Error updating user:', error);
-      setErrorMessage(getApiErrorMessage(error, 'Failed to update profile.'));
+      setErrorMessage(getApiErrorMessage(error, 'Não foi possível atualizar o perfil.'));
     } finally {
       setEditLoading(false);
     }
@@ -212,8 +208,7 @@ export const useUserSelection = (
       setUsers((prev) => prev.filter((user) => user.id !== userId));
       setDeleteConfirm(null);
     } catch (error) {
-      console.error('Error deleting user:', error);
-      setErrorMessage(getApiErrorMessage(error, 'Failed to delete profile.'));
+      setErrorMessage(getApiErrorMessage(error, 'Não foi possível excluir o perfil.'));
     }
   }, []);
 

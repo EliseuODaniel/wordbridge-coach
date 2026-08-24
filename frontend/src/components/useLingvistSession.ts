@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { cardsApi, type LingvistCardResponse, type AnswerResponse } from '../services/apiCards';
 import { getApiErrorMessage, getApiErrorStatus } from '../services/apiErrors';
 import { audioService } from '../services/audio';
-import { normalizeLingvistText } from './lingvistSessionHelpers';
+import { strings } from '../content/strings';
 
 interface UseLingvistSessionResult {
   attempts: number;
@@ -34,6 +34,11 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const requestEpochRef = useRef(0);
+  const audioAbortRef = useRef<AbortController | null>(null);
+  const cardRequestAbortRef = useRef<AbortController | null>(null);
+  const submitRequestAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
 
   const resetRoundState = useCallback(() => {
     setCurrentCard(null);
@@ -80,10 +85,18 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   );
 
   const loadNextCard = useCallback(async (excludeCardId?: string) => {
+    const requestEpoch = ++requestEpochRef.current;
+    cardRequestAbortRef.current?.abort();
+    const requestAbort = new AbortController();
+    cardRequestAbortRef.current = requestAbort;
     try {
       resetRoundState();
 
-      const card = await cardsApi.getNextLingvistCard(userId, excludeCardId);
+      const card = await cardsApi.getNextLingvistCard(userId, excludeCardId, requestAbort.signal);
+
+      if (!mountedRef.current || requestEpoch !== requestEpochRef.current) {
+        return;
+      }
 
       if (!card || !card.card_id || !card.sentence) {
         throw new Error('Invalid card response');
@@ -92,11 +105,17 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       setCurrentCard(card);
       preloadCardAudio(card);
     } catch (error) {
+      if (!mountedRef.current || requestEpoch !== requestEpochRef.current || requestAbort.signal.aborted) {
+        return;
+      }
       const status = getApiErrorStatus(error);
       const message = getApiErrorMessage(error, 'Não foi possível carregar a atividade. Tente novamente.');
 
       setErrorMessage(status ? `Erro ${status}: ${message}` : message);
       setCurrentCard(null);
+    } finally {
+      if (cardRequestAbortRef.current === requestAbort) cardRequestAbortRef.current = null;
+      if (mountedRef.current && requestEpoch === requestEpochRef.current) setIsSubmitting(false);
     }
   }, [preloadCardAudio, resetRoundState, userId]);
 
@@ -108,52 +127,36 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   const handlePlayWordAudio = useCallback(async () => {
     await playAudioUrl(
       currentCard?.audio_word_url,
-      'Word audio not available',
-      'Failed to play word audio'
+      strings.audio.unavailableWord,
+      strings.audio.failedWord
     );
   }, [currentCard?.audio_word_url, playAudioUrl]);
 
   const handlePlaySentenceAudio = useCallback(async () => {
     await playAudioUrl(
       currentCard?.audio_sentence_url,
-      'Sentence audio not available',
-      'Failed to play sentence audio'
+      strings.audio.unavailableSentence,
+      strings.audio.failedSentence
     );
   }, [currentCard?.audio_sentence_url, playAudioUrl]);
-
-  const pendingAudioResolveRef = React.useRef<(() => void) | null>(null);
 
   const handleSubmit = useCallback(async (answer: string) => {
     if (!currentCard || isSubmitting || isInputLocked) {
       return;
     }
 
-    const isCorrectLocal =
-      normalizeLingvistText(answer) === normalizeLingvistText(currentCard.correct_answer);
-
-    let audioPromise: Promise<void> | null = null;
-    if (isCorrectLocal && currentCard.audio_sentence_url) {
-      setIsInputLocked(true);
-      setIsPlayingAudio(true);
-
-      audioPromise = new Promise<void>((resolve) => {
-        pendingAudioResolveRef.current = resolve;
-        audioService
-          .playFromUrlAndWaitEnded(currentCard.audio_sentence_url)
-          .catch(() => {})
-          .finally(() => {
-            pendingAudioResolveRef.current = null;
-            resolve();
-          });
-      });
-    }
+    const submittedCard = currentCard;
+    const requestEpoch = requestEpochRef.current;
 
     try {
       setIsSubmitting(true);
+      submitRequestAbortRef.current?.abort();
+      const submitAbort = new AbortController();
+      submitRequestAbortRef.current = submitAbort;
       const responseTime = Date.now() - startTime;
 
       const response = await cardsApi.submitAnswer(
-        currentCard.card_id,
+        submittedCard.card_id,
         {
           answer,
           response_time_ms: responseTime,
@@ -162,53 +165,85 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
           mode: 'lingvist',
           task_type: 'cloze_completion',
         },
-        userId
+        userId,
+        submitAbort.signal
       );
+
+      if (!mountedRef.current || requestEpoch !== requestEpochRef.current || submitAbort.signal.aborted) {
+        return;
+      }
 
       setFeedback(response);
       const newAttemptCount = attempts + 1;
       setAttempts(newAttemptCount);
 
-      if (isCorrectLocal) {
-        if (audioPromise) {
-          await audioPromise;
+      if (response.correct) {
+        setIsInputLocked(true);
+
+        if (submittedCard.audio_sentence_url) {
+          const audioAbort = new AbortController();
+          audioAbortRef.current?.abort();
+          audioAbortRef.current = audioAbort;
+          setIsPlayingAudio(true);
+
+          await audioService.playFromUrlAndWaitEnded(
+            submittedCard.audio_sentence_url,
+            60000,
+            audioAbort.signal
+          );
+
+          if (audioAbortRef.current === audioAbort) {
+            audioAbortRef.current = null;
+          }
         }
 
-        await loadNextCard(currentCard.card_id);
+        if (mountedRef.current && requestEpoch === requestEpochRef.current) {
+          setIsPlayingAudio(false);
+          await loadNextCard(submittedCard.card_id);
+        }
       } else {
         const maxHintLevel = 6;
         setHintLevel(Math.min(newAttemptCount, maxHintLevel));
       }
     } catch {
-      setErrorMessage('Não foi possível enviar a resposta. Tente novamente.');
-
-      if (audioPromise) {
-        await audioPromise;
+      if (
+        mountedRef.current
+        && requestEpoch === requestEpochRef.current
+        && !submitRequestAbortRef.current?.signal.aborted
+      ) {
+        setErrorMessage('Não foi possível enviar a resposta. Tente novamente.');
       }
     } finally {
-      setIsSubmitting(false);
-      pendingAudioResolveRef.current = null;
-      if (!isCorrectLocal) {
+      if (mountedRef.current && requestEpoch === requestEpochRef.current) {
+        setIsSubmitting(false);
         setIsPlayingAudio(false);
       }
+      submitRequestAbortRef.current = null;
     }
   }, [attempts, currentCard, hintLevel, isInputLocked, isSubmitting, loadNextCard, startTime, userId]);
 
   useEffect(() => {
+    mountedRef.current = true;
     loadNextCard();
+    return () => {
+      mountedRef.current = false;
+      requestEpochRef.current += 1;
+      cardRequestAbortRef.current?.abort();
+      cardRequestAbortRef.current = null;
+      submitRequestAbortRef.current?.abort();
+      submitRequestAbortRef.current = null;
+      audioAbortRef.current?.abort();
+      audioAbortRef.current = null;
+      audioService.stopCurrentAudio();
+    };
   }, [loadNextCard]);
 
   const handleSkipAudio = useCallback(async () => {
+    audioAbortRef.current?.abort();
+    audioAbortRef.current = null;
     audioService.stopCurrentAudio();
-    if (pendingAudioResolveRef.current) {
-      pendingAudioResolveRef.current();
-      pendingAudioResolveRef.current = null;
-    }
     setIsPlayingAudio(false);
-    if (currentCard?.card_id) {
-      await loadNextCard(currentCard.card_id);
-    }
-  }, [currentCard?.card_id, loadNextCard]);
+  }, []);
 
   return {
     attempts,

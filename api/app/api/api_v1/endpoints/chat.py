@@ -1,6 +1,5 @@
 """Chat Coach endpoints for real-time conversational training"""
 
-import os
 import logging
 from typing import List
 from fastapi import APIRouter, HTTPException, Depends, status, WebSocket
@@ -9,6 +8,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 from app.core.database import SessionLocal, get_db
+from app.core.config import settings
 from app.schemas.chat import (
     ChatConversationCreate,
     ChatConversationResponse,
@@ -88,17 +88,16 @@ from app.services.chat_conversation_service import (
     list_chat_messages,
 )
 
-# Feature flags (environment variables)
-CHAT_LLM_PROVIDER = os.getenv("CHAT_LLM_PROVIDER", "llamacpp")
-CHAT_MICRO_EVAL_MIN_INTERVAL_MS = int(os.getenv("CHAT_MICRO_EVAL_MIN_INTERVAL_MS", "90"))
-CHAT_DRAFT_GRAMMAR_PROVIDER = os.getenv("CHAT_DRAFT_GRAMMAR_PROVIDER", "heuristic")
-CHAT_LANGUAGETOOL_URL = os.getenv("CHAT_LANGUAGETOOL_URL", "http://languagetool:8010")
+# Validated runtime configuration
+CHAT_MICRO_EVAL_MIN_INTERVAL_MS = settings.CHAT_MICRO_EVAL_MIN_INTERVAL_MS
+CHAT_DRAFT_GRAMMAR_PROVIDER = settings.CHAT_DRAFT_GRAMMAR_PROVIDER
+CHAT_LANGUAGETOOL_URL = settings.CHAT_LANGUAGETOOL_URL
 
 router = APIRouter()
 websocket_session_factory = SessionLocal
 
 # Initialize LLM provider from environment variables (supports Mock, OpenAI, LlamaCpp)
-llm_provider = get_llm_provider_from_env()
+llm_provider = get_llm_provider_from_env(settings)
 
 # Log which provider is being used (for debugging)
 logger.info(f"Chat Coach LLM provider: {get_provider_name(llm_provider)}")
@@ -301,7 +300,7 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
     Supports events:
     - draft_update → draft_feedback
     - request_autocomplete → draft_feedback (with ghost_suggestion)
-    - user_message → assistant_stream_token* → assistant_done
+    - user_message → user_message_accepted → assistant_stream_token* → assistant_done
     - ping → pong
     """
     await run_chat_websocket_session(

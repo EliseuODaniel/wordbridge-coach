@@ -10,6 +10,7 @@ import { LLMSettingsPanel } from './LLMSettingsPanel';
 import AnalysisPanel from './AnalysisPanel';
 import ConfirmDialog from './ConfirmDialog';
 import type { TrainingMode } from './trainingModes';
+import { strings } from '../content/strings';
 
 interface ChatCoachSessionProps {
   userId: string;
@@ -33,7 +34,10 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
     isLoading,
     isSettingsOpen,
     isHistoryOpen,
+    isTurnPending,
     isStreaming,
+    connectionState,
+    sessionError,
     issues,
     messageListRef,
     messages,
@@ -55,6 +59,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
     closeHistory,
     handleSwitchConversation,
     handleNewConversation,
+    handleRetryConnection,
   } = useChatCoachSession(userId, onExit);
 
   const [pendingMode, setPendingMode] = React.useState<TrainingMode | null>(null);
@@ -98,6 +103,15 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
         onModeChange={handleModeChangeWithDraftCheck}
       />
 
+      {sessionError && (
+        <div role="alert" className="flex items-center justify-between gap-3 border-b border-amber-400/20 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
+          <span>{sessionError}</span>
+          <button type="button" onClick={handleRetryConnection} className="btn btn-secondary min-h-8 shrink-0 px-3 text-xs">
+            {strings.connection.reconnect}
+          </button>
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-hidden px-2 pb-2 pt-1 sm:px-3 sm:pb-3">
         <div
           className="grid h-full min-h-0 w-full grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.07] bg-gray-950/20 shadow-panel lg:grid-cols-[minmax(0,1fr)_clamp(22rem,28vw,28rem)]"
@@ -130,6 +144,8 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
               draftText={draftText}
               ghostSuggestion={ghostSuggestion}
               isStreaming={isStreaming}
+              isTurnPending={isTurnPending}
+              connectionState={connectionState}
               textareaRef={textareaRef}
               onDraftChange={handleDraftChange}
               onKeyDown={handleKeyDown}
@@ -163,8 +179,8 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
 
       <ConfirmDialog
         isOpen={pendingMode !== null}
-        title="Sair da conversa?"
-        message="O rascunho atual será descartado."
+        title={strings.session.chat.draftDiscardTitle}
+        message={strings.session.chat.draftDiscardBody}
         confirmText="Sair"
         cancelText="Continuar escrevendo"
         variant="danger"

@@ -57,4 +57,34 @@ test.describe('Chat Coach - E2E', () => {
     await expect(page.getByRole('heading', { name: 'Chat Coach' })).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('button', { name: 'Abrir configurações do modelo' })).toBeVisible();
   });
+
+  test('confirma o envio uma vez e mantém apenas o modal superior ativo', async ({ page }) => {
+    await page.goto('/?mode=chat');
+    await page.fill('[data-testid="profile-create-name"]', `ChatLifecycle${Date.now()}`);
+    await page.click('[data-testid="profile-create-start"]');
+
+    const composer = page.getByPlaceholder('Escreva sua mensagem…');
+    const sendButton = page.getByRole('button', { name: 'Enviar' });
+    await expect(composer).toBeVisible({ timeout: 15000 });
+
+    const message = 'I practice English every day.';
+    await composer.fill(message);
+    await expect(sendButton).toBeEnabled({ timeout: 10000 });
+    await sendButton.click();
+    await expect(sendButton).toBeDisabled();
+    await expect(page.getByText(message, { exact: true })).toHaveCount(1);
+
+    await composer.fill('A second draft.');
+    await expect(sendButton).toBeEnabled({ timeout: 15000 });
+    await composer.fill('');
+    await page.getByRole('button', { name: 'Abrir histórico de conversas' }).click();
+    await expect(page.getByRole('dialog', { name: 'Histórico de conversas' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Excluir conversa/ }).first().click();
+    await expect(page.getByRole('alertdialog', { name: 'Excluir esta conversa?' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(page.getByRole('alertdialog', { name: 'Excluir esta conversa?' })).not.toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Histórico de conversas' })).toBeVisible();
+  });
 });

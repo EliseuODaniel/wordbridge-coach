@@ -3,6 +3,7 @@ import api from './apiClient';
 export interface WordInsightResponse {
   word_id: string;
   word: string;
+  language_code: string;
   rank: number | null;
   coverage_pct: number | null;
   frequency_score: number | null;

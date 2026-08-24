@@ -51,6 +51,7 @@ export type {
   RequestAutocompleteEvent,
   TeacherAnalysisEvent,
   UserMessageEvent,
+  UserMessageAcceptedEvent,
   WebSocketServerEvent,
 } from './apiChat';
 

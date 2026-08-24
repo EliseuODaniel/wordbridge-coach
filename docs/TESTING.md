@@ -39,7 +39,7 @@ O downgrade da migration `20260814000100` é reversível. Um downgrade completo 
 
 ## Regressão de latência do Chat Coach
 
-O fluxo WebSocket deve emitir `assistant_stream_token` como primeiro evento de uma mensagem enviada. Atualizações do rascunho não podem chamar o LLM generativo: elas usam LanguageTool e são agrupadas no frontend após 600 ms de inatividade. A suíte focal é:
+O fluxo WebSocket deve emitir `user_message_accepted` logo depois de persistir a mensagem e antes do primeiro `assistant_stream_token`; o evento carrega o mesmo `client_message_id` enviado pelo frontend. Atualizações do rascunho não podem chamar o LLM generativo: elas usam LanguageTool e são agrupadas no frontend após 600 ms de inatividade. A suíte focal é:
 
 ```bash
 cd api

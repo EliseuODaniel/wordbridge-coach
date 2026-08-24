@@ -199,4 +199,67 @@ test.describe('Lingvist Mode - E2E', () => {
     expect(hasInlineInput).toBeFalsy();
     console.log('✅ Spec4 has no Lingvist inline input');
   });
+
+  test('3. usa a correção do servidor e pula o áudio com um único avanço', async ({ page }) => {
+    let nextCardRequests = 0;
+    const card = (index: number) => ({
+      card_id: `card-${index}`,
+      word_id: `word-${index}`,
+      sentence_id: `sentence-${index}`,
+      word: index === 1 ? 'café' : 'bonjour',
+      sentence: index === 1 ? 'I went to the ___.' : 'She said ___.',
+      gap: index === 1 ? { start: 14, end: 17 } : { start: 9, end: 12 },
+      correct_answer: index === 1 ? 'café' : 'bonjour',
+      grammar_tag_pt: 'substantivo',
+      word_translation_pt: 'café',
+      sentence_translation_pt: 'Eu fui ao café.',
+      is_new: true,
+      micro_progress: { current: index, total: 5, new_words: 1 },
+      audio_word_url: `/audio/word-${index}.wav`,
+      audio_sentence_url: `/audio/sentence-${index}.wav`,
+      learning_context: null,
+      competency: null,
+      content_context: {
+        quality_status: 'approved',
+        content_version: 'test',
+        is_contemporary: true,
+        validation_status: 'valid',
+        validation_issues: [],
+      },
+    });
+
+    await page.route('**/api/v1/cards/next-lingvist**', async (route) => {
+      nextCardRequests += 1;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(card(nextCardRequests)) });
+    });
+    await page.route('**/api/v1/cards/card-1/answer**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          correct: true,
+          correct_answer: 'café',
+          sentence_full: 'I went to the café.',
+          quality: 5,
+          next_review_at: new Date().toISOString(),
+        }),
+      });
+    });
+
+    await page.goto('/?mode=lingvist');
+    await page.fill('[data-testid="profile-create-name"]', `LingvistServerTruth${Date.now()}`);
+    await page.click('[data-testid="profile-create-start"]');
+
+    const input = page.getByTestId('lingvist-inline-input');
+    await expect(input).toBeVisible({ timeout: 15000 });
+    const requestsBeforeAnswer = nextCardRequests;
+
+    await input.fill('the cafe');
+    await input.press('Enter');
+    await expect(page.getByText('Correto!', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Pular áudio' }).click();
+
+    await expect.poll(() => nextCardRequests).toBe(requestsBeforeAnswer + 1);
+    await expect(page.getByTestId('lingvist-inline-input')).toBeEnabled();
+  });
 });

@@ -1,14 +1,16 @@
 # Project Status
 
-Data de referência: 2026-08-14
+Data de referência: 2026-08-24
 
 ## Resumo executivo
+
+Em 2026-08-24, o hardening pós-Fase 11 fechou os riscos residuais encontrados na auditoria técnica: sessões de estudo passaram a cancelar requests, timers e áudio obsoletos; o Lingvist usa a decisão de correção do backend como fonte de verdade; o Chat Coach isola eventos por conversa e confirma a persistência da mensagem antes de limpar o editor; modais empilhados passaram a respeitar apenas o diálogo superior; e gráficos agora limitam escalas, valores não finitos e domínios curtos. O provider padrão do Chat é resolvido pela configuração tipada e continua `mock` no stack `db/api/frontend`; perfis e conexões `llama.cpp` só são carregados no opt-in explícito do perfil `ai`.
 
 Em 2026-08-14, o frontend também recebeu uma refatoração visual responsiva e compacta: shell único para os três modos, hierarquia tipográfica consistente, navegação por modo dentro da sessão, painéis de contexto condensados e explicações secundárias em tooltips acessíveis. No Chat Coach, a conversa passou a usar uma largura editorial controlada e o feedback mostra primeiro apenas a orientação acionável; correções completas, memória pedagógica, métricas e foco da aula ficam em seções recolhíveis. A entrada agora usa perfis progressivamente carregados e organiza modo, perfil e criação sem bloquear a primeira pintura pelas estatísticas.
 
 Na mesma rodada, o runtime de LLM foi auditado e comparado no hardware real. Qwen2.5 7B, Qwen3.5 4B, Qwen3.5 9B e Ministral 3 8B foram exercitados com os prompts e schemas da aplicação. O Qwen3.5 9B foi promovido por entregar a melhor qualidade pedagógica, manter todos os contratos estruturados válidos e caber com folga na RTX 4070 Laptop de 8 GB. O runtime usa raciocínio desativado para as interações curtas, e o benchmark ampliado permanece reproduzível em `docs/LOCAL_LLM_SETUP.md`.
 
-O caminho crítico do Chat Coach também foi corrigido depois que telemetria real mostrou uma microavaliação de 10–14 segundos por tecla e uma segunda avaliação antes do chat. O feedback durante a digitação agora é debounced e usa LanguageTool; autocomplete continua curto, o primeiro evento de um envio é o streaming da resposta e a análise rica do Qwen permanece pós-turno.
+O caminho crítico do Chat Coach também foi corrigido depois que telemetria real mostrou uma microavaliação de 10–14 segundos por tecla e uma segunda avaliação antes do chat. O feedback durante a digitação agora é debounced e usa LanguageTool; autocomplete continua curto, a API confirma a persistência com `user_message_accepted` antes do streaming e a análise rica do Qwen permanece pós-turno.
 
 Em 2026-08-14, a aplicação recebeu um núcleo de aprendizagem baseado em evidência sem remover os módulos existentes. Spec4 e Lingvist agora compartilham competência explícita, contexto de conteúdo e observações normalizadas; Chat Coach mantém a memória longitudinal e deixou de apresentar uma estimativa de nível derivada apenas de rank como certificação. SM-2 segue produtivo e FSRS 6 opera em sombra até existir calibração longitudinal real.
 
@@ -78,6 +80,11 @@ Arquivos mais importantes para a próxima leitura:
 
 ### Baseline tecnico validado nesta fase
 
+- validação de hardening de 2026-08-24: backend completo com `284 passed`; o antigo script manual indevidamente coletado pelo pytest deixou de ser tratado como teste automatizado
+- frontend de 2026-08-24: lint, typecheck e build Vite `8.2.1` passaram
+- Compose de 2026-08-24: stack padrão e perfis `audio`/`ai` passaram em `docker compose config --quiet`
+- smoke isolado de 2026-08-24: build, migrations, seed, health, frontend, criação de perfil e primeiro card passaram; stack e volumes temporários foram removidos
+- E2E Chromium focal de 2026-08-24: `18 passed` para Lingvist, Chat Coach e insights; após o último ajuste de foco/overlay do Modal, o spec de Chat passou novamente com `3 passed`, ambos sem retries
 - validação final de 2026-08-14: backend completo com `268 passed, 1 skipped`; banco PostgreSQL de teste executado em série
 - cadeia Alembic reaplicada em schema descartável realmente vazio, da primeira revision até `20260814000100 (head)`; compatibilidade ORM pós-migration confirmada por `3 passed`
 - frontend sincronizado com `npm ci`, validado com Vite `8.2.1` e `@vitejs/plugin-react` `6.0.5`; lint, typecheck e build de produção passaram e `npm audit` reportou `0 vulnerabilities`
@@ -111,7 +118,7 @@ Arquivos mais importantes para a próxima leitura:
 - `WORDBRIDGE_DB_PORT=55432 docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo`: OK em 2026-05-05, exportando `calibration_focus`, métricas cruas e projeção interna de analytics
 - calibração de 2026-05-05: `retention_band=unknown` deixou de gerar `recommended_pace=accelerate`; o export do usuário `demo` passou a `difficulty_signal=on_target`, `recommended_pace=balance` e `recommended_mode=spec4`
 - rodada de calibração pós-merge em 2026-05-05: três perfis novos passaram por Spec4, Lingvist e Chat Coach via WebSocket em runtime mock (`CHAT_LLM_PROVIDER=mock`, porque o LLM real seguia bloqueado por VRAM/portas). Os exports ficaram coerentes com os cenários: perfil estável (`stable/accelerate/chat`), perfil de suporte (`fragile/stabilize/lingvist`) e perfil misto (`fragile/stabilize/lingvist`); em todos, `projection.needs_dedicated_store=false`.
-- smoke WebSocket do Chat Coach no stack padrão em 2026-05-05: API recriada sem overrides de LLM, provider resolvido como mock e turno `user_message -> assistant_stream_token* -> assistant_done` concluído com sucesso
+- smoke WebSocket do Chat Coach no stack padrão em 2026-05-05: API recriada sem overrides de LLM, provider resolvido como mock e turno concluído com sucesso; desde 2026-08-24, o contrato é `user_message -> user_message_accepted -> assistant_stream_token* -> assistant_done`
 - `cd api && TMPDIR=/home/edann/projects/wordbridge-coach/.tmp_pytest PYTHONPATH=. .venv/bin/python -m pytest tests/test_pedagogical_metrics_eval.py -q`: OK em 2026-05-05 (`9 passed`)
 - `cd tests/e2e && PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test --config=playwright.ci.config.ts tests/chat-coach.spec.ts tests/mode-switch.spec.ts --project=chromium`: OK em 2026-05-05 (`3 passed`, nova rodada)
 - rodada manual headless em 2026-05-05: criação de perfil, Spec4, Lingvist, retorno para Spec4, abertura do Chat Coach, envio curto e export de calibração pós-sessão; sinais coerentes com erro real (`support_needed/stabilize/lingvist`) e perfil novo (`unknown/balance/spec4`)

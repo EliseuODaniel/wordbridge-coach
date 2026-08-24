@@ -2,15 +2,14 @@
 
 Reads feature flags and returns appropriate LLM provider.
 Supports:
-- LlamaCppLLMProvider (default, local)
+- LlamaCppLLMProvider (opt-in, local)
 - OpenAILLMProvider (optional, cloud)
 - MockLLMProvider (fallback)
 """
 
-import os
 import logging
-from typing import Optional
 
+from app.core.config import Settings
 from app.llm.provider_base import LLMProvider
 from app.llm.mock_provider import MockLLMProvider
 from app.llm.openai_provider import OpenAILLMProvider
@@ -19,12 +18,12 @@ from app.llm.llamacpp_provider import LlamaCppLLMProvider
 logger = logging.getLogger(__name__)
 
 
-def get_llm_provider_from_env() -> LLMProvider:
+def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
     """
     Read feature flags and return appropriate LLM provider.
 
     Feature Flags (environment variables):
-    - CHAT_LLM_PROVIDER: 'mock' | 'openai_http' | 'llamacpp' (default: 'llamacpp')
+    - CHAT_LLM_PROVIDER: 'mock' | 'openai_http' | 'llamacpp' (default: 'mock')
     - CHAT_LLM_STRICT: 'true' | 'false' (default: 'false')
     - CHAT_LLM_NETWORK_ENABLED: 'true' | 'false' (default: 'false')
     - CHAT_LLM_BASE_URL: Base URL with /v1 suffix (required for llamacpp/openai_http)
@@ -36,7 +35,7 @@ def get_llm_provider_from_env() -> LLMProvider:
         LLMProvider instance (LlamaCpp, OpenAI, or Mock)
 
     Behavior:
-    1. If CHAT_LLM_PROVIDER=llamacpp (default):
+    1. If CHAT_LLM_PROVIDER=llamacpp:
        - Local LLM, ignores CHAT_LLM_NETWORK_ENABLED
        - Requires CHAT_LLM_BASE_URL
        - If strict=True and error → Raise exception
@@ -53,14 +52,15 @@ def get_llm_provider_from_env() -> LLMProvider:
 
     4. Unknown provider → Fallback to Mock with warning
     """
-    provider = os.getenv("CHAT_LLM_PROVIDER", "llamacpp").lower()
-    strict = os.getenv("CHAT_LLM_STRICT", "false").lower() == "true"
+    runtime = config or Settings()
+    provider = runtime.CHAT_LLM_PROVIDER
+    strict = runtime.CHAT_LLM_STRICT
 
     # =========================================================================
     # Local LLM (llamacpp) - ignores CHAT_LLM_NETWORK_ENABLED
     # =========================================================================
     if provider == "llamacpp":
-        base_url = os.getenv("CHAT_LLM_BASE_URL")
+        base_url = runtime.CHAT_LLM_BASE_URL
         if not base_url:
             msg = "CHAT_LLM_PROVIDER=llamacpp but CHAT_LLM_BASE_URL not set"
             if strict:
@@ -68,8 +68,8 @@ def get_llm_provider_from_env() -> LLMProvider:
             logger.warning(f"{msg}, falling back to MockLLMProvider")
             return MockLLMProvider()
 
-        model = os.getenv("CHAT_LLM_MODEL", "qwen3.5-9b")
-        timeout = int(os.getenv("CHAT_OPENAI_TIMEOUT_S", "60"))
+        model = runtime.CHAT_LLM_MODEL
+        timeout = runtime.CHAT_OPENAI_TIMEOUT_S
 
         logger.info(
             f"Using LlamaCppLLMProvider (model={model}, base_url={base_url}, strict={strict})"
@@ -87,7 +87,7 @@ def get_llm_provider_from_env() -> LLMProvider:
     # =========================================================================
     elif provider == "openai_http":
         # Check network flag
-        network_enabled = os.getenv("CHAT_LLM_NETWORK_ENABLED", "false").lower() == "true"
+        network_enabled = runtime.CHAT_LLM_NETWORK_ENABLED
         if not network_enabled:
             msg = "CHAT_LLM_NETWORK_ENABLED=false"
             if strict:
@@ -96,7 +96,7 @@ def get_llm_provider_from_env() -> LLMProvider:
             return MockLLMProvider()
 
         # Check API key
-        api_key = os.getenv("CHAT_OPENAI_API_KEY")
+        api_key = runtime.CHAT_OPENAI_API_KEY
         if not api_key:
             msg = "CHAT_LLM_PROVIDER=openai_http but CHAT_OPENAI_API_KEY not set"
             if strict:
@@ -105,8 +105,8 @@ def get_llm_provider_from_env() -> LLMProvider:
             return MockLLMProvider()
 
         # Create OpenAI provider
-        model = os.getenv("CHAT_OPENAI_MODEL", "gpt-4o-mini")
-        timeout = int(os.getenv("CHAT_OPENAI_TIMEOUT_S", "30"))
+        model = runtime.CHAT_OPENAI_MODEL
+        timeout = runtime.CHAT_OPENAI_TIMEOUT_S
 
         logger.info(
             f"Using OpenAILLMProvider (model={model}, strict={strict})"
@@ -152,7 +152,10 @@ def get_provider_name(provider: LLMProvider) -> str:
         return f"Unknown({type(provider).__name__})"
 
 
-def get_llm_provider_for_profile(profile_id: str) -> LLMProvider:
+def get_llm_provider_for_profile(
+    profile_id: str,
+    config: Settings | None = None,
+) -> LLMProvider:
     """
     Get LLM provider for a specific profile ID.
 
@@ -179,10 +182,10 @@ def get_llm_provider_for_profile(profile_id: str) -> LLMProvider:
         raise ValueError(f"Unsupported provider in profile: {profile.provider}")
 
     # Use service_url from profile (each profile maps to specific llama.cpp service)
-    base_url = profile.service_url
-
-    timeout = int(os.getenv("CHAT_OPENAI_TIMEOUT_S", "60"))
-    strict = os.getenv("CHAT_LLM_STRICT", "false").lower() == "true"
+    base_url = f"{profile.service_url.rstrip('/')}/v1"
+    runtime = config or Settings()
+    timeout = runtime.CHAT_OPENAI_TIMEOUT_S
+    strict = runtime.CHAT_LLM_STRICT
 
     # Create provider with profile-specific model name and service URL
     logger.info(

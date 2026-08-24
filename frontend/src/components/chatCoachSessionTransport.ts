@@ -11,13 +11,13 @@ export interface ChatSessionBootstrapResult {
   messages: MessageDisplay[];
 }
 
-export const bootstrapChatSession = async (userId: string): Promise<ChatSessionBootstrapResult> => {
+export const bootstrapChatSession = async (userId: string, signal?: AbortSignal): Promise<ChatSessionBootstrapResult> => {
   const conversation = await chatApi.createConversation({
     user_id: userId,
     title: buildConversationTitle(),
-  });
+  }, signal);
 
-  const loadedMessages: ChatMessage[] = await chatApi.getConversationMessages(conversation.id);
+  const loadedMessages: ChatMessage[] = await chatApi.getConversationMessages(conversation.id, 100, 0, signal);
 
   return {
     conversation,

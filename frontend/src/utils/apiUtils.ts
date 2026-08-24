@@ -46,11 +46,6 @@ export async function withRetry<T>(
         opts.maxDelay
       );
 
-      console.warn(
-        `API call failed (attempt ${attempt + 1}/${opts.maxRetries + 1}), retrying in ${delay}ms:`,
-        error instanceof Error ? error.message : 'Unknown error'
-      );
-
       await new Promise(resolve => setTimeout(resolve, delay));
     }
   }

@@ -1,7 +1,7 @@
 # Roadmap
 
 Data de início desta nova fase: 2026-03-23
-Atualização mais recente: 2026-08-23
+Atualização mais recente: 2026-08-24
 
 ## Fase 11: Refatoração de UX
 
@@ -17,6 +17,16 @@ A análise completa da UI (2026-08-23) identificou duas gerações visuais convi
 - [x] Fase F — navegação e IA (histórico do Chat Coach, saída clara, insights nos três modos)
 - [x] Fase G — acessibilidade (Modal único, teclado, charts acessíveis, cor nunca sozinha)
 - [x] Fase H — polish final (ghost suggestion, chat mobile, SpeakingPractice, SessionCounter)
+
+### Hardening pós-auditoria
+
+- [x] cancelar requests, listeners, timers e playback obsoletos nas sessões Spec4/Lingvist
+- [x] usar o resultado do backend como fonte de verdade para correção Lingvist
+- [x] isolar o WebSocket por conversa e confirmar persistência antes de limpar o composer
+- [x] tipar configuração de providers e fechar recursos de LLM no shutdown
+- [x] limitar valores e corrigir domínios/eixos dos gráficos de progresso e frequência
+- [x] completar acessibilidade de modais empilhados, loading e progressbars
+- [x] adicionar regressões E2E focais para áudio Lingvist, transporte do Chat e honestidade dos insights
 
 ## Fase 10: Interface compacta e baseline local de LLM
 

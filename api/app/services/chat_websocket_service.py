@@ -60,6 +60,7 @@ async def run_chat_websocket_session(
     """Run the full websocket lifecycle for a chat conversation."""
     await websocket.accept()
     db = deps.session_factory()
+    runtime = None
 
     try:
         try:
@@ -114,4 +115,14 @@ async def run_chat_websocket_session(
         except Exception:
             pass
     finally:
+        if runtime is not None:
+            closed_provider_ids: set[int] = set()
+            for provider in (runtime.chat_provider, runtime.teacher_provider):
+                if id(provider) in closed_provider_ids:
+                    continue
+                closed_provider_ids.add(id(provider))
+                try:
+                    await provider.close()
+                except Exception as error:
+                    deps.logger.warning("Failed to close chat provider: %s", error)
         db.close()

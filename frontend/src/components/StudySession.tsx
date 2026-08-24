@@ -1,6 +1,7 @@
 /** Main Study Session Component */
 
 import React from 'react';
+import { strings } from '../content/strings';
 import CardDisplay from './CardDisplay';
 import AnswerInput from './AnswerInput';
 import FeedbackMessage from './FeedbackMessage';
@@ -36,6 +37,7 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
     refreshTrigger,
     submitError,
     autoAdvanceCountdown,
+    autoAdvanceProgressPercent,
     isAutoAdvanceEnabled,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
@@ -84,7 +86,7 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
 
         {loadError ? (
           <ErrorState
-            title="Não foi possível carregar a atividade"
+            title={strings.session.spec4.errorLoad}
             description={loadError}
             onRetry={handleRetryLoad}
           />
@@ -100,7 +102,7 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
               {isAutoPlayingAudio && (
                 <div className="flex items-center gap-2 rounded-xl border border-teal-400/20 bg-teal-400/10 px-3 py-2 text-xs text-teal-100" aria-live="polite">
                   <span className="size-2 animate-pulse rounded-full bg-teal-400" aria-hidden="true" />
-                  Reproduzindo áudio da frase…
+                  {strings.session.spec4.playingAudio}
                 </div>
               )}
               <div className="surface-card p-4 sm:p-5">
@@ -140,7 +142,7 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
                       <div className="h-1.5 min-w-20 flex-1 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
                         <div
                           className="h-full rounded-full bg-primary-400 transition-all duration-200"
-                          style={{ width: `${Math.max(0, (autoAdvanceCountdown / 4) * 100)}%` }}
+                          style={{ width: `${autoAdvanceProgressPercent ?? 0}%` }}
                         />
                       </div>
                       <span className="text-xs tabular-nums text-gray-400" aria-live="polite">
@@ -153,8 +155,8 @@ const StudySession: React.FC<StudySessionProps> = ({ userId, onModeChange, onExi
                     <span className="text-xs text-gray-400">Avanço automático pausado</span>
                   )}
                   <div className="ml-auto flex items-center gap-2">
-                    <button type="button" onClick={handleAdvanceNow} className="btn btn-primary min-h-9 px-3 text-xs">
-                      Próxima agora
+                    <button type="button" onClick={handleAdvanceNow} disabled={isSubmitting} className="btn btn-primary min-h-9 px-3 text-xs">
+                      {strings.session.spec4.skipAdvance}
                     </button>
                     <button
                       type="button"

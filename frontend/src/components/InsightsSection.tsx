@@ -6,6 +6,7 @@ import RecentPerformanceChart from './RecentPerformanceChart';
 import ThemeClusterMap from './ThemeClusterMap';
 import ProgressOverTimeChart from './ProgressOverTimeChart';
 import InfoTooltip from './InfoTooltip';
+import { strings } from '../content/strings';
 
 interface InsightsSectionProps {
   userId: string;
@@ -21,15 +22,15 @@ const InsightsSection: React.FC<InsightsSectionProps> = ({ userId, cardId, wordI
     <section className="mt-5">
       <div className="surface-soft flex items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-sm font-semibold text-gray-200">Insights e progresso</h2>
-          <InfoTooltip label="Sobre os insights">Explore frequência, desempenho recente, temas e evolução ao longo do tempo.</InfoTooltip>
+          <h2 className="truncate text-sm font-semibold text-gray-200">{strings.insights.title}</h2>
+          <InfoTooltip label="Sobre os insights">{strings.insights.tooltip}</InfoTooltip>
         </div>
         <button
           onClick={() => setIsExpanded(!isExpanded)}
           className="btn btn-secondary min-h-9 px-3 text-xs"
           aria-expanded={isExpanded}
         >
-          <span>{isExpanded ? 'Ocultar' : 'Explorar'}</span>
+          <span>{isExpanded ? strings.insights.hide : strings.insights.show}</span>
           <svg
             className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
             fill="none"

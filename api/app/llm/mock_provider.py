@@ -31,7 +31,7 @@ class MockLLMProvider(LLMProvider):
 
     def __init__(self):
         """Initialize mock provider."""
-        pass
+        self.model = "mock"
 
     def _analyze_text(self, text: str, lesson_frame: dict) -> dict:
         return _analyze_text_helper(text, lesson_frame)

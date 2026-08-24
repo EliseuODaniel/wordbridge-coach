@@ -14,6 +14,8 @@ class LLMProvider(ABC):
     - OpenAIProvider (optional, cloud API)
     """
 
+    model: str
+
     @abstractmethod
     async def chat_stream(
         self,
@@ -33,6 +35,10 @@ class LLMProvider(ABC):
             Tokens (strings) as they are generated
         """
         pass
+
+    async def close(self) -> None:
+        """Release provider resources; in-memory providers require no action."""
+        return None
 
     @abstractmethod
     async def micro_eval(

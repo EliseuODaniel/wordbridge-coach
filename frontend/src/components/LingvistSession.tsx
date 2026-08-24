@@ -1,6 +1,7 @@
 /** Compact adaptive cloze study session. */
 
 import React from 'react';
+import { strings } from '../content/strings';
 import InlineGapInput from './InlineGapInput';
 import HintPanel from './HintPanel';
 import LearningContextPanel from './LearningContextPanel';
@@ -31,6 +32,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     feedback,
     hintLevel,
     isPlayingAudio,
+    isInputLocked,
     isSubmitting,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
@@ -62,7 +64,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                 <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-teal-300 to-primary-400 transition-all duration-300"
-                    style={{ width: `${(currentCard.micro_progress.current / currentCard.micro_progress.total) * 100}%` }}
+                    style={{ width: `${currentCard.micro_progress.total > 0 ? Math.min(100, Math.max(0, (currentCard.micro_progress.current / currentCard.micro_progress.total) * 100)) : 0}%` }}
                   />
                 </div>
               </div>
@@ -89,7 +91,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                       correctAnswer={currentCard.correct_answer}
                       onSubmit={handleSubmit}
                       onUserEdit={handleUserEdit}
-                      disabled={isSubmitting || isPlayingAudio}
+                      disabled={isSubmitting || isPlayingAudio || isInputLocked}
                       isCorrect={feedback?.correct === true}
                       isIncorrect={feedback?.correct === false}
                     />
@@ -99,8 +101,8 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                     <p className="min-w-0 flex-1 truncate text-xs italic text-gray-500" title={currentCard.sentence_translation_pt ?? ''}>
                       {isTranslationAvailable(currentCard.sentence_translation_pt) ? currentCard.sentence_translation_pt : 'Tradução indisponível'}
                     </p>
-                    <button onClick={handlePlayWordAudio} className="btn btn-secondary min-h-10 px-3 text-xs" disabled={isPlayingAudio}>Ouvir palavra</button>
-                    <button onClick={handlePlaySentenceAudio} className="btn btn-secondary min-h-10 px-3 text-xs" disabled={isPlayingAudio}>Ouvir frase</button>
+                    <button onClick={handlePlayWordAudio} className="btn btn-secondary min-h-10 px-3 text-xs" disabled={isPlayingAudio}>{strings.session.spec4.audioWord}</button>
+                    <button onClick={handlePlaySentenceAudio} className="btn btn-secondary min-h-10 px-3 text-xs" disabled={isPlayingAudio}>{strings.session.spec4.audioSentence}</button>
                   </footer>
                 </article>
 
@@ -126,7 +128,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                       <>
                         <span className="status-pill">reproduzindo áudio</span>
                         <button type="button" onClick={handleSkipAudio} className="btn btn-secondary min-h-9 shrink-0 px-3 text-xs">
-                          Pular áudio
+                          {strings.session.lingvist.skipAudio}
                         </button>
                       </>
                     )}

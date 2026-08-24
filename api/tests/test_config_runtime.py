@@ -94,6 +94,16 @@ def test_collect_runtime_issues_flags_debug_in_production_like_environment(monke
     assert "Production-like environment must run with DEBUG=false." in issues
 
 
+def test_chat_runtime_defaults_to_mock_and_validates_timeout(monkeypatch):
+    config = _reload_config_module(monkeypatch)
+
+    assert config.settings.CHAT_LLM_PROVIDER == "mock"
+    assert config.settings.CHAT_LLM_STRICT is False
+
+    with pytest.raises(ValueError):
+        config.Settings(CHAT_OPENAI_TIMEOUT_S=0)
+
+
 def test_run_startup_checks_uses_lifespan_helper_in_debug_mode(monkeypatch, caplog):
     """Startup checks should stay testable outside FastAPI event decorators."""
     main_module = importlib.import_module("app.main")

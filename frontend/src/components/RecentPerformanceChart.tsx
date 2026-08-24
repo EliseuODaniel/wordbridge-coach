@@ -82,32 +82,33 @@ const RecentPerformanceChart: React.FC<RecentPerformanceChartProps> = ({ userId,
 
   const movingAverages = calculateMovingAverage(recent_responses.map((r) => r.was_correct));
 
-  const width = 280;
   const height = 80;
-  const padding = 10;
-  const chartW = width - 2 * padding;
-  const chartH = height - 2 * padding;
+  const plotLeft = 10;
+  const plotRight = 260;
+  const paddingY = 10;
+  const chartW = plotRight - plotLeft;
+  const chartH = height - 2 * paddingY;
 
   const generateSparklinePath = () => {
     if (movingAverages.length === 0) return '';
     if (movingAverages.length === 1) {
       const avg = movingAverages[0];
-      const y = height - padding - avg * chartH;
-      const x1 = padding;
-      const x2 = padding + chartW;
+      const y = height - paddingY - avg * chartH;
+      const x1 = plotLeft;
+      const x2 = plotRight;
       return `M ${x1},${y} L ${x2},${y}`;
     }
     return movingAverages
       .map((avg, index) => {
-        const x = padding + (index / (movingAverages.length - 1)) * chartW;
-        const y = height - padding - avg * chartH;
+        const x = plotLeft + (index / (movingAverages.length - 1)) * chartW;
+        const y = height - paddingY - avg * chartH;
         return `${index === 0 ? 'M' : 'L'} ${x},${y}`;
       })
       .join(' ');
   };
 
   const sparklinePath = generateSparklinePath();
-  const sparklineFill = sparklinePath ? `${sparklinePath} L ${padding + chartW},${height - padding} L ${padding},${height - padding} Z` : '';
+  const sparklineFill = sparklinePath ? `${sparklinePath} L ${plotRight},${height - paddingY} L ${plotLeft},${height - paddingY} Z` : '';
 
   const trendInfo =
     metrics.trend_direction === 'improving'
@@ -120,7 +121,10 @@ const RecentPerformanceChart: React.FC<RecentPerformanceChartProps> = ({ userId,
             ? { text: 'Coletando mais dados', icon: '…', color: 'text-gray-400' }
             : null;
 
-  const summaryText = `Precisão recente ${(metrics.accuracy_recent * 100).toFixed(0)}% em ${metrics.session_cards} cards. ${trendInfo?.text ?? ''}`.trim();
+  const recentAccuracy = Number.isFinite(metrics.accuracy_recent)
+    ? Math.min(1, Math.max(0, metrics.accuracy_recent))
+    : 0;
+  const summaryText = `Precisão recente ${(recentAccuracy * 100).toFixed(0)}% em ${metrics.session_cards} cards. ${trendInfo?.text ?? ''}`.trim();
 
   return (
     <div className={`surface-soft p-4 ${className}`} data-testid="recent-performance">
@@ -135,12 +139,12 @@ const RecentPerformanceChart: React.FC<RecentPerformanceChartProps> = ({ userId,
         aria-label={`Gráfico de desempenho recente: ${summaryText}`}
       >
         <svg width="100%" height="80" viewBox="0 0 300 80" aria-hidden="true">
-          <line x1="10" y1="10" x2="290" y2="10" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-          <line x1="10" y1="40" x2="290" y2="40" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-          <line x1="10" y1="70" x2="290" y2="70" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-          <text x="292" y="14" fill="#66758c" fontSize="9" textAnchor="start">100%</text>
-          <text x="292" y="44" fill="#66758c" fontSize="9" textAnchor="start">50%</text>
-          <text x="292" y="74" fill="#66758c" fontSize="9" textAnchor="start">0%</text>
+          <line x1={plotLeft} y1="10" x2={plotRight} y2="10" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
+          <line x1={plotLeft} y1="40" x2={plotRight} y2="40" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
+          <line x1={plotLeft} y1="70" x2={plotRight} y2="70" stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
+          <text x="266" y="14" fill="#66758c" fontSize="9" textAnchor="start">100%</text>
+          <text x="266" y="44" fill="#66758c" fontSize="9" textAnchor="start">50%</text>
+          <text x="266" y="74" fill="#66758c" fontSize="9" textAnchor="start">0%</text>
           {sparklineFill && <path d={sparklineFill} fill="rgba(102,119,245,0.10)" />}
           {sparklinePath && <path d={sparklinePath} fill="none" stroke="#6677f5" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
         </svg>
@@ -150,7 +154,7 @@ const RecentPerformanceChart: React.FC<RecentPerformanceChartProps> = ({ userId,
         <summary className="cursor-pointer text-xs font-medium text-gray-300">Ver dados em tabela</summary>
         <div className="mt-2 text-xs text-gray-400">
           <p>{summaryText}</p>
-          <p className="mt-1">Tempo médio de resposta: {Math.round(metrics.avg_response_time_ms / 1000)}s</p>
+          <p className="mt-1">Tempo médio de resposta: {Math.round(Math.max(0, Number.isFinite(metrics.avg_response_time_ms) ? metrics.avg_response_time_ms : 0) / 1000)}s</p>
         </div>
       </details>
 
@@ -158,14 +162,16 @@ const RecentPerformanceChart: React.FC<RecentPerformanceChartProps> = ({ userId,
         <div>
           <div className="text-xs text-gray-400">Precisão (últimos {metrics.session_cards} cards)</div>
           <div className="flex items-center gap-1.5 text-lg font-semibold tabular-nums text-gray-100">
-            {(metrics.accuracy_recent * 100).toFixed(0)}%
+            {(recentAccuracy * 100).toFixed(0)}%
             {trendInfo && <span className={trendInfo.color} aria-hidden="true">{trendInfo.icon}</span>}
             {trendInfo && <span className={`text-xs font-normal ${trendInfo.color}`}>{trendInfo.text}</span>}
           </div>
         </div>
         <div>
           <div className="text-xs text-gray-400">Tempo médio</div>
-          <div className="text-lg font-semibold tabular-nums text-gray-100">{Math.round(metrics.avg_response_time_ms / 1000)}s</div>
+          <div className="text-lg font-semibold tabular-nums text-gray-100">
+            {Math.round(Math.max(0, Number.isFinite(metrics.avg_response_time_ms) ? metrics.avg_response_time_ms : 0) / 1000)}s
+          </div>
         </div>
       </div>
     </div>
