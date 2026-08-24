@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { chatApi, type ChatConversationList } from '../services/apiChat';
 import { getApiErrorMessage } from '../services/apiErrors';
 import Modal from './ui/Modal';
+import ConfirmDialog from './ConfirmDialog';
 
 interface ChatHistoryDrawerProps {
   userId: string;
@@ -32,6 +33,7 @@ const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteConv, setConfirmDeleteConv] = useState<ChatConversationList | null>(null);
 
   const fetchList = useCallback(async () => {
     setLoading(true);
@@ -50,11 +52,17 @@ const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
     if (isOpen) fetchList();
   }, [isOpen, fetchList]);
 
-  const handleDelete = async (id: string) => {
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteConv) return;
+    const id = confirmDeleteConv.id;
+    setConfirmDeleteConv(null);
     setDeletingId(id);
     try {
       await chatApi.deleteConversation(id);
       setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (id === currentConversationId) {
+        onNewConversation();
+      }
     } catch (err) {
       setError(getApiErrorMessage(err, 'Não foi possível excluir a conversa.'));
     } finally {
@@ -105,7 +113,7 @@ const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDelete(conv.id)}
+                  onClick={() => setConfirmDeleteConv(conv)}
                   disabled={deletingId === conv.id}
                   className="icon-button shrink-0 rounded-lg hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-300"
                   aria-label={`Excluir conversa ${conv.title || conv.id.slice(0, 8)}`}
@@ -123,6 +131,17 @@ const ChatHistoryDrawer: React.FC<ChatHistoryDrawerProps> = ({
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmDeleteConv !== null}
+        title="Excluir esta conversa?"
+        message={`Todo o histórico de "${confirmDeleteConv?.title || 'Conversa'}" será removido permanentemente.`}
+        confirmText="Excluir conversa"
+        cancelText="Cancelar"
+        variant="danger"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteConv(null)}
+      />
     </Modal>
   );
 };

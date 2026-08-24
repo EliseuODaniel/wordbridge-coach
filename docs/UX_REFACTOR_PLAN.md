@@ -382,14 +382,14 @@ Validação da fase inteira: `npm run check` + suíte Chromium completa.
 
 ## 8. Checklist de progresso
 
-- [ ] Fase A — Fundações e higiene (A1, A2, A3)
-- [ ] Fase B — Honestidade visual (B1…B5)
-- [ ] Fase C — Idioma PT-BR (C1…C4)
-- [ ] Fase D — Estados resilientes (D1…D4)
-- [ ] Fase E — Ritmo e controle (E1…E4)
-- [ ] Fase F — Navegação e IA (F1…F5)
-- [ ] Fase G — Acessibilidade (G1…G6)
-- [ ] Fase H — Polish (H1…H5)
+- [x] Fase A — Fundações e higiene (A1, A2, A3)
+- [x] Fase B — Honestidade visual (B1…B5)
+- [x] Fase C — Idioma PT-BR (C1…C4)
+- [x] Fase D — Estados resilientes (D1…D4)
+- [x] Fase E — Ritmo e controle (E1…E4)
+- [x] Fase F — Navegação e IA (F1…F5)
+- [x] Fase G — Acessibilidade (G1…G6)
+- [x] Fase H — Polish (H1…H5)
 
 Ao fechar cada fase: marcar aqui, atualizar a Fase 11 em `docs/ROADMAP.md` e, se a direção mudar, registrar em `docs/DECISIONS.md`.
 
