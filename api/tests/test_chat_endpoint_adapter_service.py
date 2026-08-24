@@ -58,6 +58,7 @@ def test_make_evaluate_draft_feedback_binds_provider_and_grammar_config():
         "llm_provider": "llm-provider",
         "grammar_provider": "languagetool",
         "grammar_url": "http://lt",
+        "context": None,
         "ghost_suggestion": "world",
         "include_grammar_check": True,
     }]

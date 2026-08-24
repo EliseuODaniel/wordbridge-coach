@@ -27,6 +27,27 @@ class ChatDraftFeedbackHelpers:
     cache_draft_feedback: Callable[[str, str, dict], None]
     build_throttled_feedback: Callable[[dict, str, int], dict]
     autocomplete: Callable[..., Awaitable[dict]]
+    build_context: Callable[..., list[dict]] | None = None
+
+
+def _draft_context(
+    conversation: ChatConversation,
+    db: Session,
+    build_context: Callable[..., list[dict]] | None,
+) -> str:
+    """Combine longitudinal memory with recent conversation-only turns."""
+    sections = []
+    session_summary = getattr(conversation, "session_summary", "")
+    if session_summary:
+        sections.append(f"Session memory:\n{session_summary}")
+    if build_context and hasattr(db, "query"):
+        messages = build_context(str(conversation.id), db, limit=6, exclude_system=True)
+        if messages:
+            recent = "\n".join(
+                f"{message['role']}: {message['content']}" for message in messages
+            )
+            sections.append(f"Recent conversation:\n{recent}")
+    return "\n\n".join(sections)
 
 
 def should_run_micro_eval(
@@ -52,8 +73,6 @@ async def process_draft_update(
     helpers: ChatDraftFeedbackHelpers,
 ) -> None:
     """Handle `draft_update` with throttle-aware feedback reuse."""
-    del db
-
     draft_text = data.get("draft_text", "")
     conversation_id = str(conversation.id)
     last_draft_text = state.last_draft_texts.get(conversation_id, "")
@@ -73,6 +92,7 @@ async def process_draft_update(
             conversation=conversation,
             draft_text=draft_text,
             now_ms=now_ms,
+            context=_draft_context(conversation, db, helpers.build_context),
             include_grammar_check=True,
         )
         helpers.cache_draft_feedback(conversation_id, draft_text, feedback)
@@ -91,25 +111,51 @@ async def process_request_autocomplete(
     data: dict,
     conversation: ChatConversation,
     db: Session,
+    state: ChatDraftFeedbackState,
     helpers: ChatDraftFeedbackHelpers,
 ) -> None:
-    """Handle `request_autocomplete` and return feedback with ghost suggestion."""
-    del db
-
+    """Add a Muse suggestion to cached feedback without reevaluating the same draft."""
     draft_text = data.get("draft_text", "")
+    context = _draft_context(conversation, db, helpers.build_context)
+    conversation_id = str(conversation.id)
+    cached_feedback = state.feedback_cache.get(conversation_id)
+    if (
+        cached_feedback
+        and state.last_draft_texts.get(conversation_id) == draft_text
+        and cached_feedback.get("ghost_suggestion")
+    ):
+        feedback = helpers.build_throttled_feedback(
+            cached_feedback,
+            draft_text,
+            data.get("now_ms"),
+        )
+        await websocket.send_json(feedback)
+        return
+
     autocomplete_result = await helpers.autocomplete(
-        context=conversation.session_summary,
+        context=context,
         lesson_frame=conversation.lesson_frame_json,
         draft=draft_text,
         student_profile=conversation.student_profile_json,
     )
 
-    feedback = await helpers.evaluate_draft_feedback(
-        conversation=conversation,
-        draft_text=draft_text,
-        now_ms=data.get("now_ms"),
-        ghost_suggestion=autocomplete_result.get("ghost_suggestion", ""),
-        include_grammar_check=True,
-    )
+    cached_feedback = state.feedback_cache.get(conversation_id)
+    if cached_feedback and state.last_draft_texts.get(conversation_id) == draft_text:
+        feedback = helpers.build_throttled_feedback(
+            cached_feedback,
+            draft_text,
+            data.get("now_ms"),
+        )
+        feedback["ghost_suggestion"] = autocomplete_result.get("ghost_suggestion", "")
+    else:
+        feedback = await helpers.evaluate_draft_feedback(
+            conversation=conversation,
+            draft_text=draft_text,
+            now_ms=data.get("now_ms"),
+            context=context,
+            ghost_suggestion=autocomplete_result.get("ghost_suggestion", ""),
+            include_grammar_check=True,
+        )
+        helpers.cache_draft_feedback(conversation_id, draft_text, feedback)
 
     await websocket.send_json(feedback)

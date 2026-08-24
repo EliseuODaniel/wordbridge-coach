@@ -55,6 +55,10 @@ class DraftEvaluationPayload(BaseModel):
     lesson_alignment_score: float = Field(..., ge=0, le=100, description="Alignment with the lesson goal from 0 to 100.")
     top_issues: list[PedagogicalIssue] = Field(default_factory=list, max_length=3)
     suggested_next_words: list[str] = Field(default_factory=list, max_length=3)
+    ghost_suggestion: str = Field(
+        default="",
+        description="A one-to-six-word continuation that preserves learner effort.",
+    )
     micro_tip: str = Field(
         default="",
         description="A brief cognitive hint to help the learner improve the draft.",
@@ -232,11 +236,12 @@ def build_micro_eval_messages(
                 "- If the draft is fully correct, top_issues MUST be empty and grammar_score and spelling_score must be at least 95.\n"
                 "- Use the shortest useful highlight_text that is an exact substring of the draft.\n"
                 "- Keep each suggestions list to at most 3 distinct, correct, actionable options.\n"
+                "- ghost_suggestion must be a natural continuation of 1 to 6 words, not a complete answer.\n"
                 "- Use self_check_prompt to help the learner notice the issue themselves.\n"
                 "- Use encouragement only when grounded in the learner's actual attempt.\n"
                 "- Keep each explanation, micro_tip, self_check_prompt, and encouragement to one short sentence.\n"
                 f"- explanations, micro_tip, self_check_prompt, and encouragement must be in {feedback_language}.\n"
-                f"- suggestions, suggested_next_words, and rewrite must stay in {target_language}.\n"
+                f"- suggestions, suggested_next_words, ghost_suggestion, and rewrite must stay in {target_language}.\n"
                 "- Do not list a correct form merely to confirm it."
             ),
         },
@@ -390,4 +395,14 @@ def build_openai_response_format(name: str, model: Type[BaseModel]) -> dict[str,
             "strict": True,
             "schema": _strict_object_schema(model.model_json_schema()),
         },
+    }
+
+
+def build_responses_text_format(name: str, model: Type[BaseModel]) -> dict[str, Any]:
+    """Build the JSON Schema format expected by the Responses API."""
+    return {
+        "type": "json_schema",
+        "name": name,
+        "strict": True,
+        "schema": _strict_object_schema(model.model_json_schema()),
     }

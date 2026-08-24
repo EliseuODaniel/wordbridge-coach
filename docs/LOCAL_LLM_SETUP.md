@@ -1,8 +1,72 @@
-# Local LLM Setup
+# LLM Setup: OpenCode e runtime local
 
 ## Contrato atual
 
-O stack padrão usa `CHAT_LLM_PROVIDER=mock` para manter `db/api/frontend` leve. O LLM real é opt-in pelo perfil `ai`.
+O stack padrão usa `CHAT_LLM_PROVIDER=mock`: não abre conexão com provedores externos e não exige GPU. O provider real recomendado para o Chat Coach é o OpenCode Muse Spark 1.2, habilitado explicitamente no stack `db/api/frontend`. O perfil `ai` com `llama.cpp` permanece como alternativa local legada.
+
+## OpenCode Muse Spark 1.2
+
+### Modelo selecionado
+
+- primário validado em 2026-08-24: OpenCode Zen, `muse-spark-1.2-contributor-free`, endpoint `https://opencode.ai/zen/v1/responses`
+- alternativa disponível, não acionada porque o primário funcionou: OpenCode Go, `muse-spark-1.2-contributor`, endpoint `https://opencode.ai/zen/go/v1/responses`
+- `CHAT_OPENCODE_TIER=zen` e `go` são mapeados internamente para esses pares fixos; não há URL ou modelo arbitrário
+- o fallback Zen → Go não é automático, evitando consumo de uma assinatura paga sem uma decisão explícita do operador
+
+O provider usa Responses API com streaming SSE e JSON Schema para toda a tutoria generativa: análise multidimensional do rascunho, sugestão fantasma, resposta conversacional e análise pós-turno. Como o Muse pode consumir mais de 2.048 tokens internos antes de produzir texto, o adaptador reserva 4.096 tokens de saída, que também é o teto atual.
+
+A microavaliação do Spark retorna em uma única chamada gramática, ortografia, naturalidade, alinhamento com a aula, até três problemas concretos, dica cognitiva, pergunta metacognitiva, incentivo, rewrite e sugestão fantasma. O frontend mantém no máximo uma análise em voo e substitui a fila pelo rascunho mais recente; o autocomplete reaproveita o resultado cacheado. Ao enviar, timers pendentes são limpos e a API cancela a análise efêmera em voo para priorizar a resposta da tutora. Isso evita repetir o antigo padrão de uma chamada por tecla ou deixar o turno preso atrás do feedback lateral.
+
+### Fronteira de dados e privacidade
+
+O modelo remoto não recebe ferramentas nem possui um canal para consultar o computador. O payload contém somente:
+
+- modelo fixo
+- mensagens textuais allowlisted com papel `system`, `user` ou `assistant`
+- limite de saída
+- schema JSON pedagógico, quando aplicável
+- `store=false`
+
+Campos extras, `tools`, tool calls, anexos, caminhos e configurações arbitrárias são descartados pelo adaptador. O contexto é limitado a 50.000 caracteres. A chave é usada apenas no header de autenticação e não entra no prompt.
+
+Essa fronteira impede acesso técnico aos arquivos, mas não torna o chat local: o texto digitado e o contexto pedagógico textual são transmitidos ao OpenCode. A política publicada do `Muse Spark 1.2 Contributor Free` permite que prompts e conclusões sejam usados para treinar futuros modelos da Meta. Portanto, não envie informação pessoal, confidencial ou regulada. `store=false` reduz armazenamento pelo contrato da API, mas não substitui a política do provedor.
+
+### Subida segura com Docker Compose
+
+Mantenha a chave fora de `.env` e do repositório. Informe somente o caminho absoluto do arquivo no host:
+
+```bash
+WORDBRIDGE_OPENCODE_API_KEY_FILE=/caminho/absoluto/opencode.txt \
+CHAT_LLM_PROVIDER=opencode \
+CHAT_LLM_NETWORK_ENABLED=true \
+CHAT_LLM_STRICT=true \
+CHAT_OPENCODE_TIER=zen \
+docker compose up -d --build db api frontend
+```
+
+O Compose monta esse único arquivo em `/run/secrets/opencode_api_key`, somente leitura. Sem a chave, ou com `CHAT_LLM_NETWORK_ENABLED=false`, o modo não estrito volta ao mock. Para homologação, use `CHAT_LLM_STRICT=true` para tornar falhas de credencial/transporte explícitas.
+
+Para selecionar o plano Go manualmente:
+
+```bash
+WORDBRIDGE_OPENCODE_API_KEY_FILE=/caminho/absoluto/opencode.txt \
+CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true CHAT_LLM_STRICT=true \
+CHAT_OPENCODE_TIER=go docker compose up -d --build api
+```
+
+### Gate sem rede
+
+```bash
+cd api
+PYTHONPATH=. .venv/bin/python -m pytest -q \
+  tests/test_opencode_provider.py \
+  tests/test_llm_factory_llamacpp_strict.py \
+  tests/test_config_runtime.py
+```
+
+Os testes inspecionam o corpo HTTP e falham se metadados de arquivo, ferramentas ou configuração não allowlisted chegarem ao payload.
+
+## Runtime local legado
 
 Baseline validado em 2026-08-14:
 
@@ -95,3 +159,5 @@ Fontes primárias consultadas:
 - [Quantização Qwen3.5 9B usada](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF)
 - [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
 - [llama.cpp schema-constrained output example](https://github.com/ggml-org/llama.cpp/blob/master/examples/json_schema_pydantic_example.py)
+- [OpenCode Zen: endpoints, modelos, preço e privacidade](https://opencode.ai/docs/zen/)
+- [OpenCode Go: modelos e endpoints](https://opencode.ai/docs/go/)

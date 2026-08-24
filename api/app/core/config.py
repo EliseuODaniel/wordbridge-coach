@@ -6,7 +6,7 @@ import logging
 import os
 from typing import List, Union
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     CHAT_OPENAI_API_KEY: str | None = None
     CHAT_OPENAI_MODEL: str = "gpt-4o-mini"
     CHAT_OPENAI_TIMEOUT_S: int = Field(default=60, gt=0, le=600)
+    CHAT_OPENCODE_API_KEY: SecretStr | None = None
+    CHAT_OPENCODE_API_KEY_FILE: str | None = None
+    CHAT_OPENCODE_TIER: str = "zen"
+    CHAT_OPENCODE_TIMEOUT_S: int = Field(default=90, gt=0, le=600)
     CHAT_MICRO_EVAL_MIN_INTERVAL_MS: int = Field(default=250, ge=0, le=10000)
     CHAT_DRAFT_GRAMMAR_PROVIDER: str = "heuristic"
     CHAT_LANGUAGETOOL_URL: str = "http://languagetool:8010"
@@ -87,6 +91,9 @@ class Settings(BaseSettings):
             raise ValueError("ALLOWED_HOSTS must contain at least one allowed origin")
         self.SECRET_KEY = self.SECRET_KEY.strip()
         self.CHAT_LLM_PROVIDER = self.CHAT_LLM_PROVIDER.lower().strip()
+        self.CHAT_OPENCODE_TIER = self.CHAT_OPENCODE_TIER.lower().strip()
+        if self.CHAT_OPENCODE_TIER not in {"zen", "go"}:
+            raise ValueError("CHAT_OPENCODE_TIER must be 'zen' or 'go'")
         return self
 
 

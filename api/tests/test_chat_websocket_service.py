@@ -170,6 +170,78 @@ def test_run_chat_websocket_session_dispatches_events_until_disconnect():
     assert db.closed is True
 
 
+def test_submitted_user_message_cancels_in_flight_draft_feedback():
+    logger = FakeLogger()
+    db = FakeDb()
+    draft_started = asyncio.Event()
+    draft_cancelled = asyncio.Event()
+
+    class SequencedWebSocket(FakeWebSocket):
+        async def receive_json(self):
+            if len(self.received) == 1:
+                await draft_started.wait()
+            return await super().receive_json()
+
+    websocket = SequencedWebSocket(
+        received=[
+            {
+                "type": "draft_update",
+                "conversation_id": "conv-1",
+                "draft_text": "hi",
+                "cursor": 2,
+                "client_ts_ms": 1,
+            },
+            {
+                "type": "user_message",
+                "conversation_id": "conv-1",
+                "client_message_id": "client-1",
+                "content": "hi",
+                "client_ts_ms": 2,
+            },
+        ]
+    )
+    provider = FakeProvider()
+    runtime = SimpleNamespace(
+        conversation=SimpleNamespace(id="conv-1"),
+        chat_provider=provider,
+        teacher_provider=provider,
+    )
+    routed_events = []
+
+    async def route_event(**kwargs):
+        event_type = kwargs["data"]["type"]
+        routed_events.append(event_type)
+        if event_type == "draft_update":
+            draft_started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                draft_cancelled.set()
+                raise
+        raise WebSocketDisconnect()
+
+    async def send_error(_websocket, message, code):
+        raise AssertionError(f"send_error should not be called: {message} {code}")
+
+    deps = ChatWebSocketSessionDeps(
+        session_factory=lambda: db,
+        build_runtime=lambda local_db, conversation_id: runtime,
+        make_handlers=lambda: "handlers",
+        route_event=route_event,
+        send_error=send_error,
+        initialize_tracking=lambda conversation_id: None,
+        now_ms_factory=lambda: 999,
+        logger=logger,
+    )
+
+    asyncio.run(run_chat_websocket_session(websocket, "conv-1", deps))
+
+    assert routed_events == ["draft_update", "user_message"]
+    assert draft_cancelled.is_set()
+    assert provider.close_count == 1
+    assert db.closed is True
+
+
 def test_run_chat_websocket_session_reports_internal_errors():
     logger = FakeLogger()
     db = FakeDb()

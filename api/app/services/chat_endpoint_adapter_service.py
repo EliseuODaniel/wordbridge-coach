@@ -35,6 +35,7 @@ def make_evaluate_draft_feedback(
         conversation: ChatConversation,
         draft_text: str,
         now_ms: int,
+        context: str | None = None,
         ghost_suggestion: str | None = None,
         include_grammar_check: bool = False,
     ) -> dict:
@@ -45,6 +46,7 @@ def make_evaluate_draft_feedback(
             llm_provider=llm_provider,
             grammar_provider=grammar_provider,
             grammar_url=grammar_url,
+            context=context,
             ghost_suggestion=ghost_suggestion,
             include_grammar_check=include_grammar_check,
         )

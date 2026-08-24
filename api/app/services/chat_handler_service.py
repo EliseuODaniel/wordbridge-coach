@@ -16,6 +16,7 @@ from app.services.chat_draft_service import (
     process_request_autocomplete,
 )
 from app.services.chat_draft_state_service import ChatDraftStateStore
+from app.services.chat_context_service import build_context_messages
 from app.services.chat_runtime_service import ChatWebSocketHandlers
 from app.services.chat_turn_service import (
     ChatUserMessageTurnHelpers,
@@ -134,6 +135,7 @@ def build_chat_draft_feedback_helpers(deps: ChatHandlerDeps) -> ChatDraftFeedbac
         cache_draft_feedback=deps.cache_draft_feedback,
         build_throttled_feedback=deps.build_throttled_feedback,
         autocomplete=deps.llm_provider.autocomplete,
+        build_context=build_context_messages,
     )
 
 
@@ -187,6 +189,7 @@ async def handle_request_autocomplete_event(
         data=request_data,
         conversation=conversation,
         db=db,
+        state=build_chat_draft_feedback_state(deps),
         helpers=build_chat_draft_feedback_helpers(deps),
     )
 

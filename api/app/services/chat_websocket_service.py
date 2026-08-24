@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
@@ -61,6 +63,42 @@ async def run_chat_websocket_session(
     await websocket.accept()
     db = deps.session_factory()
     runtime = None
+    draft_task: asyncio.Task[None] | None = None
+
+    async def cancel_draft_task() -> None:
+        nonlocal draft_task
+        if draft_task is None:
+            return
+        if not draft_task.done():
+            draft_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await draft_task
+        draft_task = None
+
+    async def route_draft_event(data: dict, now_ms: int, handlers: object) -> None:
+        """Run discardable live feedback without blocking submitted turns."""
+        try:
+            await deps.route_event(
+                websocket=websocket,
+                data=data,
+                runtime=runtime,
+                now_ms=now_ms,
+                db=db,
+                handlers=handlers,
+                send_error=deps.send_error,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            deps.logger.exception("Draft feedback task failed: %s", error)
+            try:
+                await deps.send_error(
+                    websocket,
+                    message="Live draft feedback failed; the message composer remains available.",
+                    code="DRAFT_FEEDBACK_ERROR",
+                )
+            except Exception:
+                pass
 
     try:
         try:
@@ -92,6 +130,17 @@ async def run_chat_websocket_session(
             event_type = data.get("type")
             deps.logger.info("[WS_RX] event_type=%s, data_keys=%s", event_type, list(data.keys()))
 
+            if event_type in {"draft_update", "request_autocomplete"}:
+                await cancel_draft_task()
+                draft_task = asyncio.create_task(
+                    route_draft_event(data, deps.now_ms_factory(), handlers)
+                )
+                continue
+
+            if event_type == "user_message":
+                # A submitted turn always wins over expendable live analysis.
+                await cancel_draft_task()
+
             await deps.route_event(
                 websocket=websocket,
                 data=data,
@@ -115,6 +164,7 @@ async def run_chat_websocket_session(
         except Exception:
             pass
     finally:
+        await cancel_draft_task()
         if runtime is not None:
             closed_provider_ids: set[int] = set()
             for provider in (runtime.chat_provider, runtime.teacher_provider):

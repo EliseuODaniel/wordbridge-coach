@@ -59,6 +59,7 @@ test.describe('Chat Coach - E2E', () => {
   });
 
   test('confirma o envio uma vez e mantém apenas o modal superior ativo', async ({ page }) => {
+    test.setTimeout(180000);
     await page.goto('/?mode=chat');
     await page.fill('[data-testid="profile-create-name"]', `ChatLifecycle${Date.now()}`);
     await page.click('[data-testid="profile-create-start"]');
@@ -70,12 +71,19 @@ test.describe('Chat Coach - E2E', () => {
     const message = 'I practice English every day.';
     await composer.fill(message);
     await expect(sendButton).toBeEnabled({ timeout: 10000 });
+    const ghostSuggestion = page.getByText('Sugestão:', { exact: false });
+    await expect(ghostSuggestion).toBeVisible({ timeout: 120000 });
     await sendButton.click();
     await expect(sendButton).toBeDisabled();
-    await expect(page.getByText(message, { exact: true })).toHaveCount(1);
+    const conversation = page.getByTestId('chat-coach-conversation');
+    await expect(conversation.getByTestId('chat-message-user').locator('p').first()).toHaveText(message, { timeout: 15000 });
+    await expect(conversation.getByTestId('chat-message-assistant')).toHaveCount(1, { timeout: 120000 });
+    await expect(conversation.getByTestId('chat-message-assistant')).not.toBeEmpty();
+    await expect(page.getByTestId('chat-coach-feedback').getByTestId('teacher-analysis')).toBeVisible({ timeout: 120000 });
 
     await composer.fill('A second draft.');
     await expect(sendButton).toBeEnabled({ timeout: 15000 });
+    await expect(ghostSuggestion).toBeVisible({ timeout: 120000 });
     await composer.fill('');
     await page.getByRole('button', { name: 'Abrir histórico de conversas' }).click();
     await expect(page.getByRole('dialog', { name: 'Histórico de conversas' })).toBeVisible();

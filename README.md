@@ -13,7 +13,8 @@ Aplicação local para treino de vocabulário com cards, cloze, repetição espa
 - conteúdo contemporâneo curado e versionado, com validação de proveniência e qualidade
 - SM-2 em produção com FSRS 6 executado em modo sombra para comparação segura
 - prática de fala privada no navegador, sem upload ou persistência do áudio
-- integrações locais com `llama.cpp` e LanguageTool
+- Chat Coach real via OpenCode Muse, com `llama.cpp` local preservado como opção legada
+- integração local com LanguageTool
 
 ## Documentação oficial
 
@@ -129,7 +130,20 @@ docker compose --profile audio exec api alembic upgrade head
 docker compose --profile audio exec api python scripts/seed_data.py
 ```
 
-Fluxo manual com IA local:
+Fluxo recomendado com OpenCode Muse Spark 1.2 gratuito:
+
+```bash
+WORDBRIDGE_OPENCODE_API_KEY_FILE=/caminho/absoluto/opencode.txt \
+CHAT_LLM_PROVIDER=opencode \
+CHAT_LLM_NETWORK_ENABLED=true \
+CHAT_LLM_STRICT=true \
+CHAT_OPENCODE_TIER=zen \
+docker compose up -d --build db api frontend
+```
+
+Esse modo não exige o perfil `ai`, GPU, GGUF ou serviço `llama.cpp`. O mesmo Spark cuida da análise multidimensional do rascunho, sugestão fantasma, resposta da conversa e análise pós-turno. A API monta somente o arquivo da credencial, como leitura, e envia ao OpenCode apenas o texto recente do chat e o contexto pedagógico textual gerado pela própria aplicação. Nenhuma ferramenta, anexo, caminho ou conteúdo de arquivo é incluído no payload. Consulte [`docs/LOCAL_LLM_SETUP.md`](docs/LOCAL_LLM_SETUP.md) antes de usar dados sensíveis: o modelo Contributor Free permite uso de prompts e respostas no treinamento da Meta.
+
+Fluxo legado com IA local:
 
 ```bash
 CHAT_LLM_PROVIDER=llamacpp \
@@ -167,7 +181,7 @@ Quando rodar o Vite manualmente dentro de `frontend/`, o proxy de desenvolviment
 WORDBRIDGE_API_PROXY_TARGET=http://localhost:8000 WORDBRIDGE_TTS_PROXY_TARGET=http://localhost:8001 npm run dev
 ```
 
-O stack padrão deve subir sem áudio e sem IA local. TTS e LLM continuam opcionais para preservar memória, VRAM e tempo de build durante testes comuns. No stack padrão, o Chat Coach usa o provider mock; para LLM real, suba o perfil `ai` com `CHAT_LLM_PROVIDER=llamacpp` e `CHAT_LLM_STRICT=true`.
+O stack padrão deve subir sem áudio e sem IA. TTS e LLM continuam opcionais para preservar recursos e impedir tráfego externo sem consentimento. No stack padrão, o Chat Coach usa o provider mock; para LLM real, prefira o OpenCode opt-in acima. O perfil `ai` com `CHAT_LLM_PROVIDER=llamacpp` continua disponível para operação estritamente local.
 
 O perfil `audio` usa Piper TTS. Coqui/Torch não fazem parte da imagem local suportada nesta fase.
 

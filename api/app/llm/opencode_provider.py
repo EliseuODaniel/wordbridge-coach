@@ -1,0 +1,323 @@
+"""OpenCode Muse provider using the text-only Responses API contract."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, AsyncGenerator
+
+import httpx
+from pydantic import BaseModel
+
+from app.llm.mock_provider import MockLLMProvider
+from app.llm.pedagogical_tasks import (
+    AutocompletePayload,
+    DraftEvaluationPayload,
+    TeacherAnalysisPayload,
+    build_autocomplete_messages,
+    build_micro_eval_messages,
+    build_responses_text_format,
+    build_teacher_analysis_messages,
+    normalize_draft_evaluation,
+)
+from app.llm.provider_base import LLMProvider
+
+logger = logging.getLogger(__name__)
+
+OPENCODE_MODELS_BY_TIER = {
+    "zen": "muse-spark-1.2-contributor-free",
+    "go": "muse-spark-1.2-contributor",
+}
+OPENCODE_RESPONSES_URLS = {
+    "zen": "https://opencode.ai/zen/v1/responses",
+    "go": "https://opencode.ai/zen/go/v1/responses",
+}
+_ALLOWED_ROLES = {"system", "user", "assistant"}
+_MAX_INPUT_CHARS = 50_000
+_MIN_CHAT_OUTPUT_TOKENS = 4_096
+_MIN_STRUCTURED_OUTPUT_TOKENS = 4_096
+_MAX_OUTPUT_TOKENS = 4_096
+
+
+class OpenCodeLLMProvider(LLMProvider):
+    """Provide Muse chat and pedagogical analysis without tools or file access.
+
+    Requests are restricted to the two official OpenCode Responses endpoints.
+    Only textual chat messages are serialized; the payload cannot contain tools,
+    attachments, file references, or arbitrary generation configuration.
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        tier: str = "zen",
+        model: str | None = None,
+        timeout: int = 90,
+        fallback_to_mock: bool = True,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        normalized_tier = tier.strip().lower()
+        if normalized_tier not in OPENCODE_RESPONSES_URLS:
+            raise ValueError("CHAT_OPENCODE_TIER must be 'zen' or 'go'")
+
+        expected_model = OPENCODE_MODELS_BY_TIER[normalized_tier]
+        selected_model = (model or expected_model).strip()
+        if selected_model != expected_model:
+            raise ValueError(
+                f"Model '{selected_model}' is not allowed for OpenCode tier '{normalized_tier}'"
+            )
+
+        cleaned_key = api_key.strip()
+        if not cleaned_key:
+            raise ValueError("OpenCode API key must not be empty")
+
+        self.tier = normalized_tier
+        self.model = selected_model
+        self.responses_url = OPENCODE_RESPONSES_URLS[normalized_tier]
+        self.fallback_to_mock = fallback_to_mock
+        self.client = httpx.AsyncClient(
+            timeout=httpx.Timeout(timeout),
+            headers={
+                "Authorization": f"Bearer {cleaned_key}",
+                "Content-Type": "application/json",
+            },
+            transport=transport,
+        )
+        self._mock = MockLLMProvider()
+        self._has_fallen_back = False
+
+    @staticmethod
+    def _text_input(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+        """Copy only allowlisted role/content fields into the remote payload."""
+        sanitized: list[dict[str, str]] = []
+        total_chars = 0
+        for message in messages:
+            role = message.get("role")
+            content = message.get("content")
+            if role not in _ALLOWED_ROLES or not isinstance(content, str):
+                raise ValueError("OpenCode accepts only textual system/user/assistant messages")
+            total_chars += len(content)
+            if total_chars > _MAX_INPUT_CHARS:
+                raise ValueError("OpenCode chat context exceeds the 50000 character limit")
+            sanitized.append({"role": role, "content": content})
+        return sanitized
+
+    def _base_payload(self, messages: list[dict[str, str]], max_output_tokens: int) -> dict[str, Any]:
+        """Build a closed payload contract with server-side storage disabled."""
+        bounded_tokens = min(max(max_output_tokens, 1), _MAX_OUTPUT_TOKENS)
+        return {
+            "model": self.model,
+            "input": self._text_input(messages),
+            "max_output_tokens": bounded_tokens,
+            "store": False,
+        }
+
+    @staticmethod
+    def _response_text(response_data: dict[str, Any]) -> str:
+        if response_data.get("status") != "completed":
+            raise RuntimeError("OpenCode returned an incomplete response")
+
+        parts = [
+            content.get("text", "")
+            for item in response_data.get("output", [])
+            if isinstance(item, dict) and item.get("type") == "message"
+            for content in item.get("content", [])
+            if isinstance(content, dict) and content.get("type") == "output_text"
+        ]
+        text = "".join(part for part in parts if isinstance(part, str)).strip()
+        if not text:
+            raise ValueError("OpenCode returned empty text content")
+        return text
+
+    async def _stream_response(
+        self,
+        messages: list[dict[str, str]],
+        max_output_tokens: int,
+    ) -> AsyncGenerator[str, None]:
+        payload = self._base_payload(messages, max_output_tokens)
+        payload["stream"] = True
+
+        async with self.client.stream("POST", self.responses_url, json=payload) as response:
+            response.raise_for_status()
+            completed = False
+            emitted_text = False
+            async for line in response.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                raw_event = line[6:].strip()
+                if not raw_event or raw_event == "[DONE]":
+                    continue
+                try:
+                    event = json.loads(raw_event)
+                except json.JSONDecodeError:
+                    logger.warning("OpenCode returned a malformed SSE event")
+                    continue
+
+                event_type = event.get("type")
+                if event_type == "response.output_text.delta":
+                    delta = event.get("delta")
+                    if isinstance(delta, str) and delta:
+                        emitted_text = True
+                        yield delta
+                elif event_type == "response.completed":
+                    completed = True
+                elif event_type in {"response.failed", "response.incomplete", "error"}:
+                    raise RuntimeError(f"OpenCode stream ended with {event_type}")
+
+            if not completed:
+                raise RuntimeError("OpenCode stream ended before response.completed")
+            if not emitted_text:
+                raise ValueError("OpenCode stream completed without text")
+
+    async def chat_stream(
+        self,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+        generation_config: dict[str, Any],
+    ) -> AsyncGenerator[str, None]:
+        request_messages = list(messages)
+        if system_prompt and not any(message.get("role") == "system" for message in request_messages):
+            request_messages.insert(0, {"role": "system", "content": system_prompt})
+
+        configured_max = generation_config.get("max_tokens", _MIN_CHAT_OUTPUT_TOKENS)
+        max_output_tokens = max(
+            configured_max if isinstance(configured_max, int) else 0,
+            _MIN_CHAT_OUTPUT_TOKENS,
+        )
+        emitted = False
+        try:
+            async for token in self._stream_response(request_messages, max_output_tokens):
+                emitted = True
+                yield token
+        except Exception as error:
+            if emitted or not self.fallback_to_mock:
+                logger.warning("OpenCode chat stream failed without fallback: %s", type(error).__name__)
+                raise
+            if not self._has_fallen_back:
+                logger.warning(
+                    "OpenCode chat stream failed; falling back to mock: %s",
+                    type(error).__name__,
+                )
+                self._has_fallen_back = True
+            async for token in self._mock.chat_stream(
+                messages,
+                system_prompt,
+                generation_config,
+            ):
+                yield token
+
+    async def _request_structured_output(
+        self,
+        *,
+        messages: list[dict[str, str]],
+        response_model: type[BaseModel],
+        schema_name: str,
+        max_tokens: int,
+    ) -> dict[str, Any]:
+        payload = self._base_payload(
+            messages,
+            max(max_tokens, _MIN_STRUCTURED_OUTPUT_TOKENS),
+        )
+        payload.update(
+            {
+                "stream": False,
+                "text": {
+                    "format": build_responses_text_format(schema_name, response_model),
+                },
+            }
+        )
+        response = await self.client.post(self.responses_url, json=payload)
+        response.raise_for_status()
+        content = self._response_text(response.json())
+        return response_model.model_validate(json.loads(content)).model_dump()
+
+    async def micro_eval(
+        self,
+        context: str,
+        lesson_frame: dict[str, Any],
+        draft: str,
+        student_profile: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            payload = await self._request_structured_output(
+                messages=build_micro_eval_messages(
+                    context=context,
+                    lesson_frame=lesson_frame,
+                    draft=draft,
+                    student_profile=student_profile,
+                ),
+                response_model=DraftEvaluationPayload,
+                schema_name="draft_evaluation",
+                max_tokens=700,
+            )
+            return normalize_draft_evaluation(payload, draft)
+        except Exception as error:
+            logger.warning("OpenCode micro_eval failed: %s", type(error).__name__)
+            if self.fallback_to_mock:
+                return await self._mock.micro_eval(context, lesson_frame, draft, student_profile)
+            raise
+
+    async def autocomplete(
+        self,
+        context: str,
+        lesson_frame: dict[str, Any],
+        draft: str,
+        student_profile: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            return await self._request_structured_output(
+                messages=build_autocomplete_messages(
+                    context=context,
+                    lesson_frame=lesson_frame,
+                    draft=draft,
+                    student_profile=student_profile,
+                ),
+                response_model=AutocompletePayload,
+                schema_name="autocomplete_hint",
+                max_tokens=120,
+            )
+        except Exception as error:
+            logger.warning("OpenCode autocomplete failed: %s", type(error).__name__)
+            if self.fallback_to_mock:
+                return await self._mock.autocomplete(context, lesson_frame, draft, student_profile)
+            raise
+
+    async def generate_teacher_analysis(
+        self,
+        user_message: str,
+        context: str,
+        lesson_frame: dict[str, Any],
+        student_profile: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            return await self._request_structured_output(
+                messages=build_teacher_analysis_messages(
+                    user_message=user_message,
+                    context=context,
+                    lesson_frame=lesson_frame,
+                    student_profile=student_profile,
+                ),
+                response_model=TeacherAnalysisPayload,
+                schema_name="teacher_analysis",
+                max_tokens=900,
+            )
+        except Exception as error:
+            logger.warning("OpenCode teacher analysis failed: %s", type(error).__name__)
+            if self.fallback_to_mock:
+                return await self._mock.generate_teacher_analysis(
+                    user_message,
+                    context,
+                    lesson_frame,
+                    student_profile,
+                )
+            raise
+
+    async def close(self) -> None:
+        await self.client.aclose()
+
+    async def __aenter__(self) -> "OpenCodeLLMProvider":
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+        await self.close()

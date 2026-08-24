@@ -11,6 +11,7 @@ class LLMProvider(ABC):
     Supported providers:
     - MockLLMProvider (development, no GPU)
     - LlamaCppProvider (production, local llama.cpp server)
+    - OpenCodeLLMProvider (external, text-only Responses API)
     - OpenAIProvider (optional, cloud API)
     """
 

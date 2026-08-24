@@ -84,8 +84,12 @@ services:
       CHAT_LLM_BASE_URL: "${CHAT_LLM_BASE_URL:-http://llm:8080/v1}"
       CHAT_LLM_MODEL: "${CHAT_LLM_MODEL:-qwen3.5-9b}"
       CHAT_LLM_STRICT: "${CHAT_LLM_STRICT:-false}"
+      CHAT_LLM_NETWORK_ENABLED: "${CHAT_LLM_NETWORK_ENABLED:-false}"
+      CHAT_OPENCODE_API_KEY_FILE: /run/secrets/opencode_api_key
+      CHAT_OPENCODE_TIER: "${CHAT_OPENCODE_TIER:-zen}"
+      CHAT_OPENCODE_TIMEOUT_S: "${CHAT_OPENCODE_TIMEOUT_S:-90}"
       # Chat Coach Draft Grammar Configuration
-      CHAT_DRAFT_GRAMMAR_PROVIDER: "${CHAT_DRAFT_GRAMMAR_PROVIDER:-languagetool}"
+      CHAT_DRAFT_GRAMMAR_PROVIDER: "${CHAT_DRAFT_GRAMMAR_PROVIDER:-heuristic}"
       CHAT_LANGUAGETOOL_URL: "${CHAT_LANGUAGETOOL_URL:-http://languagetool:8010}"
       CHAT_DRAFT_SUGGESTIONS_ENABLED: "${CHAT_DRAFT_SUGGESTIONS_ENABLED:-true}"
       CHAT_DRAFT_SUGGESTIONS_MAX: "${CHAT_DRAFT_SUGGESTIONS_MAX:-8}"
@@ -95,6 +99,10 @@ services:
     volumes:
       - audio_cache:/audio
       - ./api:/app
+      - type: bind
+        source: "${WORDBRIDGE_OPENCODE_API_KEY_FILE:-/dev/null}"
+        target: /run/secrets/opencode_api_key
+        read_only: true
     depends_on:
       db:
         condition: service_healthy

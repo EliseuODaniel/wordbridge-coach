@@ -3,7 +3,7 @@
  *
  * Features:
  * - Automatic reconnection with exponential backoff
- * - Throttling for draft_update events
+ * - Latest-only backpressure for generative draft feedback
  * - Event handlers for all server events
  * - Heartbeat/ping-pong mechanism
  */
@@ -57,6 +57,9 @@ export class ChatWS {
   // Throttling for draft_update events
   private lastDraftUpdate = 0;
   private draftUpdateThrottleMs = 50; // Client-side throttle (backend has 90ms)
+  private draftEvaluationInFlight = false;
+  private queuedDraftUpdate: { draftText: string; cursor: number } | null = null;
+  private queuedAutocomplete: { draftText: string; mode: 'soft' | 'hard' } | null = null;
 
   // Heartbeat
   private heartbeatInterval: number | null = null;
@@ -92,6 +95,9 @@ export class ChatWS {
 
       this.ws.onclose = () => {
         this.stopHeartbeat();
+        this.draftEvaluationInFlight = false;
+        this.queuedDraftUpdate = null;
+        this.queuedAutocomplete = null;
         this.ws = null;
         this.config.onConnectionChange?.(false);
 
@@ -127,6 +133,8 @@ export class ChatWS {
       switch (event.type) {
         case 'draft_feedback':
           this.config.onDraftFeedback?.(event);
+          this.draftEvaluationInFlight = false;
+          this.flushQueuedDraftWork(event.draft);
           break;
 
         case 'assistant_stream_token':
@@ -150,6 +158,7 @@ export class ChatWS {
           break;
 
         case 'error':
+          this.draftEvaluationInFlight = false;
           this.config.onError?.(event);
           break;
 
@@ -223,8 +232,19 @@ export class ChatWS {
       return false;
     }
 
-    this.lastDraftUpdate = now;
+    if (this.draftEvaluationInFlight) {
+      this.queuedDraftUpdate = { draftText, cursor };
+      if (this.queuedAutocomplete?.draftText !== draftText) {
+        this.queuedAutocomplete = null;
+      }
+      return true;
+    }
 
+    this.lastDraftUpdate = now;
+    return this.sendDraftUpdateNow(draftText, cursor, now);
+  }
+
+  private sendDraftUpdateNow(draftText: string, cursor: number, now = Date.now()): boolean {
     const event: DraftUpdateEvent = {
       type: 'draft_update',
       conversation_id: this.conversationId,
@@ -233,13 +253,19 @@ export class ChatWS {
       client_ts_ms: now,
     };
 
-    return this.send(event);
+    const sent = this.send(event);
+    this.draftEvaluationInFlight = sent;
+    return sent;
   }
 
   /**
    * Send user_message event
    */
   sendUserMessage(content: string, clientMessageId: string): boolean {
+    // The server cancels expendable draft work when a turn is submitted.
+    this.draftEvaluationInFlight = false;
+    this.queuedDraftUpdate = null;
+    this.queuedAutocomplete = null;
     const event: UserMessageEvent = {
       type: 'user_message',
       conversation_id: this.conversationId,
@@ -255,6 +281,15 @@ export class ChatWS {
    * Send request_autocomplete event
    */
   sendRequestAutocomplete(draftText: string, mode: 'soft' | 'hard' = 'soft'): boolean {
+    if (this.draftEvaluationInFlight) {
+      this.queuedAutocomplete = { draftText, mode };
+      return true;
+    }
+
+    return this.sendAutocompleteNow(draftText, mode);
+  }
+
+  private sendAutocompleteNow(draftText: string, mode: 'soft' | 'hard'): boolean {
     const event: RequestAutocompleteEvent = {
       type: 'request_autocomplete',
       conversation_id: this.conversationId,
@@ -263,7 +298,24 @@ export class ChatWS {
       mode,
     };
 
-    return this.send(event);
+    const sent = this.send(event);
+    this.draftEvaluationInFlight = sent;
+    return sent;
+  }
+
+  private flushQueuedDraftWork(lastEvaluatedDraft: string): void {
+    const queuedDraft = this.queuedDraftUpdate;
+    this.queuedDraftUpdate = null;
+    if (queuedDraft && queuedDraft.draftText !== lastEvaluatedDraft) {
+      this.sendDraftUpdateNow(queuedDraft.draftText, queuedDraft.cursor);
+      return;
+    }
+
+    const queuedAutocomplete = this.queuedAutocomplete;
+    this.queuedAutocomplete = null;
+    if (queuedAutocomplete && queuedAutocomplete.draftText === lastEvaluatedDraft) {
+      this.sendAutocompleteNow(queuedAutocomplete.draftText, queuedAutocomplete.mode);
+    }
   }
 
   /**
@@ -294,6 +346,9 @@ export class ChatWS {
    */
   disconnect(): void {
     this.isIntentionalClose = true;
+    this.draftEvaluationInFlight = false;
+    this.queuedDraftUpdate = null;
+    this.queuedAutocomplete = null;
 
     // Clear reconnect timeout
     if (this.reconnectTimeout) {

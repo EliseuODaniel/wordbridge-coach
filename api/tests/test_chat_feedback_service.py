@@ -69,7 +69,7 @@ def test_build_draft_feedback_generates_micro_tip_when_no_issues():
     assert payload["topic"] == "travel"
 
 
-def test_evaluate_draft_feedback_uses_language_tool_without_calling_llm(monkeypatch):
+def test_evaluate_draft_feedback_combines_muse_dimensions_with_language_tool(monkeypatch):
     conversation = SimpleNamespace(
         id="conv-1",
         session_summary="summary",
@@ -79,7 +79,27 @@ def test_evaluate_draft_feedback_uses_language_tool_without_calling_llm(monkeypa
 
     class FakeProvider:
         async def micro_eval(self, context, lesson_frame, draft, student_profile):
-            raise AssertionError("live draft feedback must not call the generative LLM")
+            assert context == "summary"
+            assert draft == "I go yesterday"
+            return {
+                "spelling_score": 96,
+                "grammar_score": 72,
+                "lesson_alignment_score": 91,
+                "naturalness_score": 78,
+                "top_issues": [
+                    {
+                        "category": "grammar",
+                        "title": "Simple past",
+                        "explanation": "Use the past form after yesterday.",
+                        "highlight_text": "go",
+                        "suggestions": ["went"],
+                    }
+                ],
+                "suggested_next_words": ["to school"],
+                "ghost_suggestion": "to the market",
+                "topic": "travel",
+                "intent": "past_experience",
+            }
 
     async def fake_get_grammar_issues(draft_text, grammar_provider, grammar_url):
         assert grammar_provider == "languagetool"
@@ -120,7 +140,10 @@ def test_evaluate_draft_feedback_uses_language_tool_without_calling_llm(monkeypa
     assert payload["issues"][0]["suggestions"] == ["went"]
     assert payload["issues"][0]["highlight_spans"] == [{"start": 2, "end": 4}]
     assert payload["issues"][1]["category"] == "style"
-    assert payload["bar_score_components"]["grammar"] == 80.0
+    assert payload["bar_score_components"]["grammar"] == 72.0
+    assert payload["bar_score_components"]["naturalness"] == 78.0
+    assert payload["lesson_alignment_score"] == 91.0
+    assert payload["ghost_suggestion"] == "to the market"
 
 
 def test_build_realtime_draft_evaluation_is_bounded_and_deterministic():

@@ -39,7 +39,7 @@ O downgrade da migration `20260814000100` é reversível. Um downgrade completo 
 
 ## Regressão de latência do Chat Coach
 
-O fluxo WebSocket deve emitir `user_message_accepted` logo depois de persistir a mensagem e antes do primeiro `assistant_stream_token`; o evento carrega o mesmo `client_message_id` enviado pelo frontend. Atualizações do rascunho não podem chamar o LLM generativo: elas usam LanguageTool e são agrupadas no frontend após 600 ms de inatividade. A suíte focal é:
+O fluxo WebSocket deve emitir `user_message_accepted` logo depois de persistir a mensagem e antes do primeiro `assistant_stream_token`; o evento carrega o mesmo `client_message_id` enviado pelo frontend. No modo OpenCode, atualizações do rascunho usam o Spark após 600 ms de inatividade. O cliente permite só uma avaliação em voo, retém apenas o rascunho mais recente e o autocomplete reutiliza o `draft_feedback` cacheado. Uma submissão cancela feedback de rascunho em voo e deve progredir sem esperar essa inferência. A suíte focal é:
 
 ```bash
 cd api
@@ -47,11 +47,14 @@ PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433
   .venv/bin/python -m pytest -q \
   tests/test_chat_draft_service.py \
   tests/test_chat_feedback_service.py \
+  tests/test_chat_websocket_service.py \
   tests/test_chat_turn_service.py \
   tests/integration/test_chat_websocket_flow.py
 ```
 
-No smoke test real do build servido em `localhost:3007`, a primeira execução após o rebuild entregou o primeiro token em 3,82 s (limite de 5 s). Com os serviços aquecidos, uma mensagem digitada a 20 ms por tecla, seguida por 800 ms de pausa, produziu um único `draft_feedback`, primeiro token em 143 ms e `assistant_done` em 586 ms. O LanguageTool respondeu isoladamente em 39 ms. O cenário anterior à correção acumulava aproximadamente 3 min 45 s de fila.
+O spec `tests/e2e/tests/chat-coach.spec.ts` deve aguardar explicitamente a bolha persistida do aluno, uma bolha não vazia do assistente e `teacher-analysis` na lateral. Apenas encontrar o texto digitado na página não prova entrega, pois o mesmo conteúdo também aparece no editor e no preview de feedback.
+
+No smoke histórico do runtime `llama.cpp`, a primeira execução após o rebuild entregou o primeiro token em 3,82 s (limite de 5 s). Com os serviços aquecidos, uma mensagem digitada a 20 ms por tecla, seguida por 800 ms de pausa, produziu um único `draft_feedback`, primeiro token em 143 ms e `assistant_done` em 586 ms. Esses números não são baseline do OpenCode. O cenário anterior à correção acumulava aproximadamente 3 min 45 s de fila.
 
 ## Objetivo
 
@@ -88,6 +91,7 @@ PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433
 PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test .venv/bin/python -m pytest tests/test_chat_rest_service.py -q
 PYTHONPATH=. .venv/bin/python -m pytest tests/test_chat_conversation_service.py -q
 PYTHONPATH=. .venv/bin/python -m pytest tests/test_chat_generation_service.py -q
+PYTHONPATH=. .venv/bin/python -m pytest tests/test_opencode_provider.py tests/test_llm_factory_llamacpp_strict.py tests/test_config_runtime.py -q
 PYTHONPATH=. .venv/bin/python -m pytest tests/test_chat_draft_state_service.py -q
 PYTHONPATH=. .venv/bin/python -m pytest tests/test_chat_handler_service.py -q
 PYTHONPATH=. .venv/bin/python -m pytest tests/test_chat_endpoint_adapter_service.py -q
@@ -236,7 +240,22 @@ Portas e subnet do compose podem ser sobrescritos por:
 - `WORDBRIDGE_LLM_TEACHER_PORT`
 - `WORDBRIDGE_LANGUAGETOOL_PORT`
 
-Para validar Chat Coach completo com IA local:
+Para validar o contrato OpenCode sem rede:
+
+```bash
+cd api
+PYTHONPATH=. .venv/bin/python -m pytest -q tests/test_opencode_provider.py tests/test_llm_factory_llamacpp_strict.py tests/test_config_runtime.py
+```
+
+Para o smoke real, monte a chave como arquivo e use modo estrito. Não execute `docker compose config` com uma chave colocada diretamente em variável de ambiente; o caminho versionado usa bind mount para evitar esse vazamento:
+
+```bash
+WORDBRIDGE_OPENCODE_API_KEY_FILE=/caminho/absoluto/opencode.txt \
+CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true CHAT_LLM_STRICT=true \
+CHAT_OPENCODE_TIER=zen docker compose up -d --build db api frontend
+```
+
+Para validar Chat Coach completo com IA local legada:
 
 ```bash
 CHAT_LLM_PROVIDER=llamacpp CHAT_LLM_STRICT=true \

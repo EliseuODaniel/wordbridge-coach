@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
 from typing import List, Optional
 
@@ -212,6 +213,10 @@ def build_draft_feedback(
     elif issues and issues[0].get("suggestions"):
         rewrite = issues[0]["suggestions"][0] if issues[0]["suggestions"] else None
 
+    generated_ghost = eval_result.get("ghost_suggestion") or None
+    if generated_ghost is None and suggested_next_words:
+        generated_ghost = suggested_next_words[0]
+
     return DraftFeedbackOut(
         type="draft_feedback",
         conversation_id=conversation_id,
@@ -225,7 +230,11 @@ def build_draft_feedback(
         },
         lesson_alignment_score=eval_result["lesson_alignment_score"],
         issues=issues,
-        ghost_suggestion=ghost_suggestion,
+        ghost_suggestion=(
+            ghost_suggestion
+            if ghost_suggestion is not None
+            else generated_ghost
+        ),
         micro_tip=micro_tip,
         self_check_prompt=self_check_prompt,
         encouragement=encouragement,
@@ -267,24 +276,44 @@ async def evaluate_draft_feedback(
     llm_provider,
     grammar_provider: str,
     grammar_url: str,
+    context: str | None = None,
     ghost_suggestion: Optional[str] = None,
     include_grammar_check: bool = False,
 ) -> dict:
-    """Build low-latency live feedback; rich LLM analysis runs after submission."""
-    del llm_provider
+    """Build multidimensional Muse feedback with grammar evidence in parallel."""
+    if not draft_text.strip():
+        return build_draft_feedback(
+            conversation_id=str(conversation.id),
+            eval_result=build_realtime_draft_evaluation([], conversation.lesson_frame_json),
+            now_ms=now_ms,
+            ghost_suggestion=ghost_suggestion,
+            draft=draft_text,
+            lesson_frame=conversation.lesson_frame_json,
+        )
 
-    lt_issues: List[dict] = []
-    if include_grammar_check:
-        lt_issues = await get_grammar_issues(
+    grammar_check = (
+        get_grammar_issues(
             draft_text=draft_text,
             grammar_provider=grammar_provider,
             grammar_url=grammar_url,
         )
-
-    eval_result = build_realtime_draft_evaluation(
-        grammar_issues=lt_issues,
-        lesson_frame=conversation.lesson_frame_json,
+        if include_grammar_check
+        else asyncio.sleep(0, result=[])
     )
+    eval_result, grammar_issues = await asyncio.gather(
+        llm_provider.micro_eval(
+            context=context if context is not None else conversation.session_summary,
+            lesson_frame=conversation.lesson_frame_json,
+            draft=draft_text,
+            student_profile=conversation.student_profile_json,
+        ),
+        grammar_check,
+    )
+    eval_result = dict(eval_result)
+    eval_result["top_issues"] = merge_issues(
+        eval_result.get("top_issues", []),
+        grammar_issues,
+    )[:3]
 
     return build_draft_feedback(
         conversation_id=str(conversation.id),

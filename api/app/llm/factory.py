@@ -3,19 +3,40 @@
 Reads feature flags and returns appropriate LLM provider.
 Supports:
 - LlamaCppLLMProvider (opt-in, local)
+- OpenCodeLLMProvider (external, text-only Responses API)
 - OpenAILLMProvider (optional, cloud)
 - MockLLMProvider (fallback)
 """
 
 import logging
+from pathlib import Path
 
 from app.core.config import Settings
 from app.llm.provider_base import LLMProvider
 from app.llm.mock_provider import MockLLMProvider
 from app.llm.openai_provider import OpenAILLMProvider
 from app.llm.llamacpp_provider import LlamaCppLLMProvider
+from app.llm.opencode_provider import OpenCodeLLMProvider
 
 logger = logging.getLogger(__name__)
+
+
+def _load_opencode_api_key(runtime: Settings) -> str:
+    """Resolve the OpenCode credential without exposing it in logs or config output."""
+    if runtime.CHAT_OPENCODE_API_KEY:
+        return runtime.CHAT_OPENCODE_API_KEY.get_secret_value().strip()
+
+    key_file = runtime.CHAT_OPENCODE_API_KEY_FILE
+    if not key_file:
+        return ""
+
+    try:
+        path = Path(key_file)
+        if not path.is_file() or path.stat().st_size > 4_096:
+            return ""
+        return path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return ""
 
 
 def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
@@ -23,7 +44,7 @@ def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
     Read feature flags and return appropriate LLM provider.
 
     Feature Flags (environment variables):
-    - CHAT_LLM_PROVIDER: 'mock' | 'openai_http' | 'llamacpp' (default: 'mock')
+    - CHAT_LLM_PROVIDER: 'mock' | 'opencode' | 'openai_http' | 'llamacpp' (default: 'mock')
     - CHAT_LLM_STRICT: 'true' | 'false' (default: 'false')
     - CHAT_LLM_NETWORK_ENABLED: 'true' | 'false' (default: 'false')
     - CHAT_LLM_BASE_URL: Base URL with /v1 suffix (required for llamacpp/openai_http)
@@ -47,10 +68,14 @@ def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
        - If strict=True and error → Raise exception
        - If strict=False and error → Fallback to Mock
 
-    3. If CHAT_LLM_PROVIDER=mock:
+    3. If CHAT_LLM_PROVIDER=opencode:
+       - External Muse model via the text-only Responses API
+       - Requires network opt-in and CHAT_OPENCODE_API_KEY
+
+    4. If CHAT_LLM_PROVIDER=mock:
        - Always return MockLLMProvider
 
-    4. Unknown provider → Fallback to Mock with warning
+    5. Unknown provider → Fallback to Mock with warning
     """
     runtime = config or Settings()
     provider = runtime.CHAT_LLM_PROVIDER
@@ -81,6 +106,39 @@ def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
             timeout=timeout,
             strict=strict
         )
+
+    # =========================================================================
+    # OpenCode (external) - fixed endpoints/models and text-only payloads
+    # =========================================================================
+    elif provider == "opencode":
+        if not runtime.CHAT_LLM_NETWORK_ENABLED:
+            msg = "CHAT_LLM_NETWORK_ENABLED=false"
+            if strict:
+                raise ValueError(f"{msg} but CHAT_LLM_STRICT=true")
+            logger.info(f"{msg}, using MockLLMProvider")
+            return MockLLMProvider()
+
+        api_key = _load_opencode_api_key(runtime)
+        if not api_key.strip():
+            msg = "CHAT_LLM_PROVIDER=opencode but CHAT_OPENCODE_API_KEY not set"
+            if strict:
+                raise ValueError(msg)
+            logger.warning(f"{msg}, falling back to MockLLMProvider")
+            return MockLLMProvider()
+
+        opencode_provider = OpenCodeLLMProvider(
+            api_key=api_key,
+            tier=runtime.CHAT_OPENCODE_TIER,
+            timeout=runtime.CHAT_OPENCODE_TIMEOUT_S,
+            fallback_to_mock=not strict,
+        )
+        logger.info(
+            "Using OpenCodeLLMProvider (tier=%s, model=%s, strict=%s)",
+            opencode_provider.tier,
+            opencode_provider.model,
+            strict,
+        )
+        return opencode_provider
 
     # =========================================================================
     # OpenAI (external) - respects CHAT_LLM_NETWORK_ENABLED
@@ -148,6 +206,11 @@ def get_provider_name(provider: LLMProvider) -> str:
         return f"LlamaCppLLMProvider(model={provider.model}, base_url={provider.base_url}, strict={provider.strict})"
     elif isinstance(provider, OpenAILLMProvider):
         return f"OpenAILLMProvider(model={provider.model}, strict={not provider.fallback_to_mock})"
+    elif isinstance(provider, OpenCodeLLMProvider):
+        return (
+            f"OpenCodeLLMProvider(tier={provider.tier}, model={provider.model}, "
+            f"strict={not provider.fallback_to_mock})"
+        )
     else:
         return f"Unknown({type(provider).__name__})"
 

@@ -172,10 +172,76 @@ def test_process_request_autocomplete_uses_ghost_suggestion():
             data={"draft_text": "I go", "now_ms": 456},
             conversation=conversation,
             db=object(),
+            state=ChatDraftFeedbackState(
+                micro_eval_timestamps={},
+                feedback_cache={},
+                last_draft_texts={},
+                min_interval_ms=1000,
+            ),
             helpers=helpers,
         )
     )
 
     assert websocket.payloads == [
         {"type": "draft_feedback", "ghost_suggestion": "to school"}
+    ]
+
+
+def test_process_request_autocomplete_reuses_matching_muse_feedback():
+    websocket = FakeWebSocket()
+    conversation = SimpleNamespace(
+        id="conv-1",
+        session_summary="summary",
+        lesson_frame_json={"topic": "travel"},
+        student_profile_json={"cefr_level": "A2"},
+    )
+    state = ChatDraftFeedbackState(
+        micro_eval_timestamps={"conv-1": 100},
+        feedback_cache={
+            "conv-1": {
+                "type": "draft_feedback",
+                "draft": "I go",
+                "ghost_suggestion": "to school",
+                "server_ts_ms": 100,
+            }
+        },
+        last_draft_texts={"conv-1": "I go"},
+        min_interval_ms=1000,
+    )
+
+    async def autocomplete(**_kwargs):
+        raise AssertionError("cached Muse suggestion must avoid a second model call")
+
+    async def evaluate_draft_feedback(**_kwargs):
+        raise AssertionError("matching Muse feedback must not be generated twice")
+
+    helpers = ChatDraftFeedbackHelpers(
+        evaluate_draft_feedback=evaluate_draft_feedback,
+        cache_draft_feedback=lambda *args: None,
+        build_throttled_feedback=lambda feedback, draft, now_ms: {
+            **feedback,
+            "draft": draft,
+            "server_ts_ms": now_ms,
+        },
+        autocomplete=autocomplete,
+    )
+
+    asyncio.run(
+        process_request_autocomplete(
+            websocket=websocket,
+            data={"draft_text": "I go", "now_ms": 456},
+            conversation=conversation,
+            db=object(),
+            state=state,
+            helpers=helpers,
+        )
+    )
+
+    assert websocket.payloads == [
+        {
+            "type": "draft_feedback",
+            "draft": "I go",
+            "ghost_suggestion": "to school",
+            "server_ts_ms": 456,
+        }
     ]

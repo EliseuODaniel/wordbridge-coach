@@ -103,6 +103,15 @@ def test_chat_runtime_defaults_to_mock_and_validates_timeout(monkeypatch):
     with pytest.raises(ValueError):
         config.Settings(CHAT_OPENAI_TIMEOUT_S=0)
 
+    with pytest.raises(ValueError):
+        config.Settings(CHAT_OPENCODE_TIMEOUT_S=0)
+
+    with pytest.raises(ValueError, match="CHAT_OPENCODE_TIER"):
+        config.Settings(CHAT_OPENCODE_TIER="unknown")
+
+    protected = config.Settings(CHAT_OPENCODE_API_KEY="not-for-logs")
+    assert "not-for-logs" not in repr(protected)
+
 
 def test_run_startup_checks_uses_lifespan_helper_in_debug_mode(monkeypatch, caplog):
     """Startup checks should stay testable outside FastAPI event decorators."""

@@ -2311,3 +2311,35 @@ Depois da Fase 11, o frontend ainda podia limpar uma mensagem logo após escrev�
 - eventos atrasados não vazam entre conversas ou rodadas de estudo
 - o primeiro evento de um envio passa a ser `user_message_accepted`, seguido por `assistant_stream_token`; a análise pedagógica continua pós-turno
 - o stack padrão permanece leve e funcional com `mock`, sem tentar carregar perfis ou conexões do perfil `ai`
+
+## 2026-08-24 - Adotar OpenCode Muse como provider real opt-in do Chat Coach
+
+Status: aceito
+
+### Contexto
+
+O caminho de LLM real dependia de três serviços `llama.cpp`, modelos GGUF, CUDA e VRAM local. O OpenCode publica o Muse Spark 1.2 por Responses API. A conta autorizada confirmou acesso ao modelo gratuito Zen e ao Contributor do plano Go. A troca também altera a fronteira de privacidade: conversa e contexto pedagógico deixam a máquina quando o provider externo está ativo.
+
+### Decisão
+
+- adicionar um `OpenCodeLLMProvider` específico, sem transformar o Chat Coach em agente
+- usar `muse-spark-1.2-contributor-free` em `https://opencode.ai/zen/v1/responses` como primário
+- permitir `muse-spark-1.2-contributor` em `https://opencode.ai/zen/go/v1/responses` somente por seleção manual de `CHAT_OPENCODE_TIER=go`
+- não fazer fallback automático Zen → Go, evitando consumo de assinatura paga sem decisão explícita
+- aceitar apenas papéis textuais `system`, `user` e `assistant`; descartar metadados extras e nunca enviar `tools`, anexos ou conteúdo de arquivos
+- fixar endpoint e modelo por tier, limitar contexto a 50.000 caracteres e saída a 4.096 tokens, e enviar `store=false`
+- montar a chave no container como um único arquivo somente leitura, mantendo o segredo fora de `.env`, logs e configuração renderizada
+- preservar `mock` sem rede como default e `llama.cpp` como alternativa local legada
+- usar o Spark também no feedback multidimensional durante a digitação, substituindo a parte correspondente da decisão de 2026-08-14 que restringia essa fase ao LanguageTool
+- produzir a sugestão fantasma junto da microavaliação, aplicar backpressure latest-only no cliente e reutilizar o payload cacheado no autocomplete, mantendo uma chamada por rascunho estável
+- tratar microavaliação e autocomplete como trabalho cancelável; `user_message` interrompe esse trabalho e sempre recebe prioridade no mesmo WebSocket
+
+### Evidência e impacto
+
+- autenticação e catálogo retornaram HTTP 200 para os IDs Muse de Zen e Go
+- o Zen gratuito completou geração textual, streaming SSE, contexto multi-role e JSON Schema
+- o provider da aplicação completou uma resposta conversacional e um `teacher_analysis` validado pelo schema Pydantic
+- o smoke WebSocket completo confirmou Spark em cinco dimensões do rascunho, sugestão fantasma, streaming da conversa e análise do professor no mesmo turno
+- o teste de concorrência prova o cancelamento de um `draft_update` em voo, e o Playwright final exige mensagem persistida, resposta do assistente e análise lateral antes de concluir
+- testes de contrato inspecionam o JSON enviado e provam que campos de arquivo e ferramentas não atravessam a fronteira HTTP
+- a aplicação real deixa de exigir GPU, mas o operador precisa consentir com tráfego externo e com a política do Contributor Free, que permite usar prompts e conclusões para treinar modelos futuros da Meta

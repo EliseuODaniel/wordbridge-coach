@@ -248,26 +248,28 @@ const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
       )}
 
       {teacherAnalysis && (
-        <AnalysisDisclosure
-          title="Análise do professor"
-          meta={`${teacherAnalysis.corrections?.length || 0} correções`}
-        >
-          <div className="space-y-3 text-xs leading-5">
-            {teacherAnalysis.teacher_summary && <p className="text-gray-200">{teacherAnalysis.teacher_summary}</p>}
-            {teacherAnalysis.corrections?.map((correction, index) => (
-              <div key={`${correction.mistake}-${index}`} className="rounded-lg bg-gray-950/35 p-2.5">
-                <p className="text-red-200"><span className="text-gray-500">Antes:</span> {correction.mistake}</p>
-                <p className="text-emerald-200"><span className="text-gray-500">Melhor:</span> {correction.fix}</p>
-                {correction.why && <p className="mt-1 text-gray-400">{correction.why}</p>}
-              </div>
-            ))}
-            {teacherAnalysis.strengths?.length > 0 && <CompactList items={teacherAnalysis.strengths} tone="text-emerald-200" />}
-            {teacherAnalysis.focus_areas?.length > 0 && <CompactList items={teacherAnalysis.focus_areas} tone="text-amber-200" />}
-            {teacherAnalysis.next_practice?.length > 0 && <CompactList items={teacherAnalysis.next_practice} />}
-            {teacherAnalysis.reflection_question && <p className="text-sky-200"><strong>Para refletir:</strong> {teacherAnalysis.reflection_question}</p>}
-            {teacherAnalysis.encouragement && <p className="text-emerald-200">{teacherAnalysis.encouragement}</p>}
-          </div>
-        </AnalysisDisclosure>
+        <div data-testid="teacher-analysis">
+          <AnalysisDisclosure
+            title="Análise do professor"
+            meta={`${teacherAnalysis.corrections?.length || 0} correções`}
+          >
+            <div className="space-y-3 text-xs leading-5">
+              {teacherAnalysis.teacher_summary && <p className="text-gray-200">{teacherAnalysis.teacher_summary}</p>}
+              {teacherAnalysis.corrections?.map((correction, index) => (
+                <div key={`${correction.mistake}-${index}`} className="rounded-lg bg-gray-950/35 p-2.5">
+                  <p className="text-red-200"><span className="text-gray-500">Antes:</span> {correction.mistake}</p>
+                  <p className="text-emerald-200"><span className="text-gray-500">Melhor:</span> {correction.fix}</p>
+                  {correction.why && <p className="mt-1 text-gray-400">{correction.why}</p>}
+                </div>
+              ))}
+              {teacherAnalysis.strengths?.length > 0 && <CompactList items={teacherAnalysis.strengths} tone="text-emerald-200" />}
+              {teacherAnalysis.focus_areas?.length > 0 && <CompactList items={teacherAnalysis.focus_areas} tone="text-amber-200" />}
+              {teacherAnalysis.next_practice?.length > 0 && <CompactList items={teacherAnalysis.next_practice} />}
+              {teacherAnalysis.reflection_question && <p className="text-sky-200"><strong>Para refletir:</strong> {teacherAnalysis.reflection_question}</p>}
+              {teacherAnalysis.encouragement && <p className="text-emerald-200">{teacherAnalysis.encouragement}</p>}
+            </div>
+          </AnalysisDisclosure>
+        </div>
       )}
 
       {studentProfile && (

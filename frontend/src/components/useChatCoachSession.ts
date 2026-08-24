@@ -528,6 +528,9 @@ export const useChatCoachSession = (
       return;
     }
 
+    // Do not enqueue stale draft work after the submitted turn.
+    clearDraftFeedbackTimeout();
+    clearAutocompleteTimeout();
     const clientMessageId = globalThis.crypto?.randomUUID?.()
       ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const feedbackSnapshot = buildChatFeedbackSnapshot(feedbackState);
@@ -549,6 +552,8 @@ export const useChatCoachSession = (
     draftText,
     feedbackState,
     connectionState,
+    clearAutocompleteTimeout,
+    clearDraftFeedbackTimeout,
   ]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {

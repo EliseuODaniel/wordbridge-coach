@@ -88,7 +88,9 @@ Dependências observadas:
 - modelos locais em `llm_models/`
 - perfil opcional `ai` para LanguageTool e `llama.cpp`
 
-Topologia local atual de LLM:
+Topologia atual de LLM:
+
+- `opencode`: provider real recomendado, opt-in, usando Muse Spark 1.2 Contributor Free por Responses API sem ferramentas
 
 - `llm`: perfil principal recomendado, usando Qwen3.5 9B Q4_K_S quantizado em GGUF
 - `llm_chat`: perfil opcional de baixa latência com Phi-3 Mini
@@ -98,8 +100,9 @@ Topologia operacional padrão:
 
 - stack default: `db`, `api`, `frontend`
 - stack com áudio local: `docker compose --profile audio up -d --build`
-- stack com IA local: `docker compose --profile ai up -d --build`
-- o Chat Coach funciona com provider `mock` no stack padrão; respostas por `llama.cpp` dependem do perfil `ai`; áudio local depende do perfil `audio`
+- stack com IA externa: `CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true ... docker compose up -d --build db api frontend`
+- stack com IA local legada: `docker compose --profile ai up -d --build`
+- o Chat Coach funciona com provider `mock` no stack padrão; OpenCode não exige perfil Compose; respostas por `llama.cpp` dependem do perfil `ai`; áudio local depende do perfil `audio`
 - o perfil `audio` usa uma imagem TTS pequena e sob demanda; modelos Piper ficam no volume `tts_models` e devem ser baixados separadamente quando áudio real for necessário
 
 ## Fronteiras operacionais atuais
@@ -114,7 +117,8 @@ Topologia operacional padrão:
 - payloads de áudio e TTS usam URLs relativas, reduzindo acoplamento com host fixo
 - o lookup e a serialização de insights por palavra/card vivem em um service dedicado, reduzindo duplicação na borda HTTP
 - o runtime base da API não instala Argos Translate; tradução offline é extra opcional via `INSTALL_ARGOS=true`
-- a configuração tipada resolve `mock`, `llamacpp` e providers compatíveis com OpenAI; apenas o modo `llamacpp` consulta perfis de modelo do usuário, e providers criados por WebSocket são fechados ao encerrar a sessão
+- a configuração tipada resolve `mock`, `opencode`, `llamacpp` e providers compatíveis com OpenAI; apenas o modo `llamacpp` consulta perfis de modelo do usuário, e providers criados por WebSocket são fechados ao encerrar a sessão
+- `opencode` só aceita os endpoints/IDs Muse fixos de Zen e Go, serializa apenas mensagens textuais do Chat Coach, usa `store=false` e nunca envia ferramentas ou conteúdo de arquivos; ainda assim, o texto da conversa sai da máquina e segue a política de dados do modelo selecionado
 
 ## Fluxos principais
 
@@ -139,13 +143,14 @@ Topologia operacional padrão:
 
 1. frontend abre sessão de chat
 2. API combina contexto da conversa, perfil longitudinal do aluno, analytics recentes e provider de LLM
-3. durante a digitação, o frontend agrupa mudanças após uma pausa curta e a API usa LanguageTool para feedback imediato sem ocupar o slot generativo
-4. ao enviar, o backend valida o evento e a conversa, persiste a mensagem e emite `user_message_accepted` correlacionado por `client_message_id`; o frontend só então limpa o editor, antes de receber o streaming
-5. o streaming do chat tem prioridade e não espera uma microavaliação; autocomplete usa um payload curto e `teacher_analysis` mantém o structured output rico depois da resposta
-6. `api/app/services/chat_profile_service.py` deriva o perfil pedagógico de `User` + histórico recente de `teacher_analysis`, agrega `pedagogical_metrics` reais de `UserCardState`, `ReviewEvent` e `UserSessionStats`, mantém um `pedagogical_state` explícito e recalcula `student_profile_json`, `lesson_frame_json` e `session_summary` a cada turno
-7. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
-8. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
-9. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
+3. durante a digitação, o frontend agrupa mudanças após uma pausa curta e mantém somente o rascunho mais recente enquanto o Spark produz feedback estruturado multidimensional
+4. ao enviar, timers de rascunho pendentes são descartados e o backend cancela a microavaliação em voo; o turno submetido tem prioridade sobre feedback efêmero
+5. o backend valida o evento e a conversa, persiste a mensagem e emite `user_message_accepted` correlacionado por `client_message_id`; o frontend só então limpa o editor, antes de receber o streaming
+6. o autocomplete reutiliza a sugestão gerada na microavaliação cacheada; ao enviar, o streaming do Spark começa após o ACK e `teacher_analysis` mantém o structured output rico depois da resposta
+7. `api/app/services/chat_profile_service.py` deriva o perfil pedagógico de `User` + histórico recente de `teacher_analysis`, agrega `pedagogical_metrics` reais de `UserCardState`, `ReviewEvent` e `UserSessionStats`, mantém um `pedagogical_state` explícito e recalcula `student_profile_json`, `lesson_frame_json` e `session_summary` a cada turno
+8. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
+9. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
+10. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
 
 ## Estado pedagógico compartilhado
 

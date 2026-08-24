@@ -37,6 +37,7 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
               className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
+                data-testid={`chat-message-${msg.role}`}
                 className={`max-w-[82%] rounded-2xl px-4 py-2.5 sm:max-w-[72%] ${
                   msg.role === 'user'
                     ? 'rounded-br-md bg-primary-500 text-white shadow-glow'
@@ -54,7 +55,7 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
 
         {isStreaming && currentAssistantResponse && (
           <div className="flex justify-start">
-            <div className="max-w-[82%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.045] px-4 py-2.5 text-gray-100 sm:max-w-[72%]">
+            <div data-testid="chat-message-assistant-stream" className="max-w-[82%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.045] px-4 py-2.5 text-gray-100 sm:max-w-[72%]">
               <p className="text-sm whitespace-pre-wrap">
                 {currentAssistantResponse}
                 <span className="animate-pulse">▊</span>

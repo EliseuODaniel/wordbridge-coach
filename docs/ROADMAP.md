@@ -290,6 +290,8 @@ Prioridade alta:
 - [~] validar perfis opcionais `audio` e `ai` separadamente, registrando custos, portas e precondições em vez de misturar isso ao smoke padrão; portas opcionais agora são configuráveis, `audio` validou em runtime completo e `ai` validou config/LanguageTool/modelos/GPU, com LLM completo ainda bloqueado por VRAM concorrente
 - [~] usar sessões reais para calibrar limiares de `retention_band`, `review_pressure`, `recommended_pace` e `recommended_mode`; protocolo/exportador local criados, primeiro ajuste aplicado para não acelerar perfis com `retention_band=unknown` e rodada pós-merge com três perfis confirmou os sinais esperados em runtime mock
 - [x] garantir que o stack padrão mantenha o Chat Coach funcional em mock quando o perfil `ai` e o LLM real estiverem desligados
+- [x] integrar OpenCode Muse Spark 1.2 como provider real opt-in, com Responses API, schema estruturado, segredo montado como arquivo e payload sem ferramentas/arquivos
+- [x] dar prioridade ao turno submetido sobre feedback de rascunho em voo e fechar o falso positivo do E2E de Chat Coach
 - [x] decidir se a projeção de analytics pedagógico deve virar endpoint público após dados reais de uso
 - [x] preparar checklist de release local com smoke padrão, backup/restore, E2E crítico, status da branch e riscos conhecidos
 - [x] remover dependência de `frontend/.env.production` no build containerizado e deixar o bundle de produção depender de rotas relativas

@@ -7,13 +7,16 @@ Tests:
 - Environment variable parsing
 """
 
-import pytest
+import asyncio
 import os
 from unittest.mock import patch
+
+import pytest
 
 from app.llm.factory import get_llm_provider_from_env
 from app.llm.llamacpp_provider import LlamaCppLLMProvider
 from app.llm.mock_provider import MockLLMProvider
+from app.llm.opencode_provider import OpenCodeLLMProvider
 
 
 def test_factory_llamacpp_provider():
@@ -167,6 +170,87 @@ def test_factory_openai_respects_network_flag():
     with patch.dict(os.environ, env_vars, clear=True):
         provider = get_llm_provider_from_env()
         assert isinstance(provider, MockLLMProvider)
+
+
+def test_factory_opencode_requires_explicit_network_and_key():
+    with patch.dict(
+        os.environ,
+        {
+            "CHAT_LLM_PROVIDER": "opencode",
+            "CHAT_LLM_NETWORK_ENABLED": "false",
+            "CHAT_OPENCODE_API_KEY": "test-key",
+        },
+        clear=True,
+    ):
+        assert isinstance(get_llm_provider_from_env(), MockLLMProvider)
+
+    with patch.dict(
+        os.environ,
+        {
+            "CHAT_LLM_PROVIDER": "opencode",
+            "CHAT_LLM_NETWORK_ENABLED": "true",
+        },
+        clear=True,
+    ):
+        assert isinstance(get_llm_provider_from_env(), MockLLMProvider)
+
+
+def test_factory_opencode_builds_the_allowlisted_zen_provider():
+    with patch.dict(
+        os.environ,
+        {
+            "CHAT_LLM_PROVIDER": "opencode",
+            "CHAT_LLM_NETWORK_ENABLED": "true",
+            "CHAT_LLM_STRICT": "true",
+            "CHAT_OPENCODE_API_KEY": "test-key",
+            "CHAT_OPENCODE_TIER": "zen",
+        },
+        clear=True,
+    ):
+        provider = get_llm_provider_from_env()
+
+    try:
+        assert isinstance(provider, OpenCodeLLMProvider)
+        assert provider.model == "muse-spark-1.2-contributor-free"
+        assert provider.fallback_to_mock is False
+    finally:
+        asyncio.run(provider.close())
+
+
+def test_factory_opencode_can_read_a_bounded_secret_file(tmp_path):
+    key_file = tmp_path / "opencode_key"
+    key_file.write_text("test-key-from-file\n", encoding="utf-8")
+    with patch.dict(
+        os.environ,
+        {
+            "CHAT_LLM_PROVIDER": "opencode",
+            "CHAT_LLM_NETWORK_ENABLED": "true",
+            "CHAT_LLM_STRICT": "true",
+            "CHAT_OPENCODE_API_KEY_FILE": str(key_file),
+        },
+        clear=True,
+    ):
+        provider = get_llm_provider_from_env()
+
+    try:
+        assert isinstance(provider, OpenCodeLLMProvider)
+        assert provider.client.headers["authorization"] == "Bearer test-key-from-file"
+    finally:
+        asyncio.run(provider.close())
+
+
+def test_factory_opencode_strict_mode_rejects_missing_key():
+    with patch.dict(
+        os.environ,
+        {
+            "CHAT_LLM_PROVIDER": "opencode",
+            "CHAT_LLM_NETWORK_ENABLED": "true",
+            "CHAT_LLM_STRICT": "true",
+        },
+        clear=True,
+    ):
+        with pytest.raises(ValueError, match="CHAT_OPENCODE_API_KEY not set"):
+            get_llm_provider_from_env()
 
 
 def test_factory_llamacpp_ignores_network_flag():

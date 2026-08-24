@@ -31,7 +31,7 @@ class LLMProfileResponse(BaseModel):
 
     id: str = Field(..., description="Profile ID (e.g., 'qwen3.5-9b')")
     name: str = Field(..., description="Human-readable name")
-    provider: str = Field(..., description="Provider type (llamacpp, openai_http, mock)")
+    provider: str = Field(..., description="Provider type (llamacpp, opencode, openai_http, mock)")
     model: str = Field(..., description="Model identifier")
     service_url: str = Field(..., description="llama.cpp service URL (e.g., 'http://llm:8080')")
     context_window: int = Field(..., description="Max context tokens")
