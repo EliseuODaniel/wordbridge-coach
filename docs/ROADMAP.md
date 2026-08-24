@@ -1,7 +1,22 @@
 # Roadmap
 
 Data de início desta nova fase: 2026-03-23
-Atualização mais recente: 2026-08-14
+Atualização mais recente: 2026-08-23
+
+## Fase 11: Refatoração de UX
+
+Status: planejada; inventário e plano de implementação em `docs/UX_REFACTOR_PLAN.md`
+
+A análise completa da UI (2026-08-23) identificou duas gerações visuais convivendo, gráficos com dados enganosos, mistura EN/PT, estados de erro assimétricos, modais inconsistentes e histórico de chat inacessível. A implementação segue as fases A–H do plano, em fatias pequenas, sem novas dependências e preservando os contratos de E2E.
+
+- [ ] Fase A — fundações e higiene (logs, código morto, primitivos `ui/`, strings centralizadas)
+- [ ] Fase B — honestidade visual (ThemeClusterMap, WordFrequencyInsight, charts, ScoreBar)
+- [ ] Fase C — idioma PT-BR completo (LLMSettingsPanel, strings residuais, labels de backend)
+- [ ] Fase D — estados resilientes (erro com retry no Spec4, status de conexão, loading/erro padronizados)
+- [ ] Fase E — ritmo e controle da sessão (auto-avanço visível, pular áudio, reconhecimento de meta)
+- [ ] Fase F — navegação e IA (histórico do Chat Coach, saída clara, insights nos três modos)
+- [ ] Fase G — acessibilidade (Modal único, teclado, charts acessíveis, cor nunca sozinha)
+- [ ] Fase H — polish final (ghost suggestion, chat mobile, SpeakingPractice, SessionCounter)
 
 ## Fase 10: Interface compacta e baseline local de LLM
 

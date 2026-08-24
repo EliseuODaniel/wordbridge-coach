@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-08-23 - Refatoração de UX guiada por inventário, sem novas dependências
+
+Status: aceito
+
+### Contexto
+
+A análise profunda da UI identificou duas gerações visuais convivendo no frontend (componentes no design system PT-BR ao lado de componentes legados em inglês), gráficos com dados sintéticos ou escalas enganosas, estados de erro assimétricos entre os modos, modais com comportamento inconsistente e histórico de conversas do Chat Coach sem superfície de UI apesar de a API já expor os endpoints. O inventário completo, com evidências arquivo:linha, e o plano de implementação em oito fases estão em `docs/UX_REFACTOR_PLAN.md`.
+
+### Decisão
+
+- a refatoração de UX segue em fatias pequenas e independentemente validáveis, na ordem das fases A–H do plano
+- sem novas dependências: `react-router-dom` segue fora do projeto (reafirmando a decisão de 2026-08-14) e o PT-BR unificado usa um módulo central de strings, sem biblioteca de i18n, porque o app é mono-locale
+- gráficos devem ser honestos: é proibido apresentar dado sintético ou hardcoded como dado real; escalas relativas precisam de rótulo explícito
+- `data-testid` e textos referenciados pelos specs Playwright só mudam junto com o spec correspondente, na mesma fatia
+- o chrome da UI é PT-BR; o conteúdo de estudo permanece no idioma-alvo do usuário
+
+### Impacto
+
+- `docs/UX_REFACTOR_PLAN.md` passa a ser o guia oficial de implementação e a Fase 11 do `docs/ROADMAP.md` acompanha o progresso
+- cada fatia é validada por `npm run check` e pelos specs E2E focais mapeados no plano
+- necessidades de mudança de contrato de API/WebSocket descobertas durante a implementação viram decisão registrada aqui antes de qualquer código
+
 ## 2026-08-14 - Atualizar o toolchain frontend e separar dependências de build
 
 Status: aceito
