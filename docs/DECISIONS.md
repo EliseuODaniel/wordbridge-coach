@@ -2446,3 +2446,40 @@ tratava o evento de erro como se o áudio tivesse terminado normalmente.
 - com o serviço sem modelos, a geração reproduziu HTTP `500`
 - após corrigir o downloader, as quatro vozes produziram WAV PCM válido pelo proxy; a primeira geração de cada frase levou cerca de `1,0–1,1 s` no hardware local
 - Piper continua sendo a opção de menor exposição de dados; alternativas de maior naturalidade exigem benchmark auditivo e, no caso cloud, política de credencial, custo e privacidade
+
+## 2026-08-24 - Reutilizar Piper em processo e rejeitar Kokoro como padrão local
+
+Status: aceito
+
+### Contexto
+
+O serviço executava o CLI do Piper para cada palavra ou frase. Isso relia o modelo
+ONNX e criava um processo novo em todo cache miss. Kokoro 82M era o candidato de
+maior naturalidade, mas precisava ser comparado no mesmo hardware e no perfil de
+frases curtas do produto antes de aumentar a imagem e o consumo local.
+
+### Decisão
+
+- atualizar para Piper TTS 1.7 e usar sua API Python no processo do FastAPI
+- carregar a voz somente no primeiro uso, reutilizá-la nas frases seguintes e manter
+  uma LRU configurável, com uma voz por padrão
+- limitar threads de CPU por configuração e liberar a memória nativa da sessão ONNX
+  antes de carregar outro idioma
+- versionar a identidade do cache, escrever WAV de forma atômica e retornar metadados
+  reais de cache
+- manter Kokoro e TTS cloud fora do runtime suportado; TTS é um modelo de síntese,
+  não uma função apropriada para a LLM conversacional Muse
+
+### Evidência e impacto
+
+- Piper antigo via CLI: imagem de ~139 MB, repouso de ~67 MiB e `1,65–1,96 s`
+  por frase multilíngue não cacheada no teste controlado
+- Kokoro 0.9.4 oficial em CPU: carga do modelo em `19,2 s`, pico de ~`1,35 GiB`
+  e `2,8–3,2 s` por frase após a carga (`6,8 s` no primeiro inglês com setup G2P)
+- Piper 1.7 em processo: imagem de ~148 MB; no runtime HTTP final, carga fria de
+  `0,9–1,1 s`, geração quente de ~`0,28 s` e cache de `0,002–0,003 s`
+- em um processo isolado que alternou os quatro idiomas, cada carga+sintetização
+  ficou em `0,65–0,67 s`, a LRU permaneceu com uma voz, nove threads e RSS de
+  ~`142 MiB`; no Compose, supervisor, watcher e voz somaram ~`160–180 MiB`
+- o browser Chromium reproduziu o WAV real pelo proxy até `ended` (`2,15 s` de
+  duração no cenário); nenhum texto é enviado à rede

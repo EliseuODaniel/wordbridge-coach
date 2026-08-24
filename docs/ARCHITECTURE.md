@@ -74,7 +74,10 @@ Responsabilidades:
 
 - geração de áudio
 - cache de áudio em volume compartilhado
-- runtime opcional baseado em Piper TTS; Coqui/Torch não fazem parte da imagem local suportada nesta fase
+- runtime opcional baseado na API Python do Piper TTS 1.7
+- carregamento lazy com LRU de vozes; o limite padrão de uma voz corresponde ao fluxo local de um idioma por sessão
+- cache versionado e escrita atômica de WAV; o contrato informa `HIT`/`MISS` sem inferir pelo estado posterior à geração
+- Coqui, Torch, Kokoro e providers cloud não fazem parte da imagem local suportada nesta fase
 
 ### Infra local
 
@@ -102,7 +105,7 @@ Topologia operacional padrão:
 - stack com IA externa: `CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true ... docker compose up -d --build db api frontend`
 - stack com IA local legada: `docker compose --profile ai up -d --build`
 - o Chat Coach funciona com provider `mock` no stack padrão; OpenCode não exige perfil Compose; respostas por `llama.cpp` dependem do perfil `ai`; áudio local depende do perfil `audio`
-- o perfil `audio` usa uma imagem TTS pequena e sob demanda; modelos Piper ficam no volume `tts_models`, devem ser baixados separadamente na primeira execução e fazem parte do health de prontidão
+- o perfil `audio` usa uma imagem TTS dedicada e sob demanda; modelos Piper ficam no volume `tts_models`, devem ser baixados separadamente na primeira execução e fazem parte do health de prontidão; o modelo do idioma ativo é reutilizado em processo e vozes inativas são liberadas conforme `TTS_MAX_LOADED_VOICES`
 
 ## Fronteiras operacionais atuais
 

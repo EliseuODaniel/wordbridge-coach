@@ -8,11 +8,6 @@ export class AudioService {
   private currentAudio: HTMLAudioElement | null = null;
   private currentPlaybackCancel: (() => void) | null = null;
 
-  getAudioUrl(text: string, language: string, audioType: 'word' | 'sentence'): string {
-    const slug = this.generateSlug(text);
-    return buildTtsUrl(`/api/audio/${language}/${audioType}/${slug}.wav`);
-  }
-
   async generateAudio(
     text: string,
     language: string,

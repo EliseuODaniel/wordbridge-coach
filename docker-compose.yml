@@ -124,6 +124,10 @@ services:
     environment:
       AUDIO_CACHE_PATH: /audio
       MODELS_PATH: /models
+      MAX_LOADED_VOICES: "${TTS_MAX_LOADED_VOICES:-1}"
+      CPU_THREADS: "${TTS_CPU_THREADS:-4}"
+      OMP_NUM_THREADS: "${TTS_CPU_THREADS:-4}"
+      OMP_WAIT_POLICY: PASSIVE
     ports:
       - "${WORDBRIDGE_TTS_PORT:-8001}:8001"
     volumes:

@@ -8,6 +8,12 @@ Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: 
 
 O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
 
+O áudio local permanece privado e baseado em Piper, agora na API Python em processo:
+a voz ativa é reutilizada, o número de vozes e threads é limitado, o cache é versionado
+e escrito de forma atômica e os headers distinguem corretamente `MISS` de `HIT`. Kokoro
+82M foi exercitado com o pacote oficial em CPU, mas não substituiu Piper porque elevou
+fortemente memória e latência no corpus curto multilíngue.
+
 Na validação externa de 2026-08-24, a chave autorizada listou os catálogos Zen/Go. O Muse gratuito passou geração, streaming e JSON Schema. Entre alternativas gratuitas, Ox respondeu bem e mais rápido no cenário curto, mas ignorou o schema; Nemotron foi lento, Hy3 consumiu saída em raciocínio, MiMo retornou `429` e o Muse Go retornou `403` por exigir opt-in do workspace. Como o Contributor Free permite uso de prompts e respostas no treinamento da Meta, o modo permanece explicitamente opt-in e não deve receber dados sensíveis; o modal mostra essa diferença de privacidade por modelo.
 
 Em 2026-08-14, o frontend também recebeu uma refatoração visual responsiva e compacta: shell único para os três modos, hierarquia tipográfica consistente, navegação por modo dentro da sessão, painéis de contexto condensados e explicações secundárias em tooltips acessíveis. No Chat Coach, a conversa passou a usar uma largura editorial controlada e o feedback mostra primeiro apenas a orientação acionável; correções completas, memória pedagógica, métricas e foco da aula ficam em seções recolhíveis. A entrada agora usa perfis progressivamente carregados e organiza modo, perfil e criação sem bloquear a primeira pintura pelas estatísticas.
@@ -90,7 +96,7 @@ Arquivos mais importantes para a próxima leitura:
 - Compose de 2026-08-24: stack padrão e perfis `audio`/`ai` passaram em `docker compose config --quiet`
 - smoke isolado de 2026-08-24: build, migrations, seed, health, frontend, criação de perfil e primeiro card passaram; stack e volumes temporários foram removidos
 - E2E Chromium completo de 2026-08-24: `31 passed` em um único projeto Chromium, incluindo Prática contextual, Chat Coach, insights, troca de modo, smoke e perfis
-- TTS Piper de 2026-08-24: downloader corrigido, health condicionado a voz real e WAV PCM validado via Nginx para `en`, `es`, `fr` e `pt`; primeira geração local observada em aproximadamente `1,0–1,1 s`
+- TTS Piper de 2026-08-24: API Python 1.7, downloader corrigido, health condicionado a voz real e WAV PCM validado para `en`, `es`, `fr` e `pt`; no runtime HTTP final, carga fria ficou em `0,9–1,1 s`, geração quente em ~`0,28 s` e cache em `0,002–0,003 s`, com ~`160–180 MiB` para supervisor, watcher e uma voz carregada
 - validação final de 2026-08-14: backend completo com `268 passed, 1 skipped`; banco PostgreSQL de teste executado em série
 - cadeia Alembic reaplicada em schema descartável realmente vazio, da primeira revision até `20260814000100 (head)`; compatibilidade ORM pós-migration confirmada por `3 passed`
 - frontend sincronizado com `npm ci`, validado com Vite `8.2.1` e `@vitejs/plugin-react` `6.0.5`; lint, typecheck e build de produção passaram e `npm audit` reportou `0 vulnerabilities`
@@ -347,6 +353,7 @@ Capacidades observadas:
 
 - geração e cache de áudio
 - endpoints próprios de saúde e áudio
+- voz ativa reutilizada em processo, com LRU configurável e cache atômico/versionado
 
 ### Infra local
 
@@ -370,7 +377,7 @@ Serviços hoje definidos:
 2. Há acoplamento considerável entre modos de estudo, analytics e integrações de IA local.
 3. A superfície do `docker-compose.yml` cresceu e precisa ser revisada com foco em simplicidade, embora a porta do Postgres local agora possa ser parametrizada por `WORDBRIDGE_DB_PORT`.
 4. O runtime local precisa continuar validando o contrato padrão `db/api/frontend` separado dos perfis opcionais `audio` e `ai`.
-5. O stack opcional de áudio/IA ainda precisa de validação separada e documentação de custo antes de ser recomendado no onboarding principal.
+5. O stack opcional de IA local ainda precisa de validação separada de VRAM antes de ser recomendado no onboarding principal; o perfil de áudio já tem custo e limites medidos.
 
 ## Objetivo desta nova fase
 

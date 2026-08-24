@@ -295,9 +295,17 @@ Para validar áudio local, o perfil `audio` usa Piper TTS e mantém modelos no v
 
 ```bash
 docker compose --profile audio build tts
+docker compose --profile audio run --rm --no-deps tts python -m unittest discover -s tests -v
 docker compose --profile audio up -d tts
 docker run --rm wordbridge-coach-tts piper --help >/dev/null
+curl -D - -o /tmp/wordbridge-audio.wav \
+  'http://127.0.0.1:8001/api/tts/sentence/check?text=Practice%20makes%20progress.&lang=en'
+file /tmp/wordbridge-audio.wav
 ```
+
+Repita o mesmo `curl`: a primeira resposta deve informar `X-Cache: MISS` e a segunda,
+`X-Cache: HIT`. O health expõe `available_languages` e `loaded_languages`; este último
+deve respeitar `TTS_MAX_LOADED_VOICES` (default `1`).
 
 O perfil `audio` publica `8001`; quando a porta já estiver ocupada por outro serviço local, prefira validar build/import/CLI da imagem e registrar a limitação antes de subir o serviço. Na estação usada em 2026-05-05, a porta `8001` estava ocupada por outro projeto, então a validação ficou em `docker compose --profile audio config --quiet` e `docker run --rm wordbridge-coach-tts piper --help >/dev/null`.
 Com `WORDBRIDGE_TTS_PORT`, o runtime completo pode ser validado sem liberar `8001`; na estação usada em 2026-05-05, `WORDBRIDGE_TTS_PORT=18101 docker compose --profile audio up -d tts` + `/health` passou.

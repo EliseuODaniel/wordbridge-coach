@@ -1,7 +1,7 @@
 """TTS endpoints for WordBridge Coach."""
 
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Response, Query, Path
+from typing import Literal, Optional
+from fastapi import APIRouter, HTTPException, Query, Path
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 import logging
@@ -18,7 +18,7 @@ class TTSRequest(BaseModel):
     text: str
     lang: str
     voice_type: Optional[str] = "female"
-    kind: Optional[str] = "word"  # word or sentence
+    kind: Literal["word", "sentence"] = "word"
 
 
 @router.get("/word/{word_id}")
@@ -38,6 +38,9 @@ async def get_word_audio(
                 detail=f"Unsupported language: {lang}. Supported: {settings.SUPPORTED_LANGUAGES}"
             )
         
+        if not text.strip():
+            raise HTTPException(status_code=400, detail="Text cannot be empty")
+
         # Validate text length
         if len(text) > settings.MAX_TEXT_LENGTH:
             raise HTTPException(
@@ -49,9 +52,9 @@ async def get_word_audio(
         tts_service = get_tts_service()
         
         # Generate or get cached audio
-        audio_data = await tts_service.generate_audio(text, lang, "word")
+        audio_result = await tts_service.generate_audio(text, lang, "word")
         
-        if audio_data is None:
+        if audio_result is None:
             raise HTTPException(
                 status_code=500,
                 detail="Failed to generate audio"
@@ -59,11 +62,11 @@ async def get_word_audio(
         
         # Return audio file
         return StreamingResponse(
-            iter([audio_data]),
+            iter([audio_result.data]),
             media_type="audio/wav",
             headers={
-                "Content-Length": str(len(audio_data)),
-                "X-Cache": "HIT" if tts_service.get_audio_url(text, lang, "word") else "MISS",
+                "Content-Length": str(len(audio_result.data)),
+                "X-Cache": "HIT" if audio_result.cache_hit else "MISS",
                 "X-Language": lang,
                 "X-Type": "word"
             }
@@ -93,6 +96,9 @@ async def get_sentence_audio(
                 detail=f"Unsupported language: {lang}. Supported: {settings.SUPPORTED_LANGUAGES}"
             )
         
+        if not text.strip():
+            raise HTTPException(status_code=400, detail="Text cannot be empty")
+
         # Validate text length
         if len(text) > settings.MAX_TEXT_LENGTH:
             raise HTTPException(
@@ -104,9 +110,9 @@ async def get_sentence_audio(
         tts_service = get_tts_service()
         
         # Generate or get cached audio
-        audio_data = await tts_service.generate_audio(text, lang, "sentence")
+        audio_result = await tts_service.generate_audio(text, lang, "sentence")
         
-        if audio_data is None:
+        if audio_result is None:
             raise HTTPException(
                 status_code=500,
                 detail="Failed to generate audio"
@@ -114,11 +120,11 @@ async def get_sentence_audio(
         
         # Return audio file
         return StreamingResponse(
-            iter([audio_data]),
+            iter([audio_result.data]),
             media_type="audio/wav",
             headers={
-                "Content-Length": str(len(audio_data)),
-                "X-Cache": "HIT" if tts_service.get_audio_url(text, lang, "sentence") else "MISS",
+                "Content-Length": str(len(audio_result.data)),
+                "X-Cache": "HIT" if audio_result.cache_hit else "MISS",
                 "X-Language": lang,
                 "X-Type": "sentence"
             }
@@ -143,6 +149,9 @@ async def generate_audio(request: TTSRequest):
                 detail=f"Unsupported language: {request.lang}"
             )
         
+        if not request.text.strip():
+            raise HTTPException(status_code=400, detail="Text cannot be empty")
+
         if len(request.text) > settings.MAX_TEXT_LENGTH:
             raise HTTPException(
                 status_code=400,
@@ -153,13 +162,13 @@ async def generate_audio(request: TTSRequest):
         tts_service = get_tts_service()
         
         # Generate audio
-        audio_data = await tts_service.generate_audio(
+        audio_result = await tts_service.generate_audio(
             request.text, 
             request.lang, 
             request.kind
         )
         
-        if audio_data is None:
+        if audio_result is None:
             raise HTTPException(
                 status_code=500,
                 detail="Failed to generate audio"
@@ -167,12 +176,12 @@ async def generate_audio(request: TTSRequest):
         
         # Return audio file
         return StreamingResponse(
-            iter([audio_data]),
+            iter([audio_result.data]),
             media_type="audio/wav",
             headers={
-                "Content-Length": str(len(audio_data)),
-                "X-Cache": "MISS",  # Always miss for direct generation
-                "X-Generated": "true"
+                "Content-Length": str(len(audio_result.data)),
+                "X-Cache": "HIT" if audio_result.cache_hit else "MISS",
+                "X-Generated": str(not audio_result.cache_hit).lower()
             }
         )
         
@@ -247,7 +256,7 @@ async def clear_cache(
 
 @router.get("/health")
 async def health_check():
-    """Health check for TTS service with real voice readiness."""
+    """Health check for TTS service with complete installed voice models."""
     try:
         tts_service = get_tts_service()
         available_languages = sorted(tts_service.voices)
@@ -257,8 +266,10 @@ async def health_check():
             "status": "healthy",
             "service": "WordBridge Coach TTS Service",
             "cache_path": settings.AUDIO_CACHE_PATH,
+            "engine": settings.DEFAULT_VOICE_ENGINE,
             "supported_languages": settings.SUPPORTED_LANGUAGES,
             "available_languages": available_languages,
+            "loaded_languages": tts_service.loaded_languages,
         }
     except HTTPException:
         raise

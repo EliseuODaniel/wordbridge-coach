@@ -33,7 +33,7 @@ os.makedirs(settings.AUDIO_CACHE_PATH, exist_ok=True)
 
 @app.get("/health")
 async def health_check():
-    """Report readiness only when at least one real voice can synthesize."""
+    """Report readiness when at least one complete voice model is installed."""
     service = get_tts_service()
     available_languages = sorted(service.voices)
     if not available_languages:
@@ -41,7 +41,9 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "WordBridge Coach TTS Service",
+        "engine": settings.DEFAULT_VOICE_ENGINE,
         "available_languages": available_languages,
+        "loaded_languages": service.loaded_languages,
     }
 
 
@@ -51,7 +53,7 @@ async def root():
     return {
         "message": "WordBridge Coach TTS Service",
         "version": "0.1.0",
-        "endpoints": ["/api/tts/word", "/api/tts/sentence", "/api/audio"]
+        "endpoints": ["/api/tts/word", "/api/tts/sentence", "/api/tts/audio"]
     }
 
 

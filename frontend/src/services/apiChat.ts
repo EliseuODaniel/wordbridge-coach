@@ -88,6 +88,7 @@ export interface DraftFeedbackEvent {
   topic?: string | null;
   intent?: string | null;
   rewrite?: string | null;
+  draft: string;
   server_ts_ms: number;
 }
 

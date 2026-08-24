@@ -17,7 +17,8 @@ Status: implementado; aguardando calibração longitudinal com uso real
 - [x] manter Muse Spark como padrão de conversa e análise; oferecer Ox somente no chat
 - [x] expor a política de dados por modelo e reconectar após salvar
 - [ ] calibrar limiares de suporte e relearn com recordação atrasada real
-- [ ] comparar Piper e Kokoro 82M com um corpus curto multilíngue; só então decidir migração local de voz
+- [x] comparar Piper e Kokoro 82M no runtime CPU real e manter Piper como padrão de menor latência/memória para frases curtas
+- [x] remover o subprocesso por frase, reutilizar a voz Piper em processo e limitar vozes/threads por configuração
 - [ ] avaliar Eleven Flash v2.5 apenas como provider cloud opt-in, com custo, privacidade e TTFA medidos no Brasil
 
 ## Fase 11: Refatoração de UX

@@ -60,7 +60,7 @@ Serviços padrão:
 Serviços opcionais com `--with-audio`:
 
 - tts: `http://localhost:8001/health`
-- runtime Piper TTS sob demanda, com modelos em `tts_models`
+- runtime Piper TTS em processo, com modelos sob demanda em `tts_models`
 
 Serviços opcionais com `--with-ai`:
 
@@ -126,7 +126,10 @@ curl -fsS http://localhost:18101/health
 
 O download é necessário apenas na primeira vez; as quatro vozes ficam no volume
 Docker `tts_models`. O health retorna `503` enquanto nenhuma voz real estiver
-instalada, em vez de declarar o serviço pronto sem conseguir gerar áudio.
+instalada, em vez de declarar o serviço pronto sem conseguir gerar áudio. A voz
+do idioma ativo permanece carregada para reduzir a latência das frases seguintes;
+por padrão, a troca de idioma libera a voz anterior para limitar memória. Os limites
+podem ser ajustados com `TTS_MAX_LOADED_VOICES` e `TTS_CPU_THREADS`.
 
 Fluxo manual com stack padrão + áudio:
 
@@ -189,7 +192,10 @@ WORDBRIDGE_API_PROXY_TARGET=http://localhost:8000 WORDBRIDGE_TTS_PROXY_TARGET=ht
 
 O stack padrão deve subir sem áudio e sem IA. TTS e LLM continuam opcionais para preservar recursos e impedir tráfego externo sem consentimento. No stack padrão, o Chat Coach usa o provider mock; para LLM real, prefira o OpenCode opt-in acima. O perfil `ai` com `CHAT_LLM_PROVIDER=llamacpp` continua disponível para operação estritamente local.
 
-O perfil `audio` usa Piper TTS. Coqui/Torch não fazem parte da imagem local suportada nesta fase.
+O perfil `audio` usa Piper TTS 1.7 pela API Python, sem criar um processo por frase.
+Coqui/Torch não fazem parte da imagem local suportada nesta fase. O Kokoro 82M foi
+medido no hardware de referência, mas não foi adotado: consumiu muito mais memória
+e teve latência maior para as frases curtas deste produto.
 
 A imagem base da API não instala Argos Translate por padrão. Para testar tradução offline com Argos, use:
 
