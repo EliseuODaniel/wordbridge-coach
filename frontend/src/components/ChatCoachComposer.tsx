@@ -43,18 +43,6 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
             autoFocus
           />
 
-          {ghostSuggestion && (
-            <div className="absolute bottom-3 left-4 pointer-events-none">
-              <span className="text-sm text-gray-500">
-                {draftText}
-                <span className="text-gray-600">
-                  {ghostSuggestion}
-                  <span className="ml-2 text-xs">(Tab para aceitar)</span>
-                </span>
-              </span>
-            </div>
-          )}
-
           <button
             onClick={onSendMessage}
             disabled={!draftText.trim() || isStreaming}
@@ -63,6 +51,16 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
             Enviar
           </button>
         </div>
+
+        {ghostSuggestion && (
+          <div className="mt-1.5 flex items-center gap-2 text-xs text-gray-500" aria-live="polite">
+            <span className="truncate">
+              Sugestão: <em className="text-gray-400">{ghostSuggestion}</em>
+            </span>
+            <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-gray-400">Tab</span>
+            <span className="shrink-0">para aceitar</span>
+          </div>
+        )}
 
         <div className="mt-1.5 flex justify-end">
           <InfoTooltip label="Atalhos do chat">Enter envia · Shift+Enter cria uma linha · Tab aceita a sugestão fantasma.</InfoTooltip>

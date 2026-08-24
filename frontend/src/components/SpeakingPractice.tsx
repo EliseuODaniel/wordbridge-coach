@@ -16,6 +16,8 @@ const SpeakingPractice = ({ expectedText }: SpeakingPracticeProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const timerRef = useRef<number | null>(null);
 
   const stopTracks = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -41,6 +43,7 @@ const SpeakingPractice = ({ expectedText }: SpeakingPracticeProps) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
+        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
         stopTracks();
         recorderRef.current = null;
         setIsRecording(false);
@@ -55,19 +58,23 @@ const SpeakingPractice = ({ expectedText }: SpeakingPracticeProps) => {
       };
       recorder.start();
       setIsRecording(true);
-    } catch (permissionError) {
-      console.error('Microphone permission failed:', permissionError);
+      setElapsed(0);
+      const start = Date.now();
+      timerRef.current = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 500);
+    } catch {
       stopTracks();
       setError('Não foi possível acessar o microfone.');
     }
   };
 
   const stopRecording = () => {
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== 'inactive') recorder.stop();
   };
 
   useEffect(() => () => {
+    if (timerRef.current) clearInterval(timerRef.current);
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== 'inactive') {
       recorder.ondataavailable = null;
@@ -107,10 +114,20 @@ const SpeakingPractice = ({ expectedText }: SpeakingPracticeProps) => {
           <div className="text-sm font-semibold text-teal-200">Leia em voz alta</div>
           <div className="mt-1 line-clamp-2 text-xs text-gray-400">“{expectedText}”</div>
         </div>
-        <button type="button" onClick={isRecording ? stopRecording : startRecording} className={buttonClass}>
-          {isRecording ? 'Parar gravação' : 'Gravar leitura'}
+        <button type="button" onClick={isRecording ? stopRecording : startRecording} className={buttonClass} aria-live="polite">
+          {isRecording ? (
+            <>
+              <span className="size-2 animate-pulse rounded-full bg-white" aria-hidden="true" />
+              Gravando {elapsed}s — parar
+            </>
+          ) : 'Gravar leitura'}
         </button>
       </div>
+      {isRecording && (
+        <p className="mt-2 text-xs text-red-300" role="status" aria-live="polite">
+          Gravando… {elapsed}s
+        </p>
+      )}
       {recordingUrl && (
         <div className="mt-4">
           <audio controls src={recordingUrl} className="w-full" aria-label="Sua gravação de leitura" />

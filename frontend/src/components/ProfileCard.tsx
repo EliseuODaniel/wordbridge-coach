@@ -40,10 +40,10 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
 }) => {
   const getLanguageName = (code: string) => {
     const languages: { [key: string]: { name: string; short: string } } = {
-      en: { name: 'English', short: 'EN' },
-      fr: { name: 'Français', short: 'FR' },
+      en: { name: 'Inglês', short: 'EN' },
+      fr: { name: 'Francês', short: 'FR' },
       pt: { name: 'Português', short: 'PT' },
-      es: { name: 'Español', short: 'ES' }
+      es: { name: 'Espanhol', short: 'ES' },
     };
     return languages[code] || { name: code.toUpperCase(), short: code.toUpperCase() };
   };

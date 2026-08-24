@@ -1,6 +1,7 @@
-/** Confirm Dialog Component */
+/** Confirm Dialog — sobre o Modal da Fase A. */
+import React from 'react';
 
-import React, { useEffect } from 'react';
+import Modal from './ui/Modal';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -21,91 +22,23 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelText,
   onConfirm,
   onCancel,
-  variant = 'danger'
-}) => {
-  const handleOverlayClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onCancel();
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onCancel();
-    }
-  };
-
-  useEffect(() => {
-    if (!isOpen) {
-      return undefined;
-    }
-
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-    };
-
-    document.addEventListener('keydown', handleGlobalKeyDown);
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.removeEventListener('keydown', handleGlobalKeyDown);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen, onCancel]);
-
-  if (!isOpen) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/80 p-4 backdrop-blur-sm"
-      onClick={handleOverlayClick}
-      onKeyDown={handleKeyDown}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dialog-title"
-      aria-describedby="dialog-message"
-    >
-      <div className="surface-panel w-full max-w-sm p-6">
-        <h2
-          id="dialog-title"
-          className="mb-3 text-xl font-semibold text-white"
-        >
-          {title}
-        </h2>
-
-        <p
-          id="dialog-message"
-          className="mb-6 text-sm leading-6 text-gray-300"
-        >
-          {message}
-        </p>
-
-        <div className="flex gap-3">
-          <button
-            onClick={onCancel}
-            className="btn btn-secondary flex-1"
-          >
-            {cancelText}
-          </button>
-
-          <button
-            onClick={onConfirm}
-            className={`
-              btn flex-1
-              ${variant === 'danger'
-                ? 'bg-red-600 text-white hover:bg-red-500'
-                : 'btn-primary'
-              }
-            `}
-          >
-            {confirmText}
-          </button>
-        </div>
-      </div>
+  variant = 'danger',
+}) => (
+  <Modal isOpen={isOpen} onClose={onCancel} title={title} variant={variant === 'danger' ? 'danger' : 'default'}>
+    <p className="text-sm leading-6 text-gray-300">{message}</p>
+    <div className="mt-6 flex gap-3">
+      <button type="button" onClick={onCancel} className="btn btn-secondary flex-1">
+        {cancelText}
+      </button>
+      <button
+        type="button"
+        onClick={onConfirm}
+        className={`btn flex-1 ${variant === 'danger' ? 'bg-red-600 text-white hover:bg-red-500' : 'btn-primary'}`}
+      >
+        {confirmText}
+      </button>
     </div>
-  );
-};
+  </Modal>
+);
 
 export default ConfirmDialog;

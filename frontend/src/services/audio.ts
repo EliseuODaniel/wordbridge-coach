@@ -94,8 +94,7 @@ export class AudioService {
       }
     };
 
-    audio.onerror = (event) => {
-      console.error('Audio playback error:', event);
+    audio.onerror = () => {
       if (this.currentAudio === audio) {
         this.currentAudio = null;
       }
@@ -122,11 +121,9 @@ export class AudioService {
       this.attachLifecycleListeners(audio);
       this.audioCache.set(url, audio);
       audio.load();
-      audio.addEventListener('canplaythrough', () => {
-        console.log(`✅ Audio preloaded and ready: ${url.substring(0, 50)}...`);
-      }, { once: true });
-    } catch (error) {
-      console.error('Error preloading audio:', error);
+      audio.addEventListener('canplaythrough', () => {}, { once: true });
+    } catch {
+      // Preload é best-effort; falha silenciosa.
     }
   }
 
@@ -156,9 +153,6 @@ export class AudioService {
       await audio.play();
       this.audioCache.set(url, audio);
     } catch (error) {
-      const errorName = (error as Error).name || 'UnknownError';
-      const errorMessage = (error as Error).message || 'No message';
-      console.error(`Error playing audio from URL [${errorName}]: ${errorMessage}`);
       this.currentAudio = null;
       throw error;
     }
@@ -193,28 +187,19 @@ export class AudioService {
       };
 
       timeoutHandle = window.setTimeout(() => {
-        console.log(`Audio timeout after ${timeoutMs}ms (failsafe), advancing anyway`);
         resolveOnce();
       }, timeoutMs);
 
       this.playFromUrl(url)
         .then(() => {
           if (this.currentAudio) {
-            this.currentAudio.addEventListener('ended', () => {
-              console.log('Audio ended naturally');
-              resolveOnce();
-            }, { once: true });
-
-            this.currentAudio.addEventListener('error', (e) => {
-              console.error('Audio playback error:', e);
-              resolveOnce();
-            }, { once: true });
+            this.currentAudio.addEventListener('ended', () => resolveOnce(), { once: true });
+            this.currentAudio.addEventListener('error', () => resolveOnce(), { once: true });
           } else {
             resolveOnce();
           }
         })
-        .catch((error) => {
-          console.error('Failed to start audio:', error);
+        .catch(() => {
           resolveOnce();
         });
     });

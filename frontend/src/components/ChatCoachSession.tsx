@@ -113,8 +113,15 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
               onJumpToLatest={handleJumpToLatest}
             />
 
-            <details className="mx-3 mb-2 rounded-xl border border-white/[0.07] bg-gray-800/80 lg:hidden">
-              <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-gray-300">Feedback de escrita</summary>
+            <details className="mx-3 mb-2 rounded-xl border border-white/[0.07] bg-gray-800/80 lg:hidden" open={issues.length > 0 || Boolean(teacherAnalysis)}>
+              <summary className="flex cursor-pointer items-center justify-between px-3 py-2.5 text-xs font-semibold text-gray-300">
+                <span>Feedback de escrita</span>
+                {(issues.length > 0 || teacherAnalysis) && (
+                  <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs text-amber-200">
+                    {issues.length > 0 ? `${issues.length} ajustes` : 'análise disponível'}
+                  </span>
+                )}
+              </summary>
               <div className="max-h-[45vh] overflow-y-auto border-t border-white/[0.07] p-3">{renderAnalysis()}</div>
             </details>
 

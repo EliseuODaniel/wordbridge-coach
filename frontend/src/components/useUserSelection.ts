@@ -220,6 +220,15 @@ export const useUserSelection = (
   const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
     if (users.length === 0) return;
 
+    // Não interceptar quando o foco está em campo de formulário
+    const target = event.target as HTMLElement | null;
+    const isFormField =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      target?.isContentEditable;
+    if (isFormField) return;
+
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
