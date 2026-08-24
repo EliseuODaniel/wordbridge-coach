@@ -2345,3 +2345,26 @@ O caminho de LLM real dependia de três serviços `llama.cpp`, modelos GGUF, CUD
 - o teste de concorrência prova o cancelamento de um `draft_update` em voo, e o Playwright final exige mensagem persistida, resposta do assistente e análise lateral antes de concluir
 - testes de contrato inspecionam o JSON enviado e provam que campos de arquivo e ferramentas não atravessam a fronteira HTTP
 - a aplicação real deixa de exigir GPU, mas o operador precisa consentir com tráfego externo e com a política do Contributor Free, que permite usar prompts e conclusões para treinar modelos futuros da Meta
+
+## 2026-08-24 - Fazer o Chat Coach contribuir como especialista antes de perguntar
+
+Status: aceito
+
+### Contexto
+
+O prompt conversacional limitava cada resposta a 1–3 frases e exigia sempre uma pergunta de acompanhamento. Essa combinação levava o modelo a elogiar brevemente e devolver o esforço ao aluno, criando uma sequência de entrevista mesmo quando havia espaço para explicar o assunto, trazer contexto ou oferecer exemplos.
+
+### Decisão
+
+- tratar a mensagem mais recente como assunto ativo, mesmo quando ela muda o tema inicial da aula
+- responder ou reagir ao conteúdo antes de solicitar qualquer informação adicional
+- enriquecer o turno com mecanismos, distinções, implicações, contexto histórico ou exemplos concretos, em extensão ajustada à faixa instrucional
+- permitir zero ou uma pergunta por resposta e, quando houver, colocá-la somente na frase final
+- manter correção e avaliação linguística fora da resposta conversacional, no pipeline estruturado da lateral
+- aplicar a mesma ordem ao fallback mock, declarando honestamente sua limitação quando não possuir uma resposta factual segura
+
+### Evidência e impacto
+
+- testes de contrato rejeitam a antiga regra de pergunta obrigatória e verificam a nova ordem da resposta
+- uma execução real no Muse Spark 1.2 Contributor Free discutiu buracos negros, queda do Império Romano do Ocidente e prática de violão com 116–181 palavras, conteúdo específico e exatamente uma pergunta final em cada cenário
+- o tutor passa a dividir o trabalho cognitivo da conversa com o aluno, enquanto a pergunta final continua abrindo espaço para produção no idioma-alvo

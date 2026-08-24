@@ -271,10 +271,14 @@ def test_build_chat_system_prompt_uses_lesson_frame_defaults():
     assert "B1" in prompt
     assert "travel" in prompt
     assert "asking_for_directions" in prompt
-    assert "Always ask a follow-up question" in prompt
+    assert "both a subject-matter expert" in prompt
+    assert "Answer or engage with the substance first" in prompt
+    assert "Use zero or one question per reply" in prompt
+    assert "it must be the final sentence" in prompt
+    assert "Always ask a follow-up question" not in prompt
     assert "Portuguese" in prompt
     assert "Longitudinal learner profile" in prompt
-    assert "No examples, quotes, or meta-commentary" in prompt
+    assert "concrete example" in prompt
 
 
 def test_build_teacher_analysis_context_prefers_user_messages():
@@ -315,7 +319,7 @@ def test_build_chat_generation_config_filters_stop_sequences():
     config = _build_chat_generation_config()
 
     assert config["temperature"] == 0.5
-    assert config["max_tokens"] == 300
+    assert config["max_tokens"] == 500
     assert "\nUser:" in config["stop"]
     assert "\nSystem:" in config["stop"]
     assert all(isinstance(stop, str) and stop.strip() for stop in config["stop"])

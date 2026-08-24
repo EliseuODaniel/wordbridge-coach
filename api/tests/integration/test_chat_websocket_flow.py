@@ -40,10 +40,13 @@ class FakeChatProvider:
     async def chat_stream(self, messages, system_prompt, generation_config):
         assert messages[-1]["role"] == "user"
         assert messages[-1]["content"] == "I go to school yesterday"
-        assert "Always ask a follow-up question" in system_prompt
+        assert "both a subject-matter expert" in system_prompt
+        assert "Answer or engage with the substance first" in system_prompt
+        assert "it must be the final sentence" in system_prompt
+        assert "Always ask a follow-up question" not in system_prompt
         assert "\nUser:" in generation_config["stop"]
 
-        yield "Nice! What happened next?"
+        yield "School days are shaped by routines, people, and small surprises. What happened next?"
         yield "\n\n\"I went home.\""
 
     async def close(self):
@@ -158,8 +161,12 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
         assistant_done = events[3]
         teacher_analysis = events[4]
 
-        assert events[1]["token"] == "Nice! What happened next?"
-        assert assistant_done["full_content"] == "Nice! What happened next?"
+        assert events[1]["token"] == (
+            "School days are shaped by routines, people, and small surprises. What happened next?"
+        )
+        assert assistant_done["full_content"] == (
+            "School days are shaped by routines, people, and small surprises. What happened next?"
+        )
         assert teacher_analysis["analysis"]["rewrite"] == "I went to school yesterday."
         assert teacher_analysis["student_profile"]["feedback_language"] == "Portuguese"
         assert teacher_analysis["student_profile"]["pedagogical_metrics"]["recommended_pace"] in {
@@ -187,7 +194,9 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
             )
 
             assert [message.role for message in persisted_messages] == ["user", "assistant"]
-            assert persisted_messages[1].content == "Nice! What happened next?"
+            assert persisted_messages[1].content == (
+                "School days are shaped by routines, people, and small surprises. What happened next?"
+            )
             assert (
                 persisted_messages[0].metadata_json["teacher_analysis"]["teacher_summary"]
                 == "Good attempt. Watch the past tense."

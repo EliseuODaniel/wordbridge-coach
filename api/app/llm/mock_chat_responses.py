@@ -14,13 +14,12 @@ def _response_seed(text: str, analysis: dict, size: int) -> int:
 
 def _generate_greeting_response(text: str, analysis: dict) -> str:
     """Generate conversational response for greetings."""
-    # Random but deterministic greeting responses
     seed = _response_seed(text, analysis, 3)
 
     greetings = [
-        f"Hi! I'm doing well, thanks for asking. What would you like to practice today?",
-        f"Hello! Great to see you. What's on your mind today?",
-        f"Hey there! I'm doing great. What would you like to work on?"
+        "Hi! I'm doing well, thanks. I can explore a subject with you, explain its key ideas, and connect it to practical examples. What should we dive into?",
+        "Hello! I'm ready to discuss a subject in depth, not just quiz you about it. I can start with the main idea and build useful context around it. What's on your mind today?",
+        "Hey there! Bring me a topic and we'll unpack how it works, why it matters, and where it connects to everyday life. What would you like to explore?",
     ]
 
     return greetings[seed]
@@ -28,35 +27,34 @@ def _generate_greeting_response(text: str, analysis: dict) -> str:
 
 def _generate_meta_help_response(text: str, analysis: dict) -> str:
     """Generate helpful response for meta questions like 'what should I do'."""
-    # Provide practical guidance
     topic = analysis.get("topic", "general")
 
     # Generate practical suggestions based on topic
     suggestions = {
         "past_simple": [
-            "Try writing about what you did yesterday. Where did you go?",
-            "Write about your last weekend. What did you do?",
-            "Tell me about a recent trip. Where did you travel to?"
+            "A short personal story becomes clearer when it has a setting, a main event, and one memorable detail. Start with yesterday and add those three pieces. What happened first?",
+            "A useful way to discuss the past is to build a small timeline: what happened first, what changed, and how it ended. This gives the conversation a real thread. What part of your last weekend would you like to describe?",
+            "Travel stories are richer when they connect a place with a surprise, a person, or a decision. Choose one moment rather than listing the whole trip. Which moment stands out most?",
         ],
         "future": [
-            "Write about your plans for tomorrow. What will you do?",
-            "Tell me about next weekend. What are your plans?",
-            "Write about something you want to do soon."
+            "Plans become interesting when you explain both the goal and the reason behind it. You can also mention what might change the plan. What are you hoping to do tomorrow?",
+            "A weekend plan usually has three useful angles: what you want to do, who is involved, and what you expect from it. That makes it easier to discuss than a bare schedule. What are you looking forward to most?",
+            "Talking about a future goal is more meaningful when you connect it to one concrete next step. Even a small action can make the goal feel real. What would you like to begin soon?",
         ],
         "hobbies": [
-            "Write about a hobby you enjoy. What do you like to do?",
-            "Tell me about your favorite pastime. How often do you practice?",
-            "Write about something you do for fun."
+            "Hobbies combine enjoyment with gradual skill-building. A good discussion can cover what first attracted you, what practice feels like, and what keeps you interested. Which hobby would you like to explore?",
+            "A pastime often says something about how a person likes to learn, create, or recharge. Regular practice can also change the way the activity feels over time. What do you notice improving in your hobby?",
+            "Activities done for fun can still involve deep knowledge, communities, and personal goals. Looking at one of those connections makes the topic much richer. What do you enjoy doing in your free time?",
         ],
         "work": [
-            "Write about your job. What do you do?",
-            "Tell me about your work. What's your role?",
-            "Write about your last day at work."
+            "Work is easier to discuss through the problems you solve, not only your job title. Daily decisions and trade-offs usually reveal the real shape of a role. What kind of problem do you solve most often?",
+            "A role has both visible tasks and less visible skills such as judgment, communication, and prioritization. Those hidden skills often make the best conversation. Which part of your work requires the most judgment?",
+            "A single workday can reveal routines, interruptions, and the choices that matter most. Focusing on one decision makes the story concrete. What was the most important decision in your last workday?",
         ],
         "general": [
-            "Try writing about what you did yesterday. Where did you go?",
-            "Write about your favorite hobby. What do you enjoy?",
-            "Tell me about your plans for the weekend."
+            "We can take any subject and examine what it is, how it works, and why it matters. A concrete example will keep the discussion grounded. What subject are you curious about?",
+            "A rich conversation usually starts with one real idea and then connects it to causes, consequences, and examples. I can contribute that context as we go. What would you like to understand better?",
+            "We can explore a topic from several angles, including its history, its mechanism, and its practical impact. I'll explain first and keep any follow-up question to the end. Where should we begin?",
         ]
     }
 
@@ -66,112 +64,88 @@ def _generate_meta_help_response(text: str, analysis: dict) -> str:
 
 
 def _generate_question_response(text: str, analysis: dict) -> str:
-    """Generate response for questions."""
-    # Check if it's a how/what/where question
+    """Answer common factual topics or disclose the offline mock's limits honestly."""
     text_lower = text.lower()
 
-    if text_lower.startswith("how"):
-        return "That's a good question. Can you give me an example to help me understand better?"
-    elif text_lower.startswith("what"):
-        return "Interesting question. Tell me more about what you're thinking."
-    elif text_lower.startswith("where"):
-        return "Good question. Where are you thinking about?"
-    elif text_lower.startswith("why"):
-        return "I see you're curious. Can you explain the context a bit more?"
-    elif text_lower.startswith("when"):
-        return "That's a practical question. When are you thinking of?"
-    elif text_lower.startswith("who"):
-        return "Tell me more about who you're asking about."
-    else:
-        # Generic question response
-        seed = _response_seed(text, analysis, 3)
-        responses = [
-            "Can you tell me more details?",
-            "That's interesting. Can you elaborate?",
-            "I'd like to hear more about that."
-        ]
-        return responses[seed]
+    subject_answers = (
+        (("black hole", "black holes"), "A black hole is a region where gravity bends spacetime so strongly that, beyond the event horizon, not even light can escape. It can form when a massive star collapses, while the bright material we see usually comes from a hot accretion disk outside the hole. The event horizon is a boundary, not a solid surface. Which part would you like to explore further?"),
+        (("photosynthesis",), "Photosynthesis lets plants, algae, and some bacteria turn light energy into chemical energy. They use carbon dioxide and water to build sugars, releasing oxygen as a by-product. In plants, most of this process happens inside chloroplasts. Would you like to look more closely at the light reactions or the sugar-building stage?"),
+        (("artificial intelligence", " ai "), "Artificial intelligence is a broad field that builds systems able to perform tasks associated with perception, prediction, language, or decision-making. Modern language models learn statistical patterns from large datasets and generate likely continuations; they do not understand or verify facts in the same way a person does. Their usefulness depends heavily on data, evaluation, and human oversight. Which aspect of AI interests you most?"),
+        (("roman empire", "rome fall", "rome fell"), "The Roman Empire did not fall because of one event. In the West, political instability, civil wars, fiscal pressure, military dependence, migration, and invasions reinforced one another over centuries; the Eastern Empire continued for almost another thousand years. Historians therefore describe a long transformation as well as a collapse. Which cause would you like to examine more closely?"),
+    )
+    padded_text = f" {text_lower} "
+    for keywords, answer in subject_answers:
+        if any(keyword in padded_text for keyword in keywords):
+            return answer
+
+    return (
+        "This lightweight offline mode has limited subject knowledge, so I should not invent a factual answer. "
+        "The full Muse provider can explain the core idea, add context and examples, and then narrow the discussion. "
+        "Which aspect of the subject matters most to you?"
+    )
 
 
 def _generate_command_response(text: str, analysis: dict) -> str:
     """Generate response for short commands like 'let's go'."""
     text_lower = text.lower()
 
-    # Specific responses for common commands
     if "let's go" in text_lower or "lets go" in text_lower:
-        return "Sure! Where would you like to go?"
+        return "Let's begin with one clear idea and build its context, examples, and implications together. What subject should we explore?"
     elif "ok" in text_lower or "okay" in text_lower:
-        return "Great! What would you like to practice?"
+        return "All right. I'll keep contributing useful explanations and leave any follow-up question until the end. What should we examine next?"
     elif "yes" in text_lower:
-        return "Perfect! What's next?"
+        return "That gives us a clear direction. We can now take the central idea one step deeper and connect it to a concrete example. Which part should we develop?"
     elif "no" in text_lower:
-        return "No problem. What would you prefer instead?"
+        return "That's useful because it rules out one direction without ending the discussion. We can change the angle or move to a new subject. What would fit better?"
     else:
         contextual_follow_ups = {
-            "hobbies": "Nice! What do you enjoy most about it?",
-            "work": "I see! What part of your work would you like to discuss?",
-            "past_simple": "Got it! What happened next?",
-            "future": "Great! What will you do next?",
+            "hobbies": "A hobby becomes more rewarding as practice reveals details that beginners cannot yet notice. That gradual change is part of the enjoyment. What do you enjoy most about it?",
+            "work": "The most interesting part of work is often the judgment behind a task: the constraints, trade-offs, and people involved. Which part deserves a closer look?",
+            "past_simple": "A past event becomes a story when its cause, turning point, and consequence are connected. One vivid detail can make that structure memorable. What happened next?",
+            "future": "A future plan is easier to act on when the next step and the main uncertainty are both visible. That turns an intention into a decision. What will you do next?",
         }
         topic = analysis.get("topic", "general")
         if topic in contextual_follow_ups:
             return contextual_follow_ups[topic]
 
-        # Generic command acknowledgment
         seed = _response_seed(text_lower, analysis, 3)
         responses = [
-            "Got it! What would you like to do next?",
-            "Alright! Tell me more.",
-            "Okay, I'm ready. What's on your mind?"
+            "I understand. I'll add substance and examples as the conversation develops instead of returning every turn as a question. What should we explore next?",
+            "All right. We can deepen the current idea by looking at how it works, why it matters, and where the simple explanation breaks down. Which angle interests you?",
+            "I'm ready. Bring in a subject and I'll help build the explanation, context, and practical connections before asking for your view. What's on your mind?",
         ]
         return responses[seed]
 
 
 def _generate_statement_response(text: str, analysis: dict) -> str:
     """Generate conversational response for statements."""
-    detected_errors = analysis.get("detected_errors", [])
-    has_errors = len(detected_errors) > 0
     topic = analysis.get("topic", "general")
-
-    follow_ups = {
-        "past_simple": "Tell me more about it.",
-        "future": "What are your plans?",
-        "hobbies": "How often do you do that?",
-        "work": "What do you like about it?",
-        "general": "Can you tell me more?"
-    }
-    topic_follow_up = follow_ups.get(topic, follow_ups["general"])
-
-    if has_errors:
-        correction_text = analysis.get("correction_text", "Good effort.")
-        rewrite = analysis.get("rewrite", text)
-        return f"{correction_text} A natural way to say that: \"{rewrite}\". {topic_follow_up}"
 
     responses_by_topic = {
         "past_simple": [
-            "That sounds great! Did you enjoy it?",
-            "Interesting! How was it?",
-            "Nice! Tell me more about it."
+            "Past experiences become vivid when a story includes a setting, a turning point, and one sensory detail. Those details help another person understand why the moment mattered. What happened next?",
+            "One event can be understood through its cause, the experience itself, and what changed afterward. That structure often reveals more than a list of actions. What was the most important part for you?",
+            "A personal memory carries both facts and interpretation: what happened and what it meant to you. The contrast between expectation and reality is often especially interesting. What surprised you most?",
         ],
         "future": [
-            "Sounds exciting! Any specific plans?",
-            "Great! What are you looking forward to?",
-            "That's good. When will you do that?"
+            "A plan becomes stronger when it connects a goal to a concrete next step and a likely obstacle. Thinking about both makes the future less abstract. What is the first step?",
+            "Anticipation is part of why future plans motivate us: the mind rehearses possible rewards before they happen. A realistic plan also leaves room for uncertainty. What are you looking forward to most?",
+            "Future choices often involve a trade-off between what is urgent and what is meaningful. Naming that trade-off can make the plan clearer. What matters most in this decision?",
         ],
         "hobbies": [
-            "That's fun! How often do you practice?",
-            "Nice! Do you enjoy it a lot?",
-            "Great! What do you like most about it?"
+            "A hobby can provide both recovery and deliberate practice. As skill grows, people often notice finer details and find new kinds of enjoyment in the same activity. What part keeps you engaged?",
+            "Hobbies create a useful loop: curiosity leads to practice, practice reveals complexity, and that complexity renews curiosity. Communities around an activity can deepen that loop too. What have you learned recently?",
+            "Enjoyment and challenge do not have to be opposites. The best hobbies often alternate easy flow with a difficulty just beyond the current skill level. Which part feels challenging now?",
         ],
         "work": [
-            "I see! What do you like about your work?",
-            "Okay! Is it challenging?",
-            "Got it! What do you do exactly?"
+            "Work is shaped not only by tasks but also by decisions, constraints, and the people affected by the result. The most valuable expertise often appears when priorities conflict. Which trade-off appears most often in your role?",
+            "A challenging role can build judgment when feedback arrives quickly enough to learn from decisions. Clear boundaries also matter, because constant pressure without recovery reduces performance. What kind of challenge are you facing?",
+            "The visible output of a job usually rests on hidden coordination, domain knowledge, and repeated small choices. Examining one of those choices can reveal the real expertise involved. Which decision deserves a closer look?",
         ],
         "general": [
-            "I see! Can you tell me more about that?",
-            "That's interesting. Can you elaborate?",
-            "Okay! What else would you like to share?"
+            "That idea can be explored through its mechanism, its context, and its consequences. A concrete example often shows where the simple explanation stops being enough. Which angle should we examine first?",
+            "There is usually a useful distinction between what something appears to do and how it actually works. Looking at causes and trade-offs makes the discussion more precise. What part would you like to unpack?",
+            "A strong discussion connects the central idea to evidence, examples, and practical implications. I can help build those connections instead of leaving all the explanation to you. Which connection interests you most?",
         ]
     }
 

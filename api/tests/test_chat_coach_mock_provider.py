@@ -44,9 +44,11 @@ async def test_mock_provider_variety():
     response1 = "".join(response1_tokens)
     response2 = "".join(response2_tokens)
 
-    # Test 1: Error message generates correction guidance
-    assert "went" in response1.lower() or "natural way" in response1.lower(), \
-        f"Response 1 should contain error correction. Got: {response1}"
+    # Test 1: The conversation stays on meaning; correction belongs to micro_eval.
+    assert "natural way to say" not in response1.lower(), \
+        f"Conversation should not duplicate language correction. Got: {response1}"
+    assert len(response1.split()) >= 20, \
+        f"Response 1 should enrich the topic before asking. Got: {response1}"
 
     # Test 2: Responses are different for different inputs
     assert response1 != response2, \
@@ -153,7 +155,7 @@ if __name__ == "__main__":
     asyncio.run(test_mock_provider_deterministic())
     asyncio.run(test_mock_provider_contextual_elements())
     asyncio.run(test_mock_provider_v3_keywords_extraction())
-    asyncio.run(test_mock_provider_v3_coherence())
+    asyncio.run(test_mock_provider_v3_separates_conversation_from_language_feedback())
     asyncio.run(test_mock_provider_v3_topic_inference())
     asyncio.run(test_mock_provider_v4_greeting_detection())
     asyncio.run(test_mock_provider_v4_contraction_error())
@@ -398,8 +400,8 @@ async def test_mock_provider_v3_keywords_extraction():
 
 
 @pytest.mark.asyncio
-async def test_mock_provider_v3_coherence():
-    """Test that chat_stream and micro_eval mention the same error (v3)."""
+async def test_mock_provider_v3_separates_conversation_from_language_feedback():
+    """Conversation should discuss meaning while micro_eval owns correction."""
     provider = MockLLMProvider()
 
     # User message with clear error
@@ -423,10 +425,10 @@ async def test_mock_provider_v3_coherence():
         student_profile={}
     )
 
-    # Both should mention the same error (verb tense: go -> went)
-    # Check chat_stream mentions it
-    assert "went" in chat_response.lower() or "past" in chat_response.lower(), \
-        f"chat_stream should mention the correction. Got: {chat_response[:200]}"
+    assert "natural way to say" not in chat_response.lower()
+    assert chat_response.count("?") <= 1
+    if "?" in chat_response:
+        assert chat_response.rstrip().endswith("?")
 
     # Check micro_eval mentions it
     issues = eval_result["top_issues"]
@@ -437,9 +439,28 @@ async def test_mock_provider_v3_coherence():
     assert "verb_tense" in error_types or "grammar" in error_types, \
         f"Should detect verb_tense error. Got types: {error_types}"
 
-    print(f"\n✅ Coherence test passed")
-    print(f"   chat_stream mentions correction: {'went' in chat_response.lower()}")
+    print(f"\n✅ Separation test passed")
+    print(f"   chat_stream discusses meaning: {chat_response[:100]}")
     print(f"   micro_eval issues: {[i['category'] for i in issues]}")
+
+
+@pytest.mark.asyncio
+async def test_mock_provider_answers_known_subject_before_final_question():
+    provider = MockLLMProvider()
+    messages = [
+        {"role": "system", "content": "You are a teacher."},
+        {"role": "user", "content": "What is a black hole?"},
+    ]
+
+    response = "".join([
+        token async for token in provider.chat_stream(messages, "system", {})
+    ]).strip()
+
+    assert "event horizon" in response.lower()
+    assert "spacetime" in response.lower()
+    assert response.count("?") == 1
+    assert response.endswith("?")
+    assert len(response.split("?", maxsplit=1)[0].split()) >= 35
 
 
 @pytest.mark.asyncio

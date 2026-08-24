@@ -146,11 +146,12 @@ Topologia operacional padrão:
 3. durante a digitação, o frontend agrupa mudanças após uma pausa curta e mantém somente o rascunho mais recente enquanto o Spark produz feedback estruturado multidimensional
 4. ao enviar, timers de rascunho pendentes são descartados e o backend cancela a microavaliação em voo; o turno submetido tem prioridade sobre feedback efêmero
 5. o backend valida o evento e a conversa, persiste a mensagem e emite `user_message_accepted` correlacionado por `client_message_id`; o frontend só então limpa o editor, antes de receber o streaming
-6. o autocomplete reutiliza a sugestão gerada na microavaliação cacheada; ao enviar, o streaming do Spark começa após o ACK e `teacher_analysis` mantém o structured output rico depois da resposta
-7. `api/app/services/chat_profile_service.py` deriva o perfil pedagógico de `User` + histórico recente de `teacher_analysis`, agrega `pedagogical_metrics` reais de `UserCardState`, `ReviewEvent` e `UserSessionStats`, mantém um `pedagogical_state` explícito e recalcula `student_profile_json`, `lesson_frame_json` e `session_summary` a cada turno
-8. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
-9. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
-10. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
+6. o prompt de conversa trata a mensagem mais recente como assunto ativo e exige uma resposta “especialista primeiro”: conteúdo, contexto e exemplo vêm antes de qualquer pergunta; cada turno pode ter no máximo uma pergunta, sempre no final
+7. o autocomplete reutiliza a sugestão gerada na microavaliação cacheada; ao enviar, o streaming do Spark começa após o ACK e `teacher_analysis` mantém o structured output rico depois da resposta
+8. `api/app/services/chat_profile_service.py` deriva o perfil pedagógico de `User` + histórico recente de `teacher_analysis`, agrega `pedagogical_metrics` reais de `UserCardState`, `ReviewEvent` e `UserSessionStats`, mantém um `pedagogical_state` explícito e recalcula `student_profile_json`, `lesson_frame_json` e `session_summary` a cada turno
+9. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
+10. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
+11. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
 
 ## Estado pedagógico compartilhado
 
