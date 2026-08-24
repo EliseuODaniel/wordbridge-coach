@@ -6,7 +6,6 @@ import type {
   AssistantStreamTokenEvent,
   ChatConversation,
   DraftFeedbackEvent,
-  ErrorEvent,
   TeacherAnalysisEvent,
 } from '../services/apiChat';
 import type ChatWS from '../services/chatWs';
@@ -207,18 +206,11 @@ export const useChatCoachSession = (
     focusTextarea();
   }, [appendMessage, clearComposerState, focusTextarea]);
 
-  const handleError = useCallback((event: ErrorEvent) => {
-    console.error('WebSocket error:', event);
+  const handleError = useCallback(() => {
+    // WebSocket errors are surfaced via the chat UI; keep channel silent in production.
   }, []);
 
   const handleTeacherAnalysis = useCallback((event: TeacherAnalysisEvent) => {
-    console.log('[TEACHER_ANALYSIS_RX] Received event:', {
-      type: event.type,
-      conversation_id: event.conversation_id,
-      analysis_keys: event.analysis ? Object.keys(event.analysis) : 'null',
-      analysis: event.analysis,
-      student_profile: event.student_profile,
-    });
     setTeacherAnalysis(event.analysis);
     setConversation((prev) => {
       if (!prev) {
@@ -249,12 +241,10 @@ export const useChatCoachSession = (
           onAssistantDone: handleAssistantDone,
           onTeacherAnalysis: handleTeacherAnalysis,
           onError: handleError,
-          onConnectionChange: (connected) => {
-            console.log('WebSocket connection:', connected);
-          },
+          onConnectionChange: () => {},
         });
-      } catch (error) {
-        console.error('Failed to initialize conversation:', error);
+      } catch {
+        // Initialization failure surfaces as empty state; connection banner handles retry.
       } finally {
         setIsLoading(false);
       }

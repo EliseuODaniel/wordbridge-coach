@@ -29,7 +29,6 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     errorMessage,
     feedback,
     hintLevel,
-    isInputLocked,
     isPlayingAudio,
     isSubmitting,
     handlePlaySentenceAudio,
@@ -161,11 +160,6 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                 </section>
               </aside>
 
-              {import.meta.env.DEV && (
-                <div className="sr-only" aria-hidden="true">
-                  correct_answer: {currentCard.correct_answer}; word: {currentCard.word}; hintLevel: {hintLevel}; attempts: {attempts}; isLocked: {isInputLocked ? 'yes' : 'no'}
-                </div>
-              )}
             </div>
           </div>
         ) : (

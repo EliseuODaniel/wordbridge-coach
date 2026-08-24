@@ -7,7 +7,6 @@ interface HintPanelProps {
   wordTranslationPt?: string | null;
   sentenceTranslationPt?: string | null;
   hintLevel: number; // 0-6 based on mistakes/time
-  showAll?: boolean; // For debugging
 }
 
 const HintPanel: React.FC<HintPanelProps> = ({
@@ -15,14 +14,12 @@ const HintPanel: React.FC<HintPanelProps> = ({
   wordTranslationPt,
   sentenceTranslationPt,
   hintLevel,
-  showAll = false,
 }) => {
-  // Hide if "UNK" or level 0 (no hints yet)
-  if (!showAll && hintLevel === 0) {
+  if (hintLevel === 0) {
     return null;
   }
 
-  const shouldShow = (level: number) => showAll || hintLevel >= level;
+  const shouldShow = (level: number) => hintLevel >= level;
 
   // NEW HINT PROGRESSION: One new visible hint per mistake (up to level 6)
 

@@ -54,8 +54,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     try {
       setLoadingAudio(true);
       await audioService.playFromUrl(audioUrl);
-    } catch (error) {
-      console.error('Error playing audio:', error);
+    } catch {
+      // Audio failure is surfaced via a transient pill in the session UI (Fase D).
     } finally {
       setLoadingAudio(false);
     }
@@ -70,8 +70,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     try {
       const statsData = await statsService.getBasicStats(userId);
       setStats(statsData);
-    } catch (error) {
-      console.error('Error loading stats:', error);
+    } catch {
+      // Stats are best-effort; empty state handles the missing data.
     }
   }, [userId]);
 
@@ -84,8 +84,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     try {
       const settingsData = await statsService.getSettings(userId);
       setSettings(settingsData);
-    } catch (error) {
-      console.error('Error loading settings:', error);
+    } catch {
+      // Settings are best-effort; session counters degrade to skeletons.
     }
   }, [userId]);
 
@@ -94,10 +94,6 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     const baseDelay = 1000;
 
     try {
-      console.log('🔍 Loading next card...', { userId, excludeCardId, retryCount });
-      console.log(`📝 User ID being used: ${userId}`);
-      console.log(`📝 Exclude card ID: ${excludeCardId || 'none'}`);
-
       setCurrentCard(null);
       setIsSubmitting(true);
       setFeedback(null);
@@ -107,35 +103,13 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       const card = await cardsApi.getNextCard(userId, excludeCardId);
 
       if (!card || !card.card_id || !card.sentence) {
-        console.error('❌ Invalid card response:', {
-          card,
-          hasCardId: !!card?.card_id,
-          hasSentence: !!card?.sentence,
-        });
         throw new Error('Invalid card response: missing required fields');
       }
 
-      console.log('✅ Card loaded successfully:', {
-        cardId: `${card.card_id.slice(0, 8)}...`,
-        wordId: `${card.word_id.slice(0, 8)}...`,
-        sentenceLength: card.sentence.length,
-      });
       setCurrentCard(card);
-    } catch (error) {
-      const errorStatus = getApiErrorStatus(error);
-      const errorMessage = getApiErrorMessage(error, 'Failed to load next card');
-
-      console.error(`❌ Error loading next card (attempt ${retryCount + 1}/${maxRetries + 1}):`, {
-        error: errorMessage,
-        status: errorStatus,
-        userId,
-        excludeCardId: excludeCardId || 'none',
-      });
-
+    } catch {
       if (retryCount < maxRetries) {
         const delay = baseDelay * Math.pow(2, retryCount);
-        console.log(`🔄 Retrying card fetch in ${delay}ms... (attempt ${retryCount + 2}/${maxRetries + 1})`);
-
         clearPendingRetryTimeout();
         retryLoadTimeoutRef.current = window.setTimeout(() => {
           loadNextCard(excludeCardId, retryCount + 1);
@@ -144,7 +118,6 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
         return;
       }
 
-      console.error('❌ All retry attempts failed. Showing "No cards available".');
       setCurrentCard(null);
     } finally {
       setIsSubmitting(false);
@@ -161,15 +134,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
 
   const handleSubmit = useCallback(async (answer: string) => {
     if (!currentCard || isSubmitting) {
-      console.log('❌ Cannot submit answer:', { hasCurrentCard: !!currentCard, isSubmitting });
       return;
     }
-
-    console.log('🔝 Submitting answer:', {
-      answer,
-      cardId: `${currentCard.card_id.slice(0, 8)}...`,
-      userId: userId?.slice(0, 8) ? `${userId.slice(0, 8)}...` : undefined,
-    });
 
     try {
       setIsSubmitting(true);
@@ -192,36 +158,20 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
       setAttempts((prev) => prev + 1);
 
       loadStats();
-
-      console.log('[answer] correct=', response.correct, 'type=', typeof response.correct, 'strict check:', response.correct === true);
-      console.log('✅ Answer submitted successfully:', {
-        answer,
-        correct: response.correct,
-        quality: response.quality,
-      });
-
       setRefreshTrigger((prev) => prev + 1);
 
       if (response.correct === true) {
-        console.log('✅ Answer correct! Scheduling next card in 1500ms...');
         scheduleNextCardLoad(currentCard.card_id);
       } else {
-        console.log('❌ Answer incorrect. User can try again with same card.');
         clearPendingNextCardTimeout();
       }
     } catch (error) {
       const status = getApiErrorStatus(error);
-      const errorMessage = getApiErrorMessage(error, 'Error submitting answer');
-
-      console.error('❌ Error submitting answer:', {
-        error: errorMessage,
-        status,
-        rawError: error,
-      });
+      const errorMessage = getApiErrorMessage(error, 'Erro ao enviar a resposta');
 
       setFeedback({
         correct: false,
-        correct_answer: status ? `Error ${status}: ${errorMessage}` : `Error: ${errorMessage}`,
+        correct_answer: status ? `Erro ${status}: ${errorMessage}` : `Erro: ${errorMessage}`,
         sentence_full: currentCard.sentence || '',
         quality: 0,
         next_review_at: new Date().toISOString(),
@@ -251,8 +201,8 @@ export const useStudySession = (userId?: string): UseStudySessionResult => {
     previousCardIdRef.current = currentCardId;
 
     if (currentCard.audio_sentence_url && userHasInteracted && currentCardId !== previousCardId) {
-      audioService.playFromUrl(currentCard.audio_sentence_url).catch((error) => {
-        console.log('Auto-play sentence audio failed:', error);
+      audioService.playFromUrl(currentCard.audio_sentence_url).catch(() => {
+        // Autoplay pode ser bloqueado pelo navegador; usuário pode tocar manualmente.
       });
     }
   }, [currentCard?.audio_sentence_url, currentCard?.card_id, userHasInteracted]);

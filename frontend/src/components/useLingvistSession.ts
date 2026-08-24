@@ -48,15 +48,11 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
 
   const preloadCardAudio = useCallback((card: LingvistCardResponse) => {
     if (card.audio_word_url) {
-      audioService.preloadFromUrl(card.audio_word_url).catch((error) => {
-        console.warn('Failed to preload word audio:', error);
-      });
+      audioService.preloadFromUrl(card.audio_word_url).catch(() => {});
     }
 
     if (card.audio_sentence_url) {
-      audioService.preloadFromUrl(card.audio_sentence_url).catch((error) => {
-        console.warn('Failed to preload sentence audio:', error);
-      });
+      audioService.preloadFromUrl(card.audio_sentence_url).catch(() => {});
     }
   }, []);
 
@@ -75,8 +71,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
 
       try {
         await audioService.playFromUrl(audioUrl);
-      } catch (error) {
-        console.error(failedMessage, error);
+      } catch {
         setAudioError(failedMessage);
       }
     },
@@ -85,33 +80,21 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
 
   const loadNextCard = useCallback(async (excludeCardId?: string) => {
     try {
-      console.log('🔍 Loading Lingvist card...', { userId, excludeCardId });
-
       resetRoundState();
 
       const card = await cardsApi.getNextLingvistCard(userId, excludeCardId);
 
       if (!card || !card.card_id || !card.sentence) {
-        console.error('❌ Invalid Lingvist card response:', card);
         throw new Error('Invalid card response');
       }
-
-      console.log('✅ Lingvist card loaded:', {
-        word: card.word,
-        is_new: card.is_new,
-        micro_progress: card.micro_progress,
-        correct_answer: card.correct_answer,
-      });
 
       setCurrentCard(card);
       preloadCardAudio(card);
     } catch (error) {
-      console.error('❌ Error loading Lingvist card:', error);
-
       const status = getApiErrorStatus(error);
-      const message = getApiErrorMessage(error, 'Failed to load card. Please try again.');
+      const message = getApiErrorMessage(error, 'Não foi possível carregar a atividade. Tente novamente.');
 
-      setErrorMessage(status ? `Error ${status}: ${message}` : message);
+      setErrorMessage(status ? `Erro ${status}: ${message}` : message);
       setCurrentCard(null);
     }
   }, [preloadCardAudio, resetRoundState, userId]);
@@ -142,28 +125,16 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       return;
     }
 
-    console.log('🔝 Submitting answer:', {
-      answer,
-      correct_answer: currentCard.correct_answer,
-    });
-
     const isCorrectLocal =
       normalizeLingvistText(answer) === normalizeLingvistText(currentCard.correct_answer);
-    console.log('🎯 Local validation:', { isCorrectLocal, answer, correct: currentCard.correct_answer });
 
     let audioPromise: Promise<void> | null = null;
     if (isCorrectLocal && currentCard.audio_sentence_url) {
-      console.log('🔊 Starting audio playback...');
       setIsInputLocked(true);
       setIsPlayingAudio(true);
 
       audioPromise = audioService.playFromUrlAndWaitEnded(currentCard.audio_sentence_url)
-        .then(() => {
-          console.log('✅ Audio finished (full playback)');
-        })
-        .catch((error) => {
-          console.error('❌ Audio error:', error);
-        });
+        .catch(() => {});
     }
 
     try {
@@ -187,13 +158,6 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       const newAttemptCount = attempts + 1;
       setAttempts(newAttemptCount);
 
-      console.log('✅ Answer submitted:', {
-        answer,
-        correct: response.correct,
-        quality: response.quality,
-        attempt: newAttemptCount,
-      });
-
       if (isCorrectLocal) {
         if (audioPromise) {
           await audioPromise;
@@ -204,9 +168,8 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
         const maxHintLevel = 6;
         setHintLevel(Math.min(newAttemptCount, maxHintLevel));
       }
-    } catch (error) {
-      console.error('❌ Error submitting answer:', error);
-      setErrorMessage('Failed to submit answer. Please try again.');
+    } catch {
+      setErrorMessage('Não foi possível enviar a resposta. Tente novamente.');
 
       if (audioPromise) {
         await audioPromise;

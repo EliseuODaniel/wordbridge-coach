@@ -70,10 +70,6 @@ const InlineGapInput: React.FC<InlineGapInputProps> = ({
 
     // Auto-submit on exact match (normalized)
     if (normalizeText(newValue) === normalizeText(correctAnswer)) {
-      console.log('✅ Auto-submit: exact match', {
-        typed: newValue,
-        correct: correctAnswer,
-      });
       submitPendingRef.current = true;
       onSubmit(newValue);
     }
@@ -83,7 +79,6 @@ const InlineGapInput: React.FC<InlineGapInputProps> = ({
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !submitPendingRef.current && !disabled && value.trim()) {
       e.preventDefault();
-      console.log('⏎ Enter fallback: submitting answer', value);
       submitPendingRef.current = true;
       onSubmit(value);
     }

@@ -1,13 +1,12 @@
 /** Main App Component */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import StudySession from './components/StudySession';
 import LingvistSession from './components/LingvistSession';
 import ChatCoachSession from './components/ChatCoachSession';
 import UserSelection from './components/UserSelection';
 import type { TrainingMode } from './components/trainingModes';
-import { healthApi } from './services/apiHealth';
-import './App.css';
+import './index.css';
 
 function getInitialTrainingMode(): TrainingMode {
   const params = new URLSearchParams(window.location.search);
@@ -28,19 +27,8 @@ function App() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<TrainingMode>(getInitialTrainingMode);
 
-  // Optional: Add API health check
-  useEffect(() => {
-    const checkHealth = async () => {
-      try {
-        const health = await healthApi.checkHealth();
-        console.log('API Health:', health);
-      } catch (error) {
-        console.error('API health check failed:', error);
-      }
-    };
-
-    checkHealth();
-  }, []);
+  // API health is checked implicitly by downstream requests; no log needed here.
+  // Connection status is surfaced by a dedicated banner (Fase D3).
 
   const handleUserSelected = (userId: string) => {
     setSelectedUserId(userId);
