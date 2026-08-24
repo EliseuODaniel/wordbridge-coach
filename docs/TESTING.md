@@ -189,7 +189,7 @@ Comandos úteis:
 ```bash
 cd tests/e2e
 npm test
-PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test tests/study-session.spec.ts tests/lingvist-session.spec.ts --project=chromium
+PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test tests/lingvist-session.spec.ts --project=chromium
 PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test tests/chat-coach.spec.ts tests/mode-switch.spec.ts --project=chromium
 ```
 
@@ -222,6 +222,14 @@ Status da rodada 2026-05-05:
 - `tests/e2e/tests/chat-coach.spec.ts` cobre abertura do Chat Coach por `?mode=chat` e por card de perfil existente
 - `tests/e2e/tests/mode-switch.spec.ts` cobre a troca Spec4 -> Lingvist -> Spec4 dentro do shell React, sem reload manual de página
 
+Status da rodada 2026-08-24:
+
+- a configuração local executa somente Chromium, em até quatro workers, alinhada ao contrato real do produto
+- o spec legado de `StudySession` foi removido com a consolidação em Prática contextual
+- `lingvist-session.spec.ts` cobre avanço automático pós-áudio e a pausa explícita da tela
+- `chat-coach.spec.ts` prova que Muse atende conversa/correção e que Ox aparece somente para conversa
+- suíte completa: `31 passed`
+
 ## Compose local
 
 Para validar integração local:
@@ -230,7 +238,7 @@ Para validar integração local:
 ./scripts/smoke_local.sh
 ```
 
-Esse é o smoke recomendado para o stack padrão. Ele usa `wordbridge-smoke` como projeto Compose temporário, sobe `db/api/frontend`, aplica migrations, roda seed, valida `/health`, valida o frontend, cria um perfil via API e carrega o primeiro card Spec4. Por padrão ele usa portas e subnet próprios (`55433`, `18000`, `13007`, `172.29.0.0/16`) para poder rodar mesmo quando a stack principal está ativa em `55432`, `8000` e `3007`.
+Esse é o smoke recomendado para o stack padrão. Ele usa `wordbridge-smoke` como projeto Compose temporário, sobe `db/api/frontend`, aplica migrations, roda seed, valida `/health`, valida o frontend, cria um perfil via API e carrega a primeira atividade contextual. Por padrão ele usa portas e subnet próprios (`55433`, `18000`, `13007`, `172.29.0.0/16`) para poder rodar mesmo quando a stack principal está ativa em `55432`, `8000` e `3007`.
 
 Fluxo manual equivalente:
 

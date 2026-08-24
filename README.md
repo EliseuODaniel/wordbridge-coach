@@ -8,12 +8,12 @@ Aplicação local para treino de vocabulário com cards, cloze, repetição espa
 - frontend React + Vite em `frontend/`
 - serviço TTS em `tts/`
 - stack local via `docker-compose.yml`
-- modos de uso no frontend: estudo principal, Lingvist e Chat Coach
+- modos de uso no frontend: Prática contextual e Chat Coach
 - competências explícitas com descritores `can-do`, evidência longitudinal e estimativas instrucionais honestas
 - conteúdo contemporâneo curado e versionado, com validação de proveniência e qualidade
 - SM-2 em produção com FSRS 6 executado em modo sombra para comparação segura
 - prática de fala privada no navegador, sem upload ou persistência do áudio
-- Chat Coach real via OpenCode Muse, com `llama.cpp` local preservado como opção legada
+- Chat Coach real via OpenCode, com Muse Spark padrão e seleção rápida opcional; `llama.cpp` local permanece legado
 - integração local com LanguageTool
 
 ## Documentação oficial
@@ -119,8 +119,14 @@ Fluxo manual com áudio local:
 
 ```bash
 WORDBRIDGE_TTS_PORT=18101 docker compose --profile audio up -d --build tts
+docker compose --profile audio exec tts bash /app/scripts/download_piper_models.sh
+docker compose --profile audio restart tts
 curl -fsS http://localhost:18101/health
 ```
+
+O download é necessário apenas na primeira vez; as quatro vozes ficam no volume
+Docker `tts_models`. O health retorna `503` enquanto nenhuma voz real estiver
+instalada, em vez de declarar o serviço pronto sem conseguir gerar áudio.
 
 Fluxo manual com stack padrão + áudio:
 

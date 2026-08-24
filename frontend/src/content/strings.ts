@@ -27,15 +27,10 @@ export const strings = {
     newConversation: 'Nova conversa',
   },
   modes: {
-    spec4: {
-      label: 'Revisão guiada',
-      shortLabel: 'Revisão',
-      description: 'Recupere a palavra com contexto, áudio e repetição espaçada.',
-    },
-    lingvist: {
-      label: 'Cloze adaptativo',
-      shortLabel: 'Cloze',
-      description: 'Digite no meio da frase e receba pistas progressivas.',
+    practice: {
+      label: 'Prática contextual',
+      shortLabel: 'Prática',
+      description: 'Recupere palavras no contexto com repetição espaçada e ajuda adaptativa.',
     },
     chat: {
       label: 'Chat Coach',
@@ -44,31 +39,13 @@ export const strings = {
     },
   } as const,
   session: {
-    spec4: {
-      title: 'Revisão guiada',
-      subtitle: 'Recuperação ativa · repetição espaçada · contexto',
-      loadingCard: 'Preparando a atividade…',
-      emptyNoCard: 'Nenhuma atividade disponível no momento.',
-      emptyNoCardHint: 'Volte mais tarde ou troque de modo.',
-      errorLoad: 'Não foi possível carregar a atividade.',
-      errorSubmit: 'Não foi possível enviar a resposta.',
-      submitLabel: 'Conferir',
-      audioWord: 'Ouvir palavra',
-      audioSentence: 'Ouvir frase',
-      audioWordAria: 'Reproduzir pronúncia da palavra',
-      audioSentenceAria: 'Reproduzir pronúncia da frase completa',
-      playingAudio: 'reproduzindo áudio',
-      autoAdvance: 'Próximo card em',
-      skipAdvance: 'Avançar agora',
-      pauseAdvance: 'Pausar avanço automático',
-      goalReachedTitle: 'Meta do dia concluída!',
-      goalReachedDesc: 'Você atingiu sua meta de palavras novas hoje.',
-    },
-    lingvist: {
-      title: 'Cloze adaptativo',
-      subtitle: 'Produção escrita · pistas progressivas · áudio',
+    practice: {
+      title: 'Prática contextual',
+      subtitle: 'Recuperação ativa · ajuda adaptativa · repetição espaçada',
       loadingCard: 'Preparando a próxima frase…',
       errorLoad: 'Não foi possível carregar a atividade.',
+      audioWord: 'Ouvir palavra',
+      audioSentence: 'Ouvir frase',
       skipAudio: 'Pular áudio',
       playingAudio: 'reproduzindo áudio',
     },

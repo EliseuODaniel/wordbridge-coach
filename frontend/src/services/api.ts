@@ -14,10 +14,10 @@ export { cardsApi } from './apiCards';
 export type {
   AnswerRequest,
   AnswerResponse,
-  CardResponse,
   Gap,
+  HelpKind,
   LearningContext,
-  LingvistCardResponse,
+  PracticeCardResponse,
   MicroProgress,
 } from './apiCards';
 

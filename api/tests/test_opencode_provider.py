@@ -268,3 +268,62 @@ def test_provider_restricts_tiers_and_models_to_the_muse_contract():
         assert provider.responses_url == "https://opencode.ai/zen/go/v1/responses"
     finally:
         asyncio.run(provider.close())
+
+
+def test_ox_alpha_stream_uses_chat_completions_without_tools_or_files():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["payload"] = json.loads(request.content)
+        return _sse_response(
+            {"choices": [{"delta": {"content": "Fast"}, "finish_reason": None}]},
+            {"choices": [{"delta": {"content": " reply"}, "finish_reason": "stop"}]},
+        )
+
+    async def run():
+        provider = OpenCodeLLMProvider(
+            "test-key",
+            model="x-preview-f-free",
+            transport=httpx.MockTransport(handler),
+            fallback_to_mock=False,
+        )
+        try:
+            return "".join([
+                token
+                async for token in provider.chat_stream(
+                    [{"role": "user", "content": "Hello", "file": "/private"}],
+                    "Tutor",
+                    {"tools": [{"name": "read_file"}]},
+                )
+            ])
+        finally:
+            await provider.close()
+
+    assert asyncio.run(run()) == "Fast reply"
+    assert captured["url"] == "https://opencode.ai/zen/v1/chat/completions"
+    assert captured["payload"] == {
+        "model": "x-preview-f-free",
+        "messages": [
+            {"role": "system", "content": "Tutor"},
+            {"role": "user", "content": "Hello"},
+        ],
+        "max_tokens": 4096,
+        "stream": True,
+    }
+
+
+def test_ox_alpha_is_rejected_for_structured_teacher_analysis():
+    async def run():
+        provider = OpenCodeLLMProvider(
+            "test-key",
+            model="x-preview-f-free",
+            fallback_to_mock=False,
+        )
+        try:
+            with pytest.raises(ValueError, match="does not support the teacher JSON contract"):
+                await provider.generate_teacher_analysis("Hello", "", {}, {})
+        finally:
+            await provider.close()
+
+    asyncio.run(run())

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Literal, Optional
 
 from sqlalchemy import and_, func
 
@@ -28,6 +28,7 @@ def build_selected_card(
     word: Word,
     *,
     is_new: bool,
+    selection_mode: Literal["spec4", "lingvist"],
     exclude_card_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Resolve sentence, build payload, and record the card in session stats."""
@@ -35,7 +36,7 @@ def build_selected_card(
         user_id,
         word.id,
         exclude_card_id,
-        use_lingvist_profile=selector._get_user_mode(user_id) == 'lingvist',
+        use_lingvist_profile=selection_mode == 'lingvist',
     )
     if sentence is None:
         return None
@@ -48,6 +49,7 @@ def get_random_new_card(
     selector: 'CardSelectionService',
     user_id: str,
     progress: 'UserFrequencyProgress',
+    selection_mode: Literal["spec4", "lingvist"],
     exclude_card_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Get the next Lingvist new card in frequency order with small lookahead variety."""
@@ -56,9 +58,7 @@ def get_random_new_card(
         return None
 
     max_rank = min(progress.current_window_end_rank, progress.word_goal_rank)
-    user_mode = selector._get_user_mode(user_id)
-
-    if user_mode == 'lingvist':
+    if selection_mode == 'lingvist':
         profile = selector.progression_service.get_lingvist_difficulty_profile(user_id)
         has_eligible_sentence = selector.db.query(Sentence.id).filter(
             Sentence.word_id == Word.id,
@@ -149,6 +149,7 @@ def get_random_new_card(
         user_id,
         word,
         is_new=True,
+        selection_mode=selection_mode,
         exclude_card_id=exclude_card_id,
     )
 
@@ -157,6 +158,7 @@ def get_review_card(
     selector: 'CardSelectionService',
     user_id: str,
     review_candidates,
+    selection_mode: Literal["spec4", "lingvist"],
     exclude_card_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Pick the best review candidate and return its payload."""
@@ -170,6 +172,7 @@ def get_review_card(
         user_id,
         word,
         is_new=False,
+        selection_mode=selection_mode,
         exclude_card_id=exclude_card_id,
     )
 
@@ -178,6 +181,7 @@ def get_any_eligible_card(
     selector: 'CardSelectionService',
     user_id: str,
     progress: 'UserFrequencyProgress',
+    selection_mode: Literal["spec4", "lingvist"],
     exclude_card_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Fallback to any eligible card to avoid empty seeded environments."""
@@ -209,6 +213,7 @@ def get_any_eligible_card(
         user_id,
         word,
         is_new=is_new,
+        selection_mode=selection_mode,
         exclude_card_id=exclude_card_id,
     )
 
@@ -216,6 +221,7 @@ def get_any_eligible_card(
 def get_due_relearn_card(
     selector: 'CardSelectionService',
     user_id: str,
+    selection_mode: Literal["spec4", "lingvist"],
     exclude_card_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Return the highest-priority relearn card for Lingvist mode."""
@@ -228,4 +234,11 @@ def get_due_relearn_card(
         return None
 
     _, word = result
-    return build_selected_card(selector, user_id, word, is_new=False)
+    return build_selected_card(
+        selector,
+        user_id,
+        word,
+        is_new=False,
+        selection_mode=selection_mode,
+        exclude_card_id=exclude_card_id,
+    )

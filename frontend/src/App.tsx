@@ -1,28 +1,25 @@
 /** Main App Component */
 
 import { useCallback, useEffect, useState } from 'react';
-import StudySession from './components/StudySession';
 import LingvistSession from './components/LingvistSession';
 import ChatCoachSession from './components/ChatCoachSession';
 import UserSelection from './components/UserSelection';
 import ConnectionBanner from './components/ConnectionBanner';
-import type { TrainingMode } from './components/trainingModes';
+import { normalizeTrainingMode, type TrainingMode } from './components/trainingModes';
 import { healthApi } from './services/apiHealth';
 import './index.css';
 
 function getInitialTrainingMode(): TrainingMode {
   const params = new URLSearchParams(window.location.search);
   const modeParam = params.get('mode');
-  if (modeParam === 'lingvist' || modeParam === 'spec4' || modeParam === 'chat') {
-    return modeParam;
-  }
+  const requestedMode = normalizeTrainingMode(modeParam);
+  if (requestedMode) return requestedMode;
 
   const savedMode = localStorage.getItem('preferredTrainingMode');
-  if (savedMode === 'lingvist' || savedMode === 'spec4' || savedMode === 'chat') {
-    return savedMode;
-  }
+  const savedTrainingMode = normalizeTrainingMode(savedMode);
+  if (savedTrainingMode) return savedTrainingMode;
 
-  return 'spec4';
+  return 'practice';
 }
 
 function App() {
@@ -67,7 +64,7 @@ function App() {
           onModeSelect={handleModeSelect}
           selectedMode={trainingMode}
         />
-      ) : trainingMode === 'lingvist' ? (
+      ) : trainingMode === 'practice' ? (
         <LingvistSession
           userId={selectedUserId}
           onExit={handleExit}
@@ -79,13 +76,7 @@ function App() {
           onExit={handleExit}
           onModeChange={handleModeSelect}
         />
-      ) : (
-        <StudySession
-          userId={selectedUserId}
-          onModeChange={handleModeSelect}
-          onExit={handleExit}
-        />
-      )}
+      ) : null}
     </div>
   );
 }

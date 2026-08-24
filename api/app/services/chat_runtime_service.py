@@ -57,11 +57,11 @@ def load_chat_providers_for_conversation(
 ) -> tuple[LLMProvider, LLMProvider]:
     """Load the chat and teacher LLM providers for a conversation."""
     runtime = config or Settings()
-    if runtime.CHAT_LLM_PROVIDER != "llamacpp":
+    if runtime.CHAT_LLM_PROVIDER not in {"llamacpp", "opencode"}:
         provider = get_llm_provider_from_env(runtime)
         return provider, provider
 
-    profiles = get_user_model_profiles(db, conversation.user_id)
+    profiles = get_user_model_profiles(db, conversation.user_id, runtime.CHAT_LLM_PROVIDER)
     chat_profile_id = profiles["chat_model_profile"]
     teacher_profile_id = profiles["teacher_model_profile"]
 

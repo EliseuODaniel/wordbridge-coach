@@ -19,8 +19,8 @@ def test_get_next_lingvist_card_response_restores_target_new_words(monkeypatch):
         def __init__(self, db):
             pass
 
-        def get_next_card_for_user(self, user_id, exclude_card_id=None):
-            calls.append((user_id, exclude_card_id, user.target_new_words))
+        def get_next_card_for_user(self, user_id, exclude_card_id=None, *, selection_mode=None):
+            calls.append((user_id, exclude_card_id, user.target_new_words, selection_mode))
             return {"card_id": "card-1"}
 
     monkeypatch.setattr(card_lingvist_service, "CardSelectionService", FakeSelectionService)
@@ -42,7 +42,12 @@ def test_get_next_lingvist_card_response_restores_target_new_words(monkeypatch):
     )
 
     assert response == {"card_id": "card-1"}
-    assert calls[0] == ("user-1", "card-x", card_lingvist_service.LINGVIST_TARGET_NEW_WORDS)
+    assert calls[0] == (
+        "user-1",
+        "card-x",
+        card_lingvist_service.LINGVIST_TARGET_NEW_WORDS,
+        "lingvist",
+    )
     assert calls[1] == ("commit",)
     assert user.target_new_words == 35
 
@@ -55,7 +60,8 @@ def test_get_next_lingvist_card_response_raises_when_selection_is_empty(monkeypa
         def __init__(self, db):
             pass
 
-        def get_next_card_for_user(self, user_id, exclude_card_id=None):
+        def get_next_card_for_user(self, user_id, exclude_card_id=None, *, selection_mode=None):
+            assert selection_mode == "lingvist"
             return None
 
     monkeypatch.setattr(card_lingvist_service, "CardSelectionService", FakeSelectionService)
@@ -81,7 +87,8 @@ def test_get_next_lingvist_card_response_restores_target_new_words_on_selection_
         def __init__(self, db):
             pass
 
-        def get_next_card_for_user(self, user_id, exclude_card_id=None):
+        def get_next_card_for_user(self, user_id, exclude_card_id=None, *, selection_mode=None):
+            assert selection_mode == "lingvist"
             raise RuntimeError("selection failed")
 
     monkeypatch.setattr(card_lingvist_service, "CardSelectionService", FakeSelectionService)

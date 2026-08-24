@@ -166,6 +166,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
         userId={userId}
         isOpen={isSettingsOpen}
         onClose={closeSettings}
+        onSaved={handleRetryConnection}
       />
 
       <ChatHistoryDrawer

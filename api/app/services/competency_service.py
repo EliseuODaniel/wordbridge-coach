@@ -129,7 +129,7 @@ def update_skill_state(state: LearnerSkillState, *, score: float, was_independen
 
 def record_card_observation(db: Session, *, user_id, card, answer_data, was_correct: bool) -> PedagogicalObservation:
     skill = resolve_card_skill(db, card)
-    hints = max(0, int(answer_data.hints_used or 0))
+    hints = answer_data.effective_hints_used
     attempts = max(1, int(answer_data.attempts or 1))
     independence = hints == 0 and attempts == 1
     score = max(0.35, 1.0 - (0.12 * hints) - (0.15 * (attempts - 1))) if was_correct else 0.0
@@ -155,7 +155,10 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
         learner_answer=answer_data.answer,
         policy_version=POLICY_VERSION,
         model_version=MODEL_VERSION,
-        metadata_json={"answer_validation": "normalized_exact_or_allowed_variant"},
+        metadata_json={
+            "answer_validation": "normalized_exact_or_allowed_variant",
+            "help_kinds": sorted(set(answer_data.help_kinds)),
+        },
     )
     db.add(observation)
     if skill:

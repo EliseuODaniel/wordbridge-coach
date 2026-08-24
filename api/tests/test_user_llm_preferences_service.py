@@ -39,3 +39,10 @@ def test_get_user_llm_preferences_migrates_previous_qwen_default(db_session, tes
 
     assert loaded.chat_model_profile == "qwen3.5-9b"
     assert loaded.teacher_model_profile == "qwen3.5-9b"
+
+
+def test_opencode_preferences_default_to_muse_for_both_roles(db_session, test_user):
+    loaded = get_user_llm_preferences(db_session, test_user.id, provider="opencode")
+
+    assert loaded.chat_model_profile == "muse-spark-1.2-contributor-free"
+    assert loaded.teacher_model_profile == "muse-spark-1.2-contributor-free"

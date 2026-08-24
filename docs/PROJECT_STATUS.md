@@ -4,9 +4,11 @@ Data de referência: 2026-08-24
 
 ## Resumo executivo
 
-Em 2026-08-24, o hardening pós-Fase 11 fechou os riscos residuais encontrados na auditoria técnica: sessões de estudo passaram a cancelar requests, timers e áudio obsoletos; o Lingvist usa a decisão de correção do backend como fonte de verdade; o Chat Coach isola eventos por conversa e confirma a persistência da mensagem antes de limpar o editor; modais empilhados passaram a respeitar apenas o diálogo superior; e gráficos agora limitam escalas, valores não finitos e domínios curtos. O stack sem credencial continua em `mock`; o provider real recomendado passou a ser OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O adaptador usa Responses API, endpoints/modelos fixos, `store=false` e payload textual sem ferramentas ou arquivos. O prompt da conversa agora adota um contrato “especialista primeiro”: acompanha o assunto mais recente, explica e enriquece antes de fazer no máximo uma pergunta final; a avaliação de idioma permanece isolada na lateral. `llama.cpp` permanece disponível no perfil `ai` como alternativa local legada.
+Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. Após um acerto, a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
 
-Na validação externa de 2026-08-24, a chave autorizada listou `muse-spark-1.2-contributor-free` no Zen e `muse-spark-1.2-contributor` no Go. O modelo gratuito passou geração comum, streaming SSE, histórico com papéis `system/user/assistant` e JSON Schema; o provider implementado também passou conversa real, as cinco dimensões independentes do rascunho — incluindo `syntax_score` — e `teacher_analysis` completa. O fallback Go não foi consumido porque o primário funcionou. Como o Contributor Free permite uso de prompts e respostas no treinamento da Meta, o modo permanece explicitamente opt-in e não deve receber dados sensíveis.
+O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
+
+Na validação externa de 2026-08-24, a chave autorizada listou os catálogos Zen/Go. O Muse gratuito passou geração, streaming e JSON Schema. Entre alternativas gratuitas, Ox respondeu bem e mais rápido no cenário curto, mas ignorou o schema; Nemotron foi lento, Hy3 consumiu saída em raciocínio, MiMo retornou `429` e o Muse Go retornou `403` por exigir opt-in do workspace. Como o Contributor Free permite uso de prompts e respostas no treinamento da Meta, o modo permanece explicitamente opt-in e não deve receber dados sensíveis; o modal mostra essa diferença de privacidade por modelo.
 
 Em 2026-08-14, o frontend também recebeu uma refatoração visual responsiva e compacta: shell único para os três modos, hierarquia tipográfica consistente, navegação por modo dentro da sessão, painéis de contexto condensados e explicações secundárias em tooltips acessíveis. No Chat Coach, a conversa passou a usar uma largura editorial controlada e o feedback mostra primeiro apenas a orientação acionável; correções completas, memória pedagógica, métricas e foco da aula ficam em seções recolhíveis. A entrada agora usa perfis progressivamente carregados e organiza modo, perfil e criação sem bloquear a primeira pintura pelas estatísticas.
 
@@ -14,7 +16,7 @@ Na mesma rodada, o runtime de LLM foi auditado e comparado no hardware real. Qwe
 
 O caminho crítico do Chat Coach preserva o aprendizado da telemetria que encontrou microavaliações de 10–14 segundos por tecla no runtime local. Com OpenCode, o Spark voltou à análise durante a digitação sem recriar a fila: o frontend aplica debounce e backpressure latest-only, a API cacheia o resultado multidimensional e o autocomplete reutiliza a sugestão da mesma chamada. Ao enviar, o frontend descarta timers pendentes e a API cancela qualquer análise de rascunho ainda em voo, dando prioridade ao turno do aluno. A API confirma a persistência com `user_message_accepted` antes do streaming, e o Spark também produz a análise rica pós-turno. LanguageTool ficou complementar e opt-in.
 
-A validação mais recente executou `297` testes backend. O recorte original da integração também passou por lint e build do frontend, dois renders Compose e contratos HTTP sem rede; após o contrato “especialista primeiro”, três cenários Playwright Chromium passaram novamente e três conversas reais com o Muse confirmaram conteúdo específico antes de uma única pergunta final. O E2E de Chat Coach exige mensagem persistida, resposta não vazia e `teacher_analysis` visível, evitando o falso positivo anterior que confundia texto do editor com mensagem entregue.
+A validação mais recente executou `303` testes backend. Lint e build do frontend passaram, assim como `docker compose config --quiet`, reconstrução do stack e os `31` cenários Playwright Chromium. O E2E cobre a pausa do avanço contextual, o catálogo Muse/Ox e exige mensagem persistida, resposta não vazia e `teacher_analysis` visível, evitando o falso positivo anterior que confundia texto do editor com mensagem entregue.
 
 Em 2026-08-14, a aplicação recebeu um núcleo de aprendizagem baseado em evidência sem remover os módulos existentes. Spec4 e Lingvist agora compartilham competência explícita, contexto de conteúdo e observações normalizadas; Chat Coach mantém a memória longitudinal e deixou de apresentar uma estimativa de nível derivada apenas de rank como certificação. SM-2 segue produtivo e FSRS 6 opera em sombra até existir calibração longitudinal real.
 
@@ -22,8 +24,7 @@ Também foram adicionados conteúdo contemporâneo autoral/versionado, validaç�
 
 WordBridge Coach já funciona como uma aplicação local multi-serviço para estudo de vocabulário. O projeto foi além do MVP original e hoje mistura:
 
-- loop principal de estudo com SRS
-- um modo estilo Lingvist
+- Prática contextual única com cloze inline e SRS
 - um modo Chat Coach com LLM local
 - TTS local com cache em disco
 - LanguageTool para apoio de escrita
@@ -55,7 +56,7 @@ Direção recomendada:
 
 - workspace atual: `/home/edann/projects/wordbridge-coach`
 - repositório GitHub: `EliseuODaniel/wordbridge-coach`
-- branch de trabalho desta evolução: `recovery/wsl-reorganization-20260813`
+- branch de trabalho desta evolução: `main`
 - destino solicitado para publicação: `origin/main`
 - a rodada inclui a migration `20260814000100`, serviços de competência/conteúdo/FSRS, integração frontend e testes focais
 
@@ -71,14 +72,14 @@ Arquivos mais importantes para a próxima leitura:
 - `api/scripts/export_pedagogy_calibration.py`
 - `api/app/services/lingvist_difficulty_service.py`
 - `api/app/services/lingvist_payload_service.py`
-- `api/app/services/card_spec4_service.py`
+- `frontend/src/components/useLingvistSession.ts`
 - `frontend/src/components/useChatCoachSession.ts`
 - `frontend/src/components/AnalysisPanel.tsx`
 - `frontend/src/components/LearningContextPanel.tsx`
-- `tests/e2e/tests/study-session.spec.ts`
 - `tests/e2e/tests/lingvist-session.spec.ts`
 - `tests/e2e/tests/chat-coach.spec.ts`
 - `tests/e2e/tests/mode-switch.spec.ts`
+- `tts/app/services/tts_service.py`
 
 ## Estado atual do produto
 
@@ -88,7 +89,8 @@ Arquivos mais importantes para a próxima leitura:
 - frontend de 2026-08-24: lint, typecheck e build Vite `8.2.1` passaram
 - Compose de 2026-08-24: stack padrão e perfis `audio`/`ai` passaram em `docker compose config --quiet`
 - smoke isolado de 2026-08-24: build, migrations, seed, health, frontend, criação de perfil e primeiro card passaram; stack e volumes temporários foram removidos
-- E2E Chromium focal de 2026-08-24: `18 passed` para Lingvist, Chat Coach e insights; após o último ajuste de foco/overlay do Modal, o spec de Chat passou novamente com `3 passed`, ambos sem retries
+- E2E Chromium completo de 2026-08-24: `31 passed` em um único projeto Chromium, incluindo Prática contextual, Chat Coach, insights, troca de modo, smoke e perfis
+- TTS Piper de 2026-08-24: downloader corrigido, health condicionado a voz real e WAV PCM validado via Nginx para `en`, `es`, `fr` e `pt`; primeira geração local observada em aproximadamente `1,0–1,1 s`
 - validação final de 2026-08-14: backend completo com `268 passed, 1 skipped`; banco PostgreSQL de teste executado em série
 - cadeia Alembic reaplicada em schema descartável realmente vazio, da primeira revision até `20260814000100 (head)`; compatibilidade ORM pós-migration confirmada por `3 passed`
 - frontend sincronizado com `npm ci`, validado com Vite `8.2.1` e `@vitejs/plugin-react` `6.0.5`; lint, typecheck e build de produção passaram e `npm audit` reportou `0 vulnerabilities`

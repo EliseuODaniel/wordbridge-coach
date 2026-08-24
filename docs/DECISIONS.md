@@ -2318,13 +2318,13 @@ Status: aceito
 
 ### Contexto
 
-O caminho de LLM real dependia de três serviços `llama.cpp`, modelos GGUF, CUDA e VRAM local. O OpenCode publica o Muse Spark 1.2 por Responses API. A conta autorizada confirmou acesso ao modelo gratuito Zen e ao Contributor do plano Go. A troca também altera a fronteira de privacidade: conversa e contexto pedagógico deixam a máquina quando o provider externo está ativo.
+O caminho de LLM real dependia de três serviços `llama.cpp`, modelos GGUF, CUDA e VRAM local. O OpenCode publica o Muse Spark 1.2 por Responses API. A conta autorizada confirmou acesso ao modelo gratuito Zen, enquanto o Contributor do plano Go recusou geração sem o opt-in do workspace. A troca também altera a fronteira de privacidade: conversa e contexto pedagógico deixam a máquina quando o provider externo está ativo.
 
 ### Decisão
 
 - adicionar um `OpenCodeLLMProvider` específico, sem transformar o Chat Coach em agente
 - usar `muse-spark-1.2-contributor-free` em `https://opencode.ai/zen/v1/responses` como primário
-- permitir `muse-spark-1.2-contributor` em `https://opencode.ai/zen/go/v1/responses` somente por seleção manual de `CHAT_OPENCODE_TIER=go`
+- não expor o Contributor Go até que uma nova verificação confirme o opt-in necessário
 - não fazer fallback automático Zen → Go, evitando consumo de assinatura paga sem decisão explícita
 - aceitar apenas papéis textuais `system`, `user` e `assistant`; descartar metadados extras e nunca enviar `tools`, anexos ou conteúdo de arquivos
 - fixar endpoint e modelo por tier, limitar contexto a 50.000 caracteres e saída a 4.096 tokens, e enviar `store=false`
@@ -2338,7 +2338,7 @@ O caminho de LLM real dependia de três serviços `llama.cpp`, modelos GGUF, CUD
 
 ### Evidência e impacto
 
-- autenticação e catálogo retornaram HTTP 200 para os IDs Muse de Zen e Go
+- autenticação e catálogos Zen/Go retornaram HTTP 200; a geração Zen funcionou e a geração Go retornou HTTP 403 sem opt-in
 - o Zen gratuito completou geração textual, streaming SSE, contexto multi-role e JSON Schema
 - o provider da aplicação completou uma resposta conversacional e um `teacher_analysis` validado pelo schema Pydantic
 - o smoke WebSocket completo confirmou Spark em cinco dimensões do rascunho, sugestão fantasma, streaming da conversa e análise do professor no mesmo turno
@@ -2368,3 +2368,81 @@ O prompt conversacional limitava cada resposta a 1–3 frases e exigia sempre um
 - testes de contrato rejeitam a antiga regra de pergunta obrigatória e verificam a nova ordem da resposta
 - uma execução real no Muse Spark 1.2 Contributor Free discutiu buracos negros, queda do Império Romano do Ocidente e prática de violão com 116–181 palavras, conteúdo específico e exatamente uma pergunta final em cada cenário
 - o tutor passa a dividir o trabalho cognitivo da conversa com o aluno, enquanto a pergunta final continua abrindo espaço para produção no idioma-alvo
+
+## 2026-08-24 - Tratar cloze como mecânica e revisão como fase da Prática contextual
+
+Status: aceito
+
+### Contexto
+
+`StudySession` e `LingvistSession` apresentavam duas opções de produto para a mesma tarefa observável: recuperar uma palavra ausente dentro de uma frase e enviar o resultado ao mesmo scheduler. A experiência inline era mais direta, mas a escolha do endpoint ainda podia ser anulada pelo campo persistido `User.mode`, que ficava em `spec4` para perfis criados pela UI. Traduções e áudio também revelavam informação antes da resposta sem entrar na telemetria de pistas.
+
+### Decisão
+
+- manter uma única opção de topo, **Prática contextual**, com input inline e seleção adaptativa
+- derivar do estado do scheduler as fases `learning`, `relearning`, `reviewing` e `consolidating`
+- oferecer ajuda de imediato em aprendizagem/reaprendizagem e recolhê-la inicialmente em revisão/consolidação
+- registrar tipos distintos de ajuda e usar o maior valor entre contador legado e ajudas únicas
+- limitar a qualidade de um acerto apoiado ou posterior a erro a `2`, preservando-o na fila de reaprendizagem até recuperação futura independente
+- ligar `/next-practice` explicitamente à estratégia adaptativa; manter `/next-spec4` e `/next-lingvist` como contratos backend legados e normalizar parâmetros antigos da UI para `practice`
+- remover `StudySession`, seu hook e componentes exclusivos depois da migração do shell
+- avançar automaticamente três segundos depois do término ou salto do áudio, exibindo controles para pausar, retomar ou avançar imediatamente
+
+### Impacto
+
+- o aluno deixa de decidir entre nomes que misturavam intenção didática e mecânica de interação
+- a experiência mais fluida passa a servir tanto introdução quanto revisão, sem perder repetição espaçada
+- a tela pode ser congelada para tradução, feedback, insights e prática de fala sem mudar o ritmo padrão
+- a telemetria distingue corretamente reconhecimento apoiado de recordação independente
+- o campo legado `User.mode` deixa de controlar silenciosamente o algoritmo chamado por um endpoint explícito
+
+## 2026-08-24 - Tornar a preferência OpenCode funcional e baseada em capacidade
+
+Status: aceito
+
+### Contexto
+
+O modal de modelos continuava listando Qwen local mesmo com `CHAT_LLM_PROVIDER=opencode`. A preferência era persistida, mas o runtime OpenCode ignorava os dois IDs e criava uma única instância Muse fixa para conversa e professor. O catálogo atual também contém vários modelos gratuitos, porém gratuidade não implica baixa latência nem compatibilidade com JSON Schema.
+
+### Decisão
+
+- filtrar o catálogo pelo provider ativo e validar cada perfil pelo papel `chat` ou `teacher`
+- manter `muse-spark-1.2-contributor-free` como padrão para os dois papéis
+- permitir `x-preview-f-free` (Ox Alpha Free) somente na conversa
+- criar providers separados quando os perfis de conversa e professor diferirem e reconectar o WebSocket após salvar
+- manter allowlist fechada de modelo, tier, endpoint, protocolo e capacidade; continuar descartando arquivos, anexos, ferramentas e metadados arbitrários
+- exibir no modal a nota de privacidade específica do perfil
+
+### Evidência e impacto
+
+- Muse completou conversa e saída estruturada; Ox respondeu mais rápido no cenário curto, mas ignorou o schema e por isso não pode operar a lateral
+- Nemotron 3.5 Lightning foi lento no teste estruturado, Hy3 consumiu saída em raciocínio, MiMo retornou `429` e Muse Go retornou `403` sem opt-in
+- a configuração visual passa a alterar o runtime real sem oferecer combinações que a aplicação não consegue validar
+- a seleção continua sem conceder acesso ao computador: somente o histórico textual e prompts pedagógicos atravessam a fronteira remota
+
+## 2026-08-24 - Manter Piper como TTS produtivo e tornar sua prontidão honesta
+
+Status: aceito
+
+### Contexto
+
+Os cards sempre publicavam URLs de áudio, mas o stack padrão não iniciava o perfil
+`audio`. Quando o perfil era iniciado sem modelos, o health check ainda retornava
+`200`; além disso, o script de download apontava para um snapshot com uma voz
+espanhola inexistente. O navegador recebia `502` ou `500` e o helper de playback
+tratava o evento de erro como se o áudio tivesse terminado normalmente.
+
+### Decisão
+
+- manter Piper como motor local atual por já atender frases curtas sem enviar texto a terceiros
+- corrigir o catálogo de download para as quatro vozes suportadas (`en`, `es`, `fr`, `pt`)
+- considerar o serviço pronto somente quando ao menos uma voz real estiver carregada e expor os idiomas disponíveis no health check
+- propagar falha ou timeout de playback para a UI, sem bloquear o avanço da sessão
+- avaliar Kokoro 82M local como evolução de naturalidade e Eleven Flash v2.5 como opção cloud de baixa latência antes de trocar o provider
+
+### Evidência e impacto
+
+- sem o perfil `audio`, o Nginx reproduziu o problema com HTTP `502` e `tts could not be resolved`
+- com o serviço sem modelos, a geração reproduziu HTTP `500`
+- após corrigir o downloader, as quatro vozes produziram WAV PCM válido pelo proxy; a primeira geração de cada frase levou cerca de `1,0–1,1 s` no hardware local
+- Piper continua sendo a opção de menor exposição de dados; alternativas de maior naturalidade exigem benchmark auditivo e, no caso cloud, política de credencial, custo e privacidade

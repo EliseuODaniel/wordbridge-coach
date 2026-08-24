@@ -26,32 +26,13 @@ export interface LearningContext {
   next_mode_hint?: string | null;
 }
 
-export interface CardResponse {
-  card_id: string;
-  word_id: string;
-  sentence_id: string;
-  word: string;
-  sentence: string;
-  gap: Gap;
-  sentence_translation: string;
-  grammar_hint: string;
-  memory_stage: string;
-  is_new: boolean;
-  audio_word_url: string;
-  audio_sentence_url: string;
-  sentence_source?: string | null;
-  learning_context?: LearningContext | null;
-  competency?: CompetencyContext | null;
-  content_context: ContentContext;
-}
-
 export interface MicroProgress {
   current: number;
   total: number;
   new_words: number;
 }
 
-export interface LingvistCardResponse {
+export interface PracticeCardResponse {
   card_id: string;
   word_id: string;
   sentence_id: string;
@@ -64,6 +45,7 @@ export interface LingvistCardResponse {
   sentence_translation_pt: string | null;
   sentence_source?: string | null;
   is_new: boolean;
+  learning_phase: 'learning' | 'relearning' | 'reviewing' | 'consolidating';
   micro_progress: MicroProgress;
   audio_word_url: string;
   audio_sentence_url: string;
@@ -71,6 +53,15 @@ export interface LingvistCardResponse {
   competency?: CompetencyContext | null;
   content_context: ContentContext;
 }
+
+export type HelpKind =
+  | 'length_hint'
+  | 'letter_hint'
+  | 'word_translation'
+  | 'sentence_translation'
+  | 'word_audio'
+  | 'sentence_audio'
+  | 'answer_reveal';
 
 export interface CompetencyContext {
   code: string;
@@ -102,6 +93,7 @@ export interface AnswerRequest {
   response_time_ms: number;
   attempts?: number;
   hints_used?: number;
+  help_kinds?: HelpKind[];
   mode?: 'spec4' | 'lingvist';
   task_type?: 'gap_recall' | 'cloze_completion';
   session_id?: string;
@@ -133,16 +125,8 @@ const buildCardQueryParams = (userId?: string, excludeCardId?: string): CardQuer
 };
 
 export const cardsApi = {
-  getNextCard: async (userId?: string, excludeCardId?: string, signal?: AbortSignal): Promise<CardResponse> => {
-    const response = await api.get('/api/v1/cards/next-spec4', {
-      params: buildCardQueryParams(userId, excludeCardId),
-      signal,
-    });
-    return response.data;
-  },
-
-  getNextLingvistCard: async (userId?: string, excludeCardId?: string, signal?: AbortSignal): Promise<LingvistCardResponse> => {
-    const response = await api.get('/api/v1/cards/next-lingvist', {
+  getNextPracticeCard: async (userId?: string, excludeCardId?: string, signal?: AbortSignal): Promise<PracticeCardResponse> => {
+    const response = await api.get('/api/v1/cards/next-practice', {
       params: buildCardQueryParams(userId, excludeCardId),
       signal,
     });

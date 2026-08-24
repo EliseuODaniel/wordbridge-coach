@@ -3,6 +3,23 @@
 Data de início desta nova fase: 2026-03-23
 Atualização mais recente: 2026-08-24
 
+## Fase 12: Prática contextual e seleção remota honesta
+
+Status: implementado; aguardando calibração longitudinal com uso real
+
+- [x] consolidar Revisão guiada e Cloze adaptativo em uma única Prática contextual
+- [x] preservar URLs legadas e o `data-testid` do input inline durante a migração
+- [x] tornar a estratégia de seleção explícita no backend, independente de `User.mode`
+- [x] derivar fases automáticas de aprendizagem, reaprendizagem, revisão e consolidação
+- [x] registrar traduções, áudio e pistas como suporte e separar acerto apoiado de recuperação independente
+- [x] avançar automaticamente após o áudio, com pausa, retomada e avanço imediato visíveis
+- [x] fazer o seletor OpenCode controlar de fato os providers do WebSocket
+- [x] manter Muse Spark como padrão de conversa e análise; oferecer Ox somente no chat
+- [x] expor a política de dados por modelo e reconectar após salvar
+- [ ] calibrar limiares de suporte e relearn com recordação atrasada real
+- [ ] comparar Piper e Kokoro 82M com um corpus curto multilíngue; só então decidir migração local de voz
+- [ ] avaliar Eleven Flash v2.5 apenas como provider cloud opt-in, com custo, privacidade e TTFA medidos no Brasil
+
 ## Fase 11: Refatoração de UX
 
 Status: implementado e validado no frontend e specs E2E

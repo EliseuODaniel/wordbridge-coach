@@ -1,6 +1,6 @@
 """Card selection service implementing Spec4 intelligent mixing"""
 
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List, Literal, Tuple
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -67,6 +67,7 @@ class CardSelectionService:
         word: Word,
         *,
         is_new: bool,
+        selection_mode: Literal["spec4", "lingvist"],
         exclude_card_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Proxy card payload assembly for extracted resolution services."""
@@ -75,10 +76,17 @@ class CardSelectionService:
             user_id,
             word,
             is_new=is_new,
+            selection_mode=selection_mode,
             exclude_card_id=exclude_card_id,
         )
 
-    def get_next_card_for_user(self, user_id: str, exclude_card_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    def get_next_card_for_user(
+        self,
+        user_id: str,
+        exclude_card_id: Optional[str] = None,
+        *,
+        selection_mode: Optional[Literal["spec4", "lingvist"]] = None,
+    ) -> Optional[Dict[str, Any]]:
         """
         Get next card for user implementing Spec4's getNextCardForUser algorithm
         Mixes new words (25%) with reviews (75%) and reinforces errors
@@ -89,8 +97,9 @@ class CardSelectionService:
             user_id: User identifier
             exclude_card_id: Optional card ID to exclude from selection (avoids immediate repetition)
         """
-        # Get user mode
-        user_mode = self._get_user_mode(user_id)
+        # Endpoint callers choose the algorithm explicitly. Persisted user.mode is
+        # retained only as a compatibility fallback for older internal callers.
+        user_mode = selection_mode or self._get_user_mode(user_id)
 
         if user_mode == 'lingvist':
             return self._get_next_card_lingvist(user_id, exclude_card_id)
@@ -109,10 +118,17 @@ class CardSelectionService:
         self,
         user_id: str,
         progress: UserFrequencyProgress,
+        selection_mode: Literal["spec4", "lingvist"],
         exclude_card_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Proxy new-card selection for extracted resolution services."""
-        return _get_random_new_card_service(self, user_id, progress, exclude_card_id)
+        return _get_random_new_card_service(
+            self,
+            user_id,
+            progress,
+            selection_mode,
+            exclude_card_id,
+        )
 
     def get_due_review_words(self, db: Session, user_id: str, max_count: int = 50,
                             exclude_card_id: Optional[str] = None) -> List[Tuple[Word, UserCardState]]:
@@ -142,19 +158,33 @@ class CardSelectionService:
         self,
         user_id: str,
         review_candidates,
+        selection_mode: Literal["spec4", "lingvist"],
         exclude_card_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Proxy review-card selection for extracted resolution services."""
-        return _get_review_card_service(self, user_id, review_candidates, exclude_card_id)
+        return _get_review_card_service(
+            self,
+            user_id,
+            review_candidates,
+            selection_mode,
+            exclude_card_id,
+        )
 
     def _get_any_eligible_card(
         self,
         user_id: str,
         progress: UserFrequencyProgress,
+        selection_mode: Literal["spec4", "lingvist"],
         exclude_card_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Proxy fallback-card selection for extracted resolution services."""
-        return _get_any_eligible_card_service(self, user_id, progress, exclude_card_id)
+        return _get_any_eligible_card_service(
+            self,
+            user_id,
+            progress,
+            selection_mode,
+            exclude_card_id,
+        )
 
     def _build_card_context(
         self,
@@ -211,10 +241,16 @@ class CardSelectionService:
     def _get_due_relearn_card(
         self,
         user_id: str,
+        selection_mode: Literal["spec4", "lingvist"],
         exclude_card_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Proxy relearn-card lookup for extracted resolution services."""
-        return _get_due_relearn_card_service(self, user_id, exclude_card_id)
+        return _get_due_relearn_card_service(
+            self,
+            user_id,
+            selection_mode,
+            exclude_card_id,
+        )
 
     def _count_reviews_due(self, user_id: str) -> int:
         """Count cards due for review (excluding new cards)"""

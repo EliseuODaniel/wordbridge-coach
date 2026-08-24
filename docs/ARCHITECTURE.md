@@ -29,7 +29,6 @@ Responsabilidades:
 Entradas importantes:
 
 - `frontend/src/App.tsx`
-- `frontend/src/components/StudySession.tsx`
 - `frontend/src/components/LingvistSession.tsx`
 - `frontend/src/components/ChatCoachSession.tsx`
 
@@ -90,7 +89,7 @@ Dependências observadas:
 
 Topologia atual de LLM:
 
-- `opencode`: provider real recomendado, opt-in, usando Muse Spark 1.2 Contributor Free por Responses API sem ferramentas
+- `opencode`: provider real recomendado e opt-in; Muse Spark 1.2 Free atende conversa e análise estruturada, enquanto Ox Alpha Free é opção apenas para conversa
 
 - `llm`: perfil principal recomendado, usando Qwen3.5 9B Q4_K_S quantizado em GGUF
 - `llm_chat`: perfil opcional de baixa latência com Phi-3 Mini
@@ -103,7 +102,7 @@ Topologia operacional padrão:
 - stack com IA externa: `CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true ... docker compose up -d --build db api frontend`
 - stack com IA local legada: `docker compose --profile ai up -d --build`
 - o Chat Coach funciona com provider `mock` no stack padrão; OpenCode não exige perfil Compose; respostas por `llama.cpp` dependem do perfil `ai`; áudio local depende do perfil `audio`
-- o perfil `audio` usa uma imagem TTS pequena e sob demanda; modelos Piper ficam no volume `tts_models` e devem ser baixados separadamente quando áudio real for necessário
+- o perfil `audio` usa uma imagem TTS pequena e sob demanda; modelos Piper ficam no volume `tts_models`, devem ser baixados separadamente na primeira execução e fazem parte do health de prontidão
 
 ## Fronteiras operacionais atuais
 
@@ -117,27 +116,22 @@ Topologia operacional padrão:
 - payloads de áudio e TTS usam URLs relativas, reduzindo acoplamento com host fixo
 - o lookup e a serialização de insights por palavra/card vivem em um service dedicado, reduzindo duplicação na borda HTTP
 - o runtime base da API não instala Argos Translate; tradução offline é extra opcional via `INSTALL_ARGOS=true`
-- a configuração tipada resolve `mock`, `opencode`, `llamacpp` e providers compatíveis com OpenAI; apenas o modo `llamacpp` consulta perfis de modelo do usuário, e providers criados por WebSocket são fechados ao encerrar a sessão
-- `opencode` só aceita os endpoints/IDs Muse fixos de Zen e Go, serializa apenas mensagens textuais do Chat Coach, usa `store=false` e nunca envia ferramentas ou conteúdo de arquivos; ainda assim, o texto da conversa sai da máquina e segue a política de dados do modelo selecionado
+- a configuração tipada resolve `mock`, `opencode`, `llamacpp` e providers compatíveis com OpenAI; `opencode` e `llamacpp` consultam preferências por usuário e providers criados por WebSocket são fechados ao encerrar a sessão
+- o catálogo OpenCode é uma allowlist curta: Muse Spark 1.2 Free usa Responses API para conversa/análise; Ox Alpha Free usa Chat Completions somente para conversa; payloads aceitam apenas mensagens textuais e nunca incluem ferramentas ou conteúdo de arquivos
+- o modal de modelos filtra opções por capacidade, reconecta o WebSocket após salvar e mostra a política de dados específica; a conversa textual ainda sai da máquina quando OpenCode está ativo
 
 ## Fluxos principais
 
-### Estudo principal
+### Prática contextual
 
 1. frontend seleciona usuário
-2. frontend pede próximo card
-3. API aplica regras de seleção e progresso
+2. frontend pede `/cards/next-practice`; URLs antigas `spec4`/`lingvist` são aliases de navegação para a experiência única
+3. API usa explicitamente a estratégia adaptativa, sem depender do campo `User.mode`
 4. API injeta `learning_context` derivado da memória pedagógica mais recente quando existir contexto longitudinal de Chat Coach
 5. frontend mostra o foco atual, o objetivo da sessão e o racional pedagógico do modo
-6. frontend envia resposta
-7. API registra review, feedback e estatísticas
-
-### Lingvist
-
-1. frontend entra no modo Lingvist
-2. API retorna conteúdo com apoio de tradução, hints, progressão e `learning_context` compartilhado
-3. frontend mostra contexto pedagógico compacto acima do card
-4. frontend atualiza a sessão com feedback e métricas
+6. frontend oferece input inline e classifica cada item como `Aprendendo`, `Reaprendendo`, `Revisando` ou `Consolidando`
+7. traduções, áudio e pistas só contam quando expostos; um acerto apoiado entra em relearn e só vira evidência independente após recuperação futura sem ajuda
+8. após acerto, frontend toca a frase e libera prática de fala local; API registra review, suporte, feedback e estatísticas
 
 ### Chat Coach
 
@@ -162,7 +156,7 @@ O núcleo pedagógico normalizado separa quatro conceitos:
 - `pedagogical_observation`: evento bruto da atividade, incluindo modo, tarefa, acerto, suporte, tentativas e latência
 - `learner_skill_state`: projeção interpretável da evidência, com domínio estimado, confiança, independência e próxima prática
 
-Os cards Spec4 e Lingvist projetam a mesma competência e o mesmo contexto de conteúdo. A faixa CEFR exibida é instrucional e nunca é apresentada como certificação. A API não expõe um endpoint público de perfil de competências enquanto não existir autenticação e autorização por usuário.
+Cada item da Prática contextual projeta a mesma competência e o mesmo contexto de conteúdo independentemente da fase. A faixa CEFR exibida é instrucional e nunca é apresentada como certificação. A API não expõe um endpoint público de perfil de competências enquanto não existir autenticação e autorização por usuário.
 
 ### Scheduling
 
@@ -189,7 +183,7 @@ Os cards Spec4 e Lingvist projetam a mesma competência e o mesmo contexto de co
 
 - `docker-compose.yml` concentra muita responsabilidade operacional
 - Chat Coach depende de múltiplos serviços e configurações
-- frontend acumula três experiências diferentes no mesmo app
+- frontend mantém duas experiências complementares: recuperação contextual e produção livre no chat
 - parte das features de analytics e progressão atravessa vários modelos e serviços
 - o ambiente local de 8 GB de VRAM não deve manter múltiplos modelos médios sempre ativos sem necessidade
 - ambiente híbrido Windows/WSL não deve compartilhar o mesmo `frontend/node_modules` entre installs Linux e execução via `node.exe`

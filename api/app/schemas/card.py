@@ -1,6 +1,6 @@
 """Pydantic schemas for Card operations"""
 
-from typing import Optional, Dict, Any, Literal
+from typing import Optional, Dict, Any, List, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 import uuid
@@ -124,6 +124,21 @@ class AnswerRequest(BaseModel):
     )
     attempts: int = Field(default=1, ge=1, le=20, description="Number of attempts taken")
     hints_used: int = Field(default=0, ge=0, le=20, description="Number of hints used")
+    help_kinds: List[
+        Literal[
+            "length_hint",
+            "letter_hint",
+            "word_translation",
+            "sentence_translation",
+            "word_audio",
+            "sentence_audio",
+            "answer_reveal",
+        ]
+    ] = Field(
+        default_factory=list,
+        max_length=7,
+        description="Distinct support types exposed before this answer",
+    )
     mode: Literal["spec4", "lingvist"] = Field(
         default="spec4",
         description="Originating study mode for pedagogical evidence",
@@ -136,6 +151,11 @@ class AnswerRequest(BaseModel):
         default=None,
         description="Optional client session identifier for longitudinal analysis",
     )
+
+    @property
+    def effective_hints_used(self) -> int:
+        """Keep legacy counters while making every exposed support observable."""
+        return max(self.hints_used, len(set(self.help_kinds)))
 
 class AnswerResponse(BaseModel):
     """Response schema for POST /api/cards/{id}/answer - EXACT match to specification"""

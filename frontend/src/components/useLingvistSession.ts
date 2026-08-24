@@ -1,38 +1,51 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { cardsApi, type LingvistCardResponse, type AnswerResponse } from '../services/apiCards';
+import { cardsApi, type PracticeCardResponse, type AnswerResponse, type HelpKind } from '../services/apiCards';
 import { getApiErrorMessage, getApiErrorStatus } from '../services/apiErrors';
 import { audioService } from '../services/audio';
 import { strings } from '../content/strings';
 
 interface UseLingvistSessionResult {
+  autoAdvanceSeconds: number;
   attempts: number;
   audioError: string | null;
-  currentCard: LingvistCardResponse | null;
+  currentCard: PracticeCardResponse | null;
   errorMessage: string | null;
   feedback: AnswerResponse | null;
   hintLevel: number;
+  helpKinds: HelpKind[];
   isInputLocked: boolean;
+  isAutoAdvancePaused: boolean;
   isPlayingAudio: boolean;
+  isRoundComplete: boolean;
   isSubmitting: boolean;
   handlePlaySentenceAudio: () => Promise<void>;
   handlePlayWordAudio: () => Promise<void>;
+  handleRevealSentenceTranslation: () => void;
+  handleRevealWordTranslation: () => void;
   handleRetryLoad: () => Promise<void>;
+  handleNextCard: () => Promise<void>;
+  handleToggleAutoAdvance: () => void;
   handleSubmit: (answer: string) => Promise<void>;
   handleSkipAudio: () => Promise<void>;
   handleUserEdit: () => void;
 }
 
 export const useLingvistSession = (userId?: string): UseLingvistSessionResult => {
-  const [currentCard, setCurrentCard] = useState<LingvistCardResponse | null>(null);
+  const autoAdvanceDelaySeconds = 3;
+  const [currentCard, setCurrentCard] = useState<PracticeCardResponse | null>(null);
   const [feedback, setFeedback] = useState<AnswerResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [startTime, setStartTime] = useState<number>(Date.now());
   const [hintLevel, setHintLevel] = useState(0);
+  const [helpKinds, setHelpKinds] = useState<HelpKind[]>([]);
   const [isInputLocked, setIsInputLocked] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [isRoundComplete, setIsRoundComplete] = useState(false);
+  const [isAutoAdvancePaused, setIsAutoAdvancePaused] = useState(false);
+  const [autoAdvanceSeconds, setAutoAdvanceSeconds] = useState(autoAdvanceDelaySeconds);
   const [audioError, setAudioError] = useState<string | null>(null);
   const requestEpochRef = useRef(0);
   const audioAbortRef = useRef<AbortController | null>(null);
@@ -40,19 +53,27 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   const submitRequestAbortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(false);
 
+  const recordHelp = useCallback((kind: HelpKind) => {
+    setHelpKinds((current) => current.includes(kind) ? current : [...current, kind]);
+  }, []);
+
   const resetRoundState = useCallback(() => {
     setCurrentCard(null);
     setFeedback(null);
     setErrorMessage(null);
     setAttempts(0);
     setHintLevel(0);
+    setHelpKinds([]);
     setIsInputLocked(false);
     setIsPlayingAudio(false);
+    setIsRoundComplete(false);
+    setIsAutoAdvancePaused(false);
+    setAutoAdvanceSeconds(autoAdvanceDelaySeconds);
     setAudioError(null);
     setStartTime(Date.now());
   }, []);
 
-  const preloadCardAudio = useCallback((card: LingvistCardResponse) => {
+  const preloadCardAudio = useCallback((card: PracticeCardResponse) => {
     if (card.audio_word_url) {
       audioService.preloadFromUrl(card.audio_word_url).catch(() => {});
     }
@@ -92,7 +113,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     try {
       resetRoundState();
 
-      const card = await cardsApi.getNextLingvistCard(userId, excludeCardId, requestAbort.signal);
+      const card = await cardsApi.getNextPracticeCard(userId, excludeCardId, requestAbort.signal);
 
       if (!mountedRef.current || requestEpoch !== requestEpochRef.current) {
         return;
@@ -119,26 +140,43 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     }
   }, [preloadCardAudio, resetRoundState, userId]);
 
+  useEffect(() => {
+    if (!isRoundComplete || isAutoAdvancePaused || !currentCard) return;
+
+    if (autoAdvanceSeconds <= 0) {
+      void loadNextCard(currentCard.card_id);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setAutoAdvanceSeconds((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [autoAdvanceSeconds, currentCard, isAutoAdvancePaused, isRoundComplete, loadNextCard]);
+
   const handleUserEdit = useCallback(() => {
     setFeedback(null);
     setErrorMessage(null);
   }, []);
 
   const handlePlayWordAudio = useCallback(async () => {
+    recordHelp('word_audio');
     await playAudioUrl(
       currentCard?.audio_word_url,
       strings.audio.unavailableWord,
       strings.audio.failedWord
     );
-  }, [currentCard?.audio_word_url, playAudioUrl]);
+  }, [currentCard?.audio_word_url, playAudioUrl, recordHelp]);
 
   const handlePlaySentenceAudio = useCallback(async () => {
+    recordHelp('sentence_audio');
     await playAudioUrl(
       currentCard?.audio_sentence_url,
       strings.audio.unavailableSentence,
       strings.audio.failedSentence
     );
-  }, [currentCard?.audio_sentence_url, playAudioUrl]);
+  }, [currentCard?.audio_sentence_url, playAudioUrl, recordHelp]);
 
   const handleSubmit = useCallback(async (answer: string) => {
     if (!currentCard || isSubmitting || isInputLocked) {
@@ -154,6 +192,13 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       const submitAbort = new AbortController();
       submitRequestAbortRef.current = submitAbort;
       const responseTime = Date.now() - startTime;
+      const progressiveHelp: HelpKind[] = [];
+      if (hintLevel >= 1) progressiveHelp.push('length_hint');
+      if (hintLevel >= 2) progressiveHelp.push('letter_hint');
+      if (hintLevel >= 4) progressiveHelp.push('word_translation');
+      if (hintLevel >= 5) progressiveHelp.push('sentence_translation');
+      if (hintLevel >= 6) progressiveHelp.push('answer_reveal');
+      const submittedHelpKinds = [...new Set([...helpKinds, ...progressiveHelp])];
 
       const response = await cardsApi.submitAnswer(
         submittedCard.card_id,
@@ -162,6 +207,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
           response_time_ms: responseTime,
           attempts: attempts + 1,
           hints_used: hintLevel,
+          help_kinds: submittedHelpKinds,
           mode: 'lingvist',
           task_type: 'cloze_completion',
         },
@@ -186,11 +232,17 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
           audioAbortRef.current = audioAbort;
           setIsPlayingAudio(true);
 
-          await audioService.playFromUrlAndWaitEnded(
-            submittedCard.audio_sentence_url,
-            60000,
-            audioAbort.signal
-          );
+          try {
+            await audioService.playFromUrlAndWaitEnded(
+              submittedCard.audio_sentence_url,
+              60000,
+              audioAbort.signal
+            );
+          } catch {
+            if (!audioAbort.signal.aborted) {
+              setAudioError(strings.audio.failedSentence);
+            }
+          }
 
           if (audioAbortRef.current === audioAbort) {
             audioAbortRef.current = null;
@@ -199,7 +251,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
 
         if (mountedRef.current && requestEpoch === requestEpochRef.current) {
           setIsPlayingAudio(false);
-          await loadNextCard(submittedCard.card_id);
+          setIsRoundComplete(true);
         }
       } else {
         const maxHintLevel = 6;
@@ -220,7 +272,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       }
       submitRequestAbortRef.current = null;
     }
-  }, [attempts, currentCard, hintLevel, isInputLocked, isSubmitting, loadNextCard, startTime, userId]);
+  }, [attempts, currentCard, helpKinds, hintLevel, isInputLocked, isSubmitting, startTime, userId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -243,24 +295,35 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     audioAbortRef.current = null;
     audioService.stopCurrentAudio();
     setIsPlayingAudio(false);
+    setIsRoundComplete(true);
   }, []);
 
   return {
+    autoAdvanceSeconds,
     attempts,
     audioError,
     currentCard,
     errorMessage,
     feedback,
     hintLevel,
+    helpKinds,
     isInputLocked,
+    isAutoAdvancePaused,
     isPlayingAudio,
+    isRoundComplete,
     isSubmitting,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
+    handleRevealSentenceTranslation: () => recordHelp('sentence_translation'),
+    handleRevealWordTranslation: () => recordHelp('word_translation'),
     handleRetryLoad: async () => {
       setErrorMessage(null);
       await loadNextCard();
     },
+    handleNextCard: async () => {
+      if (currentCard) await loadNextCard(currentCard.card_id);
+    },
+    handleToggleAutoAdvance: () => setIsAutoAdvancePaused((paused) => !paused),
     handleSubmit,
     handleSkipAudio,
     handleUserEdit,

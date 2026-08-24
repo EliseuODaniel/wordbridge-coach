@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.config import Settings
 from app.schemas.llm_profiles import (
     LLMProfileListResponse,
     LLMProfileResponse,
@@ -45,7 +46,8 @@ async def get_available_llm_profiles(
 
     Returns catalog of models that can be selected for chat or teacher analysis.
     """
-    profiles = list_profiles()
+    provider = Settings().CHAT_LLM_PROVIDER
+    profiles = list_profiles(provider)
 
     # Convert LLMProfile objects to dicts for Pydantic serialization
     profiles_data = [profile.model_dump() for profile in profiles]
@@ -66,6 +68,8 @@ async def get_llm_profile(
     """
     try:
         profile = get_profile(profile_id)
+        if profile.provider != Settings().CHAT_LLM_PROVIDER:
+            raise ValueError("Profile does not belong to the active provider")
         logger.info(f"[LLM_PROFILES] Retrieved profile {profile_id} for user_id={user_id}")
         return profile.model_dump()
     except ValueError as e:
@@ -89,7 +93,7 @@ async def get_my_llm_preferences(
     Get current user's LLM preferences.
 
     Returns the selected models for chat and teacher analysis.
-    If user has no preferences set, returns defaults (qwen3.5-9b for both).
+    If user has no preferences set, returns the defaults for the active provider.
     """
     # Convert user_id string to UUID
     if user_id:
@@ -105,7 +109,8 @@ async def get_my_llm_preferences(
         # Demo user fallback
         user_uuid = uuid.UUID("dceadc65-5f92-4e0c-8422-c7013a69ba18")
 
-    preferences = get_user_llm_preferences(db, user_uuid)
+    provider = Settings().CHAT_LLM_PROVIDER
+    preferences = get_user_llm_preferences(db, user_uuid, provider)
 
     logger.info(f"[LLM_PREFS] Retrieved preferences for user_id={user_id}: "
                 f"chat={preferences.chat_model_profile}, "
@@ -156,7 +161,8 @@ async def update_my_llm_preferences(
     # Both null is a no-op
     if chat_profile is None and teacher_profile is None:
         logger.info(f"[LLM_PREFS] No-op update for user_id={user_id} (both fields null)")
-        preferences = get_user_llm_preferences(db, user_uuid)
+        provider = Settings().CHAT_LLM_PROVIDER
+        preferences = get_user_llm_preferences(db, user_uuid, provider)
         return UserLLMPreferencesResponse(
             id=str(preferences.id),
             user_id=str(preferences.user_id),
@@ -167,11 +173,13 @@ async def update_my_llm_preferences(
         )
 
     try:
+        provider = Settings().CHAT_LLM_PROVIDER
         preferences = update_user_llm_preferences(
             db,
             user_uuid,
             chat_model_profile=chat_profile,
-            teacher_model_profile=teacher_profile
+            teacher_model_profile=teacher_profile,
+            provider=provider,
         )
 
         logger.info(f"[LLM_PREFS] Updated preferences for user_id={user_id}: "

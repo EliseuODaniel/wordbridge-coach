@@ -12,6 +12,9 @@ export interface LLMProfile {
   quality_tier: string;
   speed_tier: string;
   description: string;
+  supported_roles: Array<'chat' | 'teacher'>;
+  api_style: 'local' | 'responses' | 'chat_completions';
+  privacy_note: string;
 }
 
 export interface UserLLMPreferences {

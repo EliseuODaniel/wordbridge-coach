@@ -34,16 +34,16 @@ def select_next_card_spec4(
     )
 
     if selector._should_try_new_card_spec4(new_share):
-        new_card = selector._get_random_new_card(user_id, progress, exclude_card_id)
+        new_card = selector._get_random_new_card(user_id, progress, "spec4", exclude_card_id)
         if new_card:
             return new_card
 
     if review_candidates:
-        review_card = selector._get_review_card(user_id, review_candidates, exclude_card_id)
+        review_card = selector._get_review_card(user_id, review_candidates, "spec4", exclude_card_id)
         if review_card:
             return review_card
 
-    fallback_card = selector._get_any_eligible_card(user_id, progress, exclude_card_id)
+    fallback_card = selector._get_any_eligible_card(user_id, progress, "spec4", exclude_card_id)
     if fallback_card:
         return fallback_card
 
@@ -57,7 +57,7 @@ def select_next_card_lingvist(
     exclude_card_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Run the Lingvist-specific relearn/adaptive share flow."""
-    relearn_card = selector._get_due_relearn_card(user_id, exclude_card_id)
+    relearn_card = selector._get_due_relearn_card(user_id, "lingvist", exclude_card_id)
     if relearn_card:
         return relearn_card
 
@@ -82,7 +82,7 @@ def select_next_card_lingvist(
             adaptive_new_share=new_share,
             reviews_due_count=reviews_due_count,
         ):
-            new_card = selector._get_random_new_card(user_id, progress, exclude_card_id)
+            new_card = selector._get_random_new_card(user_id, progress, "lingvist", exclude_card_id)
             if new_card:
                 return new_card
 
@@ -93,12 +93,12 @@ def select_next_card_lingvist(
         exclude_card_id=exclude_card_id,
     )
     if review_candidates:
-        review_card = selector._get_review_card(user_id, review_candidates, exclude_card_id)
+        review_card = selector._get_review_card(user_id, review_candidates, "lingvist", exclude_card_id)
         if review_card:
             return review_card
 
     progress = selector.progression_service.get_or_create_user_progress(user_id)
-    fallback_card = selector._get_any_eligible_card(user_id, progress, exclude_card_id)
+    fallback_card = selector._get_any_eligible_card(user_id, progress, "lingvist", exclude_card_id)
     if fallback_card:
         return fallback_card
 

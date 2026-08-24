@@ -187,3 +187,27 @@ def test_submit_card_answer_rolls_back_commit_errors(monkeypatch):
         )
 
     assert calls == ["rollback"]
+
+
+def test_supported_success_is_not_counted_as_independent_retrieval():
+    card = SimpleNamespace(
+        sentence=SimpleNamespace(
+            text="The ___ is here.",
+            id="sentence-1",
+            word=SimpleNamespace(text="book", features={}),
+        )
+    )
+    answer = AnswerRequest(
+        answer="book",
+        response_time_ms=1200,
+        attempts=1,
+        hints_used=0,
+        help_kinds=["word_audio"],
+        mode="lingvist",
+    )
+
+    evaluation = card_submission_service.evaluate_answer_submission(card, answer)
+
+    assert answer.effective_hints_used == 1
+    assert evaluation["is_correct"] is True
+    assert evaluation["quality"] == 2

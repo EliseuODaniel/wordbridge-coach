@@ -36,6 +36,7 @@ def get_next_lingvist_card_response(
         card_context = card_service.get_next_card_for_user(
             resolved_user_id,
             exclude_card_id=exclude_card_id,
+            selection_mode="lingvist",
         )
     finally:
         if user and original_target_new is not None:

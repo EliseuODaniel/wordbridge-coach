@@ -31,7 +31,7 @@ test.describe('Word Insights and Statistics', () => {
 
   test('displays word frequency insights', async ({ page }) => {
     // Check if we have cards available first
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    const hasCards = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
     if (!hasCards) {
       console.log('No cards available - skipping insights test');
@@ -53,7 +53,7 @@ test.describe('Word Insights and Statistics', () => {
   });
 
   test('mantém eixos reais e idioma do dado nos gráficos', async ({ page }) => {
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    const hasCards = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
     test.skip(!hasCards, 'O seed não forneceu card para abrir os insights.');
 
     await page.route('**/api/v1/insights/user/*/daily**', async (route) => {
@@ -103,7 +103,7 @@ test.describe('Word Insights and Statistics', () => {
 
   test('shows recent performance after answering cards', async ({ page }) => {
     // Check if we have cards available first
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    const hasCards = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
     if (!hasCards) {
       console.log('No cards available - skipping performance test');
@@ -113,18 +113,17 @@ test.describe('Word Insights and Statistics', () => {
     // Answer several cards to generate data
     for (let i = 0; i < 3; i++) {
       // Check if answer input is available
-      const hasAnswerInput = await page.locator('[data-testid="answer-input"]').isVisible().catch(() => false);
+      const hasAnswerInput = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
       if (!hasAnswerInput) {
         console.log('No answer input available - stopping card answering');
         break; // Exit loop gracefully
       }
 
-      const answerInput = page.locator('[data-testid="answer-input"]');
+      const answerInput = page.locator('[data-testid="lingvist-inline-input"]');
       await answerInput.fill('there'); // Common test word
 
-      const checkButton = page.locator('[data-testid="answer-submit"]');
-      await checkButton.click();
+      await answerInput.press('Enter');
 
       // Wait for feedback and next card
       await page.waitForTimeout(1000);
@@ -145,7 +144,7 @@ test.describe('Word Insights and Statistics', () => {
 
   test('displays theme performance data', async ({ page }) => {
     // Check if we have cards available first
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    const hasCards = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
     if (!hasCards) {
       console.log('No cards available - skipping theme performance test');
@@ -153,13 +152,12 @@ test.describe('Word Insights and Statistics', () => {
     }
 
     // Wait for answer input with data-testid
-    await page.waitForSelector('[data-testid="answer-input"]', { timeout: 5000 });
+    await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 5000 });
 
-    const answerInput = page.locator('[data-testid="answer-input"]');
+    const answerInput = page.locator('[data-testid="lingvist-inline-input"]');
     await answerInput.fill('there');
 
-    const checkButton = page.locator('[data-testid="answer-submit"]');
-    await checkButton.click();
+    await answerInput.press('Enter');
 
     await page.waitForTimeout(1000); // Short wait for theme data processing
 
@@ -173,7 +171,7 @@ test.describe('Word Insights and Statistics', () => {
 
   test('shows progress over time data', async ({ page }) => {
     // Check if we have cards available first
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    const hasCards = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
     if (!hasCards) {
       console.log('No cards available - skipping progress over time test');
@@ -183,20 +181,19 @@ test.describe('Word Insights and Statistics', () => {
     // Answer multiple cards over time
     for (let i = 0; i < 2; i++) {
       // Check if answer input is available
-      const hasAnswerInput = await page.locator('[data-testid="answer-input"]').isVisible().catch(() => false);
+      const hasAnswerInput = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
       if (!hasAnswerInput) {
         console.log('No answer input available - stopping card answering');
         break; // Exit loop gracefully
       }
 
-      await page.waitForSelector('[data-testid="answer-input"]', { timeout: 5000 });
+      await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 5000 });
 
-      const answerInput = page.locator('[data-testid="answer-input"]');
+      const answerInput = page.locator('[data-testid="lingvist-inline-input"]');
       await answerInput.fill('there');
 
-      const checkButton = page.locator('[data-testid="answer-submit"]');
-      await checkButton.click();
+      await answerInput.press('Enter');
 
       await page.waitForTimeout(2000);
     }
@@ -286,7 +283,7 @@ test.describe('Word Insights and Statistics', () => {
     }
 
     // Check if we have cards first
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
+    const hasCards = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
     if (!hasCards) {
       console.log('No cards available - skipping insights update test');
@@ -294,18 +291,17 @@ test.describe('Word Insights and Statistics', () => {
     }
 
     // Answer to get next word
-    const hasAnswerInput = await page.locator('[data-testid="answer-input"]').isVisible().catch(() => false);
+    const hasAnswerInput = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
 
     if (!hasAnswerInput) {
       console.log('No answer input available - skipping insights update test');
       return; // Test passes - can't interact without input
     }
 
-    const answerInput = page.locator('[data-testid="answer-input"]');
+    const answerInput = page.locator('[data-testid="lingvist-inline-input"]');
     await answerInput.fill('there');
 
-    const checkButton = page.locator('button:has-text("Check"), button[type="submit"]');
-    await checkButton.click();
+    await answerInput.press('Enter');
 
     // Wait for next card and insights update
     await page.waitForTimeout(1000);

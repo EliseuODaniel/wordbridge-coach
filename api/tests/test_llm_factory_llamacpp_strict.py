@@ -13,7 +13,8 @@ from unittest.mock import patch
 
 import pytest
 
-from app.llm.factory import get_llm_provider_from_env
+from app.core.config import Settings
+from app.llm.factory import get_llm_provider_for_profile, get_llm_provider_from_env
 from app.llm.llamacpp_provider import LlamaCppLLMProvider
 from app.llm.mock_provider import MockLLMProvider
 from app.llm.opencode_provider import OpenCodeLLMProvider
@@ -213,6 +214,24 @@ def test_factory_opencode_builds_the_allowlisted_zen_provider():
         assert isinstance(provider, OpenCodeLLMProvider)
         assert provider.model == "muse-spark-1.2-contributor-free"
         assert provider.fallback_to_mock is False
+    finally:
+        asyncio.run(provider.close())
+
+
+def test_factory_builds_selected_opencode_chat_profile():
+    runtime = Settings(
+        CHAT_LLM_PROVIDER="opencode",
+        CHAT_LLM_NETWORK_ENABLED=True,
+        CHAT_LLM_STRICT=True,
+        CHAT_OPENCODE_API_KEY="test-key",
+    )
+
+    provider = get_llm_provider_for_profile("x-preview-f-free", runtime)
+
+    try:
+        assert isinstance(provider, OpenCodeLLMProvider)
+        assert provider.model == "x-preview-f-free"
+        assert provider.api_style == "chat_completions"
     finally:
         asyncio.run(provider.close())
 

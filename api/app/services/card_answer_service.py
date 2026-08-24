@@ -57,7 +57,7 @@ def create_review_event(
         user_answer=answer_data.answer,
         correct_answer=correct_answer,
         was_correct=is_correct,
-        hints_used=answer_data.hints_used,
+        hints_used=answer_data.effective_hints_used,
         attempts=answer_data.attempts,
         previous_easiness=previous_easiness,
         new_easiness=sm2_result["easiness_factor"],
@@ -69,12 +69,12 @@ def create_review_event(
         modality="reading_writing",
         scaffold_level=(
             "independent"
-            if answer_data.hints_used == 0 and answer_data.attempts == 1
+            if answer_data.effective_hints_used == 0 and answer_data.attempts == 1
             else "guided"
-            if answer_data.hints_used <= 2 and answer_data.attempts <= 2
+            if answer_data.effective_hints_used <= 2 and answer_data.attempts <= 2
             else "high_support"
         ),
-        was_independent=answer_data.hints_used == 0 and answer_data.attempts == 1,
+        was_independent=answer_data.effective_hints_used == 0 and answer_data.attempts == 1,
         policy_version="pedagogy-policy-v1",
     )
 

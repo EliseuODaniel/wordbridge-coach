@@ -39,7 +39,7 @@ test.describe('User Profile Management', () => {
       await page.waitForSelector('[data-testid="study-container"]', { timeout: 10000 });
     } catch (e) {
       try {
-        await page.waitForSelector('[data-testid="study-card"]', { timeout: 5000 });
+        await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 5000 });
       } catch (e2) {
         try {
           await page.waitForSelector('text=No cards available', { timeout: 3000 });
@@ -69,7 +69,7 @@ test.describe('User Profile Management', () => {
       await page.waitForSelector('[data-testid="study-container"]', { timeout: 10000 });
     } catch (e) {
       try {
-        await page.waitForSelector('[data-testid="study-card"]', { timeout: 5000 });
+        await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 5000 });
       } catch (e2) {
         try {
           await page.waitForSelector('text=No cards available', { timeout: 3000 });
@@ -161,7 +161,7 @@ test.describe('User Profile Management', () => {
       await page.waitForSelector('[data-testid="study-container"]', { timeout: 8000 });
     } catch (e) {
       try {
-        await page.waitForSelector('[data-testid="study-card"]', { timeout: 3000 });
+        await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 3000 });
       } catch (e2) {
         try {
           await page.waitForSelector('text=No cards available', { timeout: 2000 });
@@ -207,7 +207,7 @@ test.describe('User Profile Management', () => {
       await page.waitForSelector('[data-testid="study-container"]', { timeout: 10000 });
     } catch (e) {
       try {
-        await page.waitForSelector('[data-testid="study-card"]', { timeout: 5000 });
+        await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 5000 });
       } catch (e2) {
         try {
           await page.waitForSelector('text=No cards available', { timeout: 3000 });

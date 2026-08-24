@@ -25,13 +25,29 @@ from app.llm.provider_base import LLMProvider
 
 logger = logging.getLogger(__name__)
 
-OPENCODE_MODELS_BY_TIER = {
+OPENCODE_MODEL_CONTRACTS = {
+    "muse-spark-1.2-contributor-free": {
+        "tier": "zen",
+        "api_style": "responses",
+        "url": "https://opencode.ai/zen/v1/responses",
+        "supports_structured": True,
+    },
+    "x-preview-f-free": {
+        "tier": "zen",
+        "api_style": "chat_completions",
+        "url": "https://opencode.ai/zen/v1/chat/completions",
+        "supports_structured": False,
+    },
+    "muse-spark-1.2-contributor": {
+        "tier": "go",
+        "api_style": "responses",
+        "url": "https://opencode.ai/zen/go/v1/responses",
+        "supports_structured": True,
+    },
+}
+OPENCODE_DEFAULT_MODELS = {
     "zen": "muse-spark-1.2-contributor-free",
     "go": "muse-spark-1.2-contributor",
-}
-OPENCODE_RESPONSES_URLS = {
-    "zen": "https://opencode.ai/zen/v1/responses",
-    "go": "https://opencode.ai/zen/go/v1/responses",
 }
 _ALLOWED_ROLES = {"system", "user", "assistant"}
 _MAX_INPUT_CHARS = 50_000
@@ -44,7 +60,7 @@ _STRUCTURED_MAX_ATTEMPTS = 2
 class OpenCodeLLMProvider(LLMProvider):
     """Provide Muse chat and pedagogical analysis without tools or file access.
 
-    Requests are restricted to the two official OpenCode Responses endpoints.
+    Requests are restricted to allowlisted OpenCode Zen/Go endpoints and models.
     Only textual chat messages are serialized; the payload cannot contain tools,
     attachments, file references, or arbitrary generation configuration.
     """
@@ -60,12 +76,13 @@ class OpenCodeLLMProvider(LLMProvider):
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         normalized_tier = tier.strip().lower()
-        if normalized_tier not in OPENCODE_RESPONSES_URLS:
+        if normalized_tier not in OPENCODE_DEFAULT_MODELS:
             raise ValueError("CHAT_OPENCODE_TIER must be 'zen' or 'go'")
 
-        expected_model = OPENCODE_MODELS_BY_TIER[normalized_tier]
+        expected_model = OPENCODE_DEFAULT_MODELS[normalized_tier]
         selected_model = (model or expected_model).strip()
-        if selected_model != expected_model:
+        contract = OPENCODE_MODEL_CONTRACTS.get(selected_model)
+        if contract is None or contract["tier"] != normalized_tier:
             raise ValueError(
                 f"Model '{selected_model}' is not allowed for OpenCode tier '{normalized_tier}'"
             )
@@ -76,7 +93,9 @@ class OpenCodeLLMProvider(LLMProvider):
 
         self.tier = normalized_tier
         self.model = selected_model
-        self.responses_url = OPENCODE_RESPONSES_URLS[normalized_tier]
+        self.api_style = str(contract["api_style"])
+        self.supports_structured = bool(contract["supports_structured"])
+        self.responses_url = str(contract["url"])
         self.fallback_to_mock = fallback_to_mock
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(timeout),
@@ -108,9 +127,16 @@ class OpenCodeLLMProvider(LLMProvider):
     def _base_payload(self, messages: list[dict[str, str]], max_output_tokens: int) -> dict[str, Any]:
         """Build a closed payload contract with server-side storage disabled."""
         bounded_tokens = min(max(max_output_tokens, 1), _MAX_OUTPUT_TOKENS)
+        sanitized_messages = self._text_input(messages)
+        if self.api_style == "chat_completions":
+            return {
+                "model": self.model,
+                "messages": sanitized_messages,
+                "max_tokens": bounded_tokens,
+            }
         return {
             "model": self.model,
-            "input": self._text_input(messages),
+            "input": sanitized_messages,
             "max_output_tokens": bounded_tokens,
             "store": False,
         }
@@ -156,16 +182,25 @@ class OpenCodeLLMProvider(LLMProvider):
                     logger.warning("OpenCode returned a malformed SSE event")
                     continue
 
-                event_type = event.get("type")
-                if event_type == "response.output_text.delta":
-                    delta = event.get("delta")
+                if self.api_style == "chat_completions":
+                    choice = (event.get("choices") or [{}])[0]
+                    delta = (choice.get("delta") or {}).get("content")
                     if isinstance(delta, str) and delta:
                         emitted_text = True
                         yield delta
-                elif event_type == "response.completed":
-                    completed = True
-                elif event_type in {"response.failed", "response.incomplete", "error"}:
-                    raise RuntimeError(f"OpenCode stream ended with {event_type}")
+                    if choice.get("finish_reason") is not None:
+                        completed = True
+                else:
+                    event_type = event.get("type")
+                    if event_type == "response.output_text.delta":
+                        delta = event.get("delta")
+                        if isinstance(delta, str) and delta:
+                            emitted_text = True
+                            yield delta
+                    elif event_type == "response.completed":
+                        completed = True
+                    elif event_type in {"response.failed", "response.incomplete", "error"}:
+                        raise RuntimeError(f"OpenCode stream ended with {event_type}")
 
             if not completed:
                 raise RuntimeError("OpenCode stream ended before response.completed")
@@ -217,6 +252,8 @@ class OpenCodeLLMProvider(LLMProvider):
         schema_name: str,
         max_tokens: int,
     ) -> dict[str, Any]:
+        if not self.supports_structured:
+            raise ValueError(f"Model '{self.model}' does not support the teacher JSON contract")
         payload = self._base_payload(
             messages,
             max(max_tokens, _MIN_STRUCTURED_OUTPUT_TOKENS),

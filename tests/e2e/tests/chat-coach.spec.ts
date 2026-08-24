@@ -55,7 +55,18 @@ test.describe('Chat Coach - E2E', () => {
     await profileCard.getByRole('button', { name: `Abrir Conversa para ${uniqueName}` }).click();
 
     await expect(page.getByRole('heading', { name: 'Chat Coach' })).toBeVisible({ timeout: 15000 });
-    await expect(page.getByRole('button', { name: 'Abrir configurações do modelo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir configurações do modelo' }).click();
+
+    const settingsDialog = page.getByRole('dialog', { name: 'Configurações de modelo' });
+    await expect(settingsDialog).toBeVisible();
+    const chatModel = settingsDialog.locator('#llm-chat-model');
+    const teacherModel = settingsDialog.locator('#llm-teacher-model');
+    await expect(chatModel.locator('option')).toHaveText(['Muse Spark 1.2 Free', 'Ox Alpha Free']);
+    await expect(teacherModel.locator('option')).toHaveText(['Muse Spark 1.2 Free']);
+
+    await chatModel.selectOption('x-preview-f-free');
+    await settingsDialog.getByRole('button', { name: 'Salvar preferências' }).click();
+    await expect(settingsDialog.getByText('Preferências salvas e aplicadas à conexão atual.')).toBeVisible();
   });
 
   test('confirma o envio uma vez e mantém apenas o modal superior ativo', async ({ page }) => {

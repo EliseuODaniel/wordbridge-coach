@@ -9,11 +9,29 @@ O stack padrão usa `CHAT_LLM_PROVIDER=mock`: não abre conexão com provedores 
 ### Modelo selecionado
 
 - primário validado em 2026-08-24: OpenCode Zen, `muse-spark-1.2-contributor-free`, endpoint `https://opencode.ai/zen/v1/responses`
-- alternativa disponível, não acionada porque o primário funcionou: OpenCode Go, `muse-spark-1.2-contributor`, endpoint `https://opencode.ai/zen/go/v1/responses`
-- `CHAT_OPENCODE_TIER=zen` e `go` são mapeados internamente para esses pares fixos; não há URL ou modelo arbitrário
+- alternativa Go testada: `muse-spark-1.2-contributor` respondeu `403` porque o workspace não concedeu o opt-in exigido; por isso não aparece no seletor atual
+- alternativa rápida aprovada apenas para conversa: OpenCode Zen `x-preview-f-free` (Ox Alpha Free), por Chat Completions
+- a allowlist interna fixa endpoint, tier, protocolo e papel permitido; não há URL ou modelo arbitrário
 - o fallback Zen → Go não é automático, evitando consumo de uma assinatura paga sem uma decisão explícita do operador
 
 O provider usa Responses API com streaming SSE e JSON Schema para toda a tutoria generativa: análise multidimensional do rascunho, sugestão fantasma, resposta conversacional e análise pós-turno. Como o Muse pode consumir mais de 2.048 tokens internos antes de produzir texto, o adaptador reserva 4.096 tokens de saída, que também é o teto atual.
+
+### Seleção e benchmark rápido
+
+O modal consulta apenas perfis compatíveis com o provider ativo. No OpenCode, o Muse é padrão para conversa e análise lateral. O Ox pode ser escolhido para conversa; salvar reconecta o WebSocket atual. A análise lateral continua no Muse porque o Ox ignorou o JSON Schema no teste real.
+
+Medição exploratória de 2026-08-24, uma requisição curta por candidato na mesma rede (latência total, não benchmark estatístico):
+
+| Modelo | Resultado | Latência observada | Decisão |
+|---|---|---:|---|
+| Muse Spark 1.2 Contributor Free | conversa boa + schema estruturado válido | ~11,4 s sem streaming | padrão de conversa e análise |
+| Ox Alpha Free | conversa boa; ignorou schema estruturado | ~6,1 s | opção rápida só no chat |
+| Nemotron 3.5 Lightning Free | schema válido, mas lento | ~37,8 s | não exibir |
+| Hy3 Free | consumiu o orçamento em raciocínio | ~12,6 s | não exibir |
+| MiMo-V2.5 Free | HTTP 429 | indisponível no teste | não exibir |
+| Muse Spark 1.2 Contributor (Go) | HTTP 403 por falta de opt-in | ~0,5 s até erro | não exibir |
+
+Os modelos gratuitos e suas condições podem mudar; a lista deve ser revalidada antes de ampliar a allowlist. Consulte os catálogos oficiais [Zen](https://opencode.ai/docs/zen/) e [Go](https://opencode.ai/docs/go/).
 
 Saídas estruturadas têm no máximo duas tentativas. A única repetição aceita cobre timeout, falha de rede, HTTP 408/429/5xx, resposta `incomplete` ou conteúdo/schema inválido; autenticação, permissão e demais erros 4xx falham imediatamente. Streaming parcial nunca é misturado com resposta mock.
 
@@ -48,13 +66,8 @@ docker compose up -d --build db api frontend
 
 O Compose monta esse único arquivo em `/run/secrets/opencode_api_key`, somente leitura. Sem a chave, ou com `CHAT_LLM_NETWORK_ENABLED=false`, o modo não estrito volta ao mock. Para homologação, use `CHAT_LLM_STRICT=true` para tornar falhas de credencial/transporte explícitas.
 
-Para selecionar o plano Go manualmente:
-
-```bash
-WORDBRIDGE_OPENCODE_API_KEY_FILE=/caminho/absoluto/opencode.txt \
-CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true CHAT_LLM_STRICT=true \
-CHAT_OPENCODE_TIER=go docker compose up -d --build api
-```
+O perfil Go não é oferecido enquanto o workspace não tiver o opt-in exigido. Um
+novo teste de acesso deve preceder qualquer inclusão futura no catálogo da UI.
 
 ### Gate sem rede
 

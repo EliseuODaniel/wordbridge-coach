@@ -1,4 +1,10 @@
-export type TrainingMode = 'spec4' | 'lingvist' | 'chat';
+export type TrainingMode = 'practice' | 'chat';
+
+export const normalizeTrainingMode = (value: string | null): TrainingMode | null => {
+  if (value === 'practice' || value === 'chat') return value;
+  if (value === 'spec4' || value === 'lingvist') return 'practice';
+  return null;
+};
 
 export interface TrainingModeOption {
   id: TrainingMode;
@@ -10,17 +16,10 @@ export interface TrainingModeOption {
 
 export const TRAINING_MODES: TrainingModeOption[] = [
   {
-    id: 'spec4',
-    label: 'Revisão guiada',
-    shortLabel: 'Revisão',
-    description: 'Recupere a palavra com contexto, áudio e repetição espaçada.',
-    accent: 'from-primary-400 to-indigo-500',
-  },
-  {
-    id: 'lingvist',
-    label: 'Cloze adaptativo',
-    shortLabel: 'Cloze',
-    description: 'Digite no meio da frase e receba pistas progressivas.',
+    id: 'practice',
+    label: 'Prática contextual',
+    shortLabel: 'Prática',
+    description: 'Recupere palavras no contexto com repetição espaçada e ajuda adaptativa.',
     accent: 'from-teal-300 to-cyan-500',
   },
   {

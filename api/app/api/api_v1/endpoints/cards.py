@@ -83,6 +83,7 @@ async def submit_answer(
             detail=str(e)
         )
     except Exception as e:
+        logger.exception("card_answer_submission_failed card_id=%s user_id=%s", card_id, user_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error"
@@ -117,14 +118,15 @@ async def get_next_card_spec4(
         )
 
 
-@router.get("/next-lingvist", response_model=LingvistCardResponse)
+@router.get("/next-practice", response_model=LingvistCardResponse)
+@router.get("/next-lingvist", response_model=LingvistCardResponse, deprecated=True)
 async def get_next_card_lingvist(
     user_id: Optional[str] = None,
     exclude_card_id: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     """
-    Get next card for Lingvist mode training
+    Get next card for unified contextual practice.
 
     Lingvist mode: Inline cloze with progressive hints, audio after correct,
     and PT-BR translations. Reuses Spec4 selection algorithm but with
@@ -142,13 +144,13 @@ async def get_next_card_lingvist(
             exclude_card_id=exclude_card_id,
             autofill_translations=autofill_translations,
         )
-        logger.info("card_selected mode=lingvist user_id=%s card_id=%s", user_id, response.card_id)
+        logger.info("card_selected mode=practice user_id=%s card_id=%s", user_id, response.card_id)
         return response
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception("card_selection_failed mode=lingvist user_id=%s", user_id)
+        logger.exception("card_selection_failed mode=practice user_id=%s", user_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": "Internal server error", "message": str(e)}

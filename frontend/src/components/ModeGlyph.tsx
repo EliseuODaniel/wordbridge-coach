@@ -8,7 +8,7 @@ interface ModeGlyphProps {
 
 
 const ModeGlyph = ({ mode, className = 'size-5' }: ModeGlyphProps) => {
-  if (mode === 'lingvist') {
+  if (mode === 'practice') {
     return (
       <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 19.5h16M6.5 16l1.2-4.8L16.8 2a1.5 1.5 0 0 1 2.1 0l1.1 1.1a1.5 1.5 0 0 1 0 2.1l-9.2 9.1L6.5 16Z" />

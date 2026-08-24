@@ -1,13 +1,13 @@
 """WordBridge Coach TTS service - main FastAPI application."""
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 import os
 
 from app.api.api_v1.api import api_router
 from app.core.config import settings
+from app.services.tts_service import get_tts_service
 
 app = FastAPI(
     title="WordBridge Coach TTS Service",
@@ -33,8 +33,16 @@ os.makedirs(settings.AUDIO_CACHE_PATH, exist_ok=True)
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint"""
-    return {"status": "healthy", "service": "WordBridge Coach TTS Service"}
+    """Report readiness only when at least one real voice can synthesize."""
+    service = get_tts_service()
+    available_languages = sorted(service.voices)
+    if not available_languages:
+        raise HTTPException(status_code=503, detail="No TTS voice models installed")
+    return {
+        "status": "healthy",
+        "service": "WordBridge Coach TTS Service",
+        "available_languages": available_languages,
+    }
 
 
 @app.get("/")

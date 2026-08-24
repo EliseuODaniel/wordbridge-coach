@@ -56,6 +56,7 @@ def get_next_spec4_card_response(db, *, user_id=None, exclude_card_id=None) -> C
     card_context = card_service.get_next_card_for_user(
         resolved_user_id,
         exclude_card_id=exclude_card_id,
+        selection_mode="spec4",
     )
 
     if not card_context:

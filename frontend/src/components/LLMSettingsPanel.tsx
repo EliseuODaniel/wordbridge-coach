@@ -11,6 +11,7 @@ interface LLMSettingsPanelProps {
   userId?: string;
   isOpen: boolean;
   onClose: () => void;
+  onSaved?: () => void;
 }
 
 function modelBenefitLabel(profile: LLMProfile): string {
@@ -23,7 +24,7 @@ function modelBenefitLabel(profile: LLMProfile): string {
   return parts.join(' · ') || 'Modelo disponível';
 }
 
-export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOpen, onClose }) => {
+export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOpen, onClose, onSaved }) => {
   const [profiles, setProfiles] = useState<LLMProfile[]>([]);
   const [chatModel, setChatModel] = useState<string>('');
   const [teacherModel, setTeacherModel] = useState<string>('');
@@ -65,13 +66,17 @@ export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOp
         { chat_model_profile: chatModel, teacher_model_profile: teacherModel },
         userId
       );
-      setSuccessMessage('Preferências salvas com sucesso!');
+      setSuccessMessage('Preferências salvas e aplicadas à conexão atual.');
+      onSaved?.();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Não foi possível salvar as preferências.'));
     } finally {
       setSaving(false);
     }
   };
+
+  const chatProfiles = profiles.filter((profile) => profile.supported_roles.includes('chat'));
+  const teacherProfiles = profiles.filter((profile) => profile.supported_roles.includes('teacher'));
 
   const handleClose = () => {
     setSuccessMessage(null);
@@ -116,14 +121,17 @@ export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOp
                   disabled={saving}
                   className="input w-full"
                 >
-                  {profiles.map((profile) => (
+                  {chatProfiles.map((profile) => (
                     <option key={profile.id} value={profile.id}>
                       {profile.name}
                     </option>
                   ))}
                 </select>
                 {profiles.find((p) => p.id === chatModel) && (
-                  <p className="mt-1.5 text-xs text-gray-400">{modelBenefitLabel(profiles.find((p) => p.id === chatModel)!)}</p>
+                  <div className="mt-1.5 space-y-1 text-xs text-gray-400">
+                    <p>{modelBenefitLabel(profiles.find((p) => p.id === chatModel)!)}</p>
+                    <p className="text-amber-200/80">Privacidade: {profiles.find((p) => p.id === chatModel)!.privacy_note}</p>
+                  </div>
                 )}
               </div>
 
@@ -139,23 +147,26 @@ export const LLMSettingsPanel: React.FC<LLMSettingsPanelProps> = ({ userId, isOp
                   disabled={saving}
                   className="input w-full"
                 >
-                  {profiles.map((profile) => (
+                  {teacherProfiles.map((profile) => (
                     <option key={profile.id} value={profile.id}>
                       {profile.name}
                     </option>
                   ))}
                 </select>
                 {profiles.find((p) => p.id === teacherModel) && (
-                  <p className="mt-1.5 text-xs text-gray-400">{modelBenefitLabel(profiles.find((p) => p.id === teacherModel)!)}</p>
+                  <div className="mt-1.5 space-y-1 text-xs text-gray-400">
+                    <p>{modelBenefitLabel(profiles.find((p) => p.id === teacherModel)!)}</p>
+                    <p className="text-amber-200/80">Privacidade: {profiles.find((p) => p.id === teacherModel)!.privacy_note}</p>
+                  </div>
                 )}
               </div>
 
               <div className="surface-soft p-3">
                 <p className="text-xs font-semibold text-gray-300">Dica</p>
                 <ul className="mt-1.5 list-inside list-disc space-y-1 text-xs leading-5 text-gray-400">
-                  <li>Modelos mais rápidos respondem com menor latência no chat.</li>
-                  <li>Modelos de maior qualidade analisam gramática com mais precisão.</li>
-                  <li>Você pode usar modelos diferentes para cada função.</li>
+                  <li>O Muse Spark é o padrão validado para conversa e correção.</li>
+                  <li>O Ox Alpha é mais rápido, mas aparece apenas na conversa porque não respeitou o contrato estruturado da análise.</li>
+                  <li>A troca reconecta o chat; seu histórico permanece intacto.</li>
                 </ul>
               </div>
             </>

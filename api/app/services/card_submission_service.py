@@ -75,9 +75,14 @@ def evaluate_answer_submission(card, answer_data: AnswerRequest) -> dict:
     quality = SM2Algorithm.calculate_quality_from_response(
         was_correct=is_correct,
         response_time_ms=answer_data.response_time_ms,
-        hints_used=answer_data.hints_used,
+        hints_used=answer_data.effective_hints_used,
         attempts=answer_data.attempts,
     )
+    # A supported or previously failed success is useful learning evidence, but
+    # it is not an independent retrieval. Keep it in the relearn queue until the
+    # learner later recalls the item unaided.
+    if is_correct and (answer_data.effective_hints_used > 0 or answer_data.attempts > 1):
+        quality = min(quality, 2)
 
     return {
         "correct_answer": correct_answer,
@@ -157,6 +162,7 @@ def submit_card_answer(db, *, card_id: str, answer_data: AnswerRequest, user_id=
         is_correct=evaluation["is_correct"],
         quality=evaluation["quality"],
         response_time_ms=answer_data.response_time_ms,
+        mode=answer_data.mode,
     )
 
     try:

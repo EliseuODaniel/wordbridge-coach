@@ -91,6 +91,38 @@ def test_mock_runtime_does_not_load_llamacpp_profiles(monkeypatch):
     assert teacher_provider is chat_provider
 
 
+def test_opencode_runtime_resolves_distinct_user_profiles(monkeypatch):
+    conversation = SimpleNamespace(id="conv-1", user_id="user-1")
+    calls = []
+    muse_provider = object()
+    ox_provider = object()
+
+    monkeypatch.setattr(
+        chat_runtime_service,
+        "get_user_model_profiles",
+        lambda db, user_id, provider: {
+            "chat_model_profile": "x-preview-f-free",
+            "teacher_model_profile": "muse-spark-1.2-contributor-free",
+        },
+    )
+
+    def build_provider(profile_id, runtime):
+        calls.append(profile_id)
+        return ox_provider if profile_id == "x-preview-f-free" else muse_provider
+
+    monkeypatch.setattr(chat_runtime_service, "get_llm_provider_for_profile", build_provider)
+
+    chat_provider, teacher_provider = load_chat_providers_for_conversation(
+        db=object(),
+        conversation=conversation,
+        config=Settings(CHAT_LLM_PROVIDER="opencode"),
+    )
+
+    assert calls == ["x-preview-f-free", "muse-spark-1.2-contributor-free"]
+    assert chat_provider is ox_provider
+    assert teacher_provider is muse_provider
+
+
 def test_route_websocket_event_dispatches_user_message():
     websocket = FakeWebSocket()
     runtime = ChatWebSocketRuntime(

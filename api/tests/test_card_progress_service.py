@@ -32,8 +32,8 @@ def test_apply_post_answer_updates_calls_expected_helpers(monkeypatch):
     monkeypatch.setattr(
         card_progress_service,
         "update_relearn_state",
-        lambda db, user, user_card_state, card_id, user_id, quality: calls.append(
-            ("update_relearn_state", card_id, user_id, quality)
+        lambda db, user_card_state, card_id, user_id, quality, mode: calls.append(
+            ("update_relearn_state", card_id, user_id, quality, mode)
         ),
     )
     monkeypatch.setattr(
@@ -59,12 +59,13 @@ def test_apply_post_answer_updates_calls_expected_helpers(monkeypatch):
         is_correct=True,
         quality=4,
         response_time_ms=1800,
+        mode="lingvist",
     )
 
     assert calls == [
         ("update_accuracy", True),
         ("add_new_word",),
-        ("update_relearn_state", "card-1", "user-1", 4),
+        ("update_relearn_state", "card-1", "user-1", 4, "lingvist"),
         ("update_theme_stats", "user-1", "word-1", True, 1800),
         ("record_spec4_progress", "word-1", True),
     ]

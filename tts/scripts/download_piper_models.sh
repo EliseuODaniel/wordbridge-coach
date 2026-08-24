@@ -7,20 +7,20 @@ echo "🎵 Downloading Piper TTS models..."
 # Create models directory
 mkdir -p /models
 
-# Model definitions (correct URLs for existing models)
+# Model definitions from the current Piper voices catalog. The former v1.0.0
+# snapshot no longer contains every path used by this project.
 declare -A MODELS=(
-    [en]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
-    [fr]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"
-    # Note: es and pt models don't have medium versions in v1.0.0, using low quality alternatives
-    [es]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_ES/davefx/low/es_ES-davefx-low.onnx"
-    [pt]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR/edresson/low/pt_BR-edresson-low.onnx"
+    [en]="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+    [fr]="https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"
+    [es]="https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx"
+    [pt]="https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/edresson/low/pt_BR-edresson-low.onnx"
 )
 
 declare -A CONFIGS=(
-    [en]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
-    [fr]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json"
-    [es]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_ES/davefx/low/es_ES-davefx-low.onnx.json"
-    [pt]="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR/edresson/low/pt_BR-edresson-low.onnx.json"
+    [en]="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
+    [fr]="https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json"
+    [es]="https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json"
+    [pt]="https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/edresson/low/pt_BR-edresson-low.onnx.json"
 )
 
 # Function to download with retry
@@ -60,6 +60,11 @@ for lang in en es fr pt; do
 
     model_file="$lang_dir/model.onnx"
     config_file="$lang_dir/model.onnx.json"
+
+    if [ -s "$model_file" ] && [ -s "$config_file" ]; then
+        echo "✅ $lang model already installed"
+        continue
+    fi
 
     if download_with_retry "$model_url" "$model_file"; then
         download_with_retry "$config_url" "$config_file"

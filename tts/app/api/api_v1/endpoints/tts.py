@@ -2,7 +2,7 @@
 
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Response, Query, Path
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 import logging
 
@@ -247,15 +247,21 @@ async def clear_cache(
 
 @router.get("/health")
 async def health_check():
-    """Health check for TTS service"""
+    """Health check for TTS service with real voice readiness."""
     try:
         tts_service = get_tts_service()
+        available_languages = sorted(tts_service.voices)
+        if not available_languages:
+            raise HTTPException(status_code=503, detail="No TTS voice models installed")
         return {
             "status": "healthy",
             "service": "WordBridge Coach TTS Service",
             "cache_path": settings.AUDIO_CACHE_PATH,
-            "supported_languages": settings.SUPPORTED_LANGUAGES
+            "supported_languages": settings.SUPPORTED_LANGUAGES,
+            "available_languages": available_languages,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Health check failed: {e}")
         raise HTTPException(status_code=503, detail="Service unavailable")

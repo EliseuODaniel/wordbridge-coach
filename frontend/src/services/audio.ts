@@ -188,7 +188,7 @@ export class AudioService {
     this.attachLifecycleListeners(audio);
     this.currentAudio = audio;
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let timeoutHandle: number | null = null;
       let hasResolved = false;
 
@@ -197,24 +197,28 @@ export class AudioService {
           clearTimeout(timeoutHandle);
           timeoutHandle = null;
         }
-        audio.removeEventListener('ended', resolveOnce);
-        audio.removeEventListener('error', resolveOnce);
+        audio.removeEventListener('ended', handleEnded);
+        audio.removeEventListener('error', handleError);
         signal?.removeEventListener('abort', handleAbort);
         if (this.currentPlaybackCancel === cancelPlayback) {
           this.currentPlaybackCancel = null;
         }
       };
 
-      const resolveOnce = () => {
+      const finishOnce = (error?: Error) => {
         if (!hasResolved) {
           hasResolved = true;
           cleanup();
-          resolve();
+          if (error) reject(error);
+          else resolve();
         }
       };
 
+      const handleEnded = () => finishOnce();
+      const handleError = () => finishOnce(new Error('Audio playback failed'));
+
       const cancelPlayback = () => {
-        resolveOnce();
+        finishOnce();
       };
 
       const handleAbort = () => {
@@ -223,25 +227,28 @@ export class AudioService {
           audio.currentTime = 0;
           this.currentAudio = null;
         }
-        resolveOnce();
+        finishOnce();
       };
 
       this.currentPlaybackCancel = cancelPlayback;
-      audio.addEventListener('ended', resolveOnce, { once: true });
-      audio.addEventListener('error', resolveOnce, { once: true });
+      audio.addEventListener('ended', handleEnded, { once: true });
+      audio.addEventListener('error', handleError, { once: true });
       signal?.addEventListener('abort', handleAbort, { once: true });
 
       timeoutHandle = window.setTimeout(() => {
-        handleAbort();
+        if (this.currentAudio === audio) {
+          audio.pause();
+          audio.currentTime = 0;
+          this.currentAudio = null;
+        }
+        finishOnce(new Error('Audio playback timed out'));
       }, timeoutMs);
 
       audio.play()
         .then(() => {
           this.audioCache.set(url, audio);
         })
-        .catch(() => {
-          resolveOnce();
-        });
+        .catch(handleError);
     });
   }
 }

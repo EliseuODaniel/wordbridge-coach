@@ -1,6 +1,6 @@
 """Pydantic schemas for Lingvist mode"""
 
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 
@@ -23,9 +23,9 @@ class MicroProgress(BaseModel):
 
 
 class LingvistCardResponse(BaseModel):
-    """Response schema for GET /api/v1/cards/next-lingvist
+    """Response schema for GET /api/v1/cards/next-practice
 
-    Enriched payload for Lingvist mode with inline input, progressive hints,
+    Enriched payload for contextual practice with inline input, progressive hints,
     and PT-BR translations.
     """
     model_config = ConfigDict(json_schema_extra={
@@ -60,6 +60,10 @@ class LingvistCardResponse(BaseModel):
     sentence_translation_pt: Optional[str] = Field(None, description="PT-BR translation of sentence")
     sentence_source: Optional[str] = Field(None, description="Source title if from sentence bank")
     is_new: bool = Field(..., description="Whether this is a new word or review")
+    learning_phase: Literal["learning", "relearning", "reviewing", "consolidating"] = Field(
+        ...,
+        description="Pedagogical phase that determines how much support is offered",
+    )
     micro_progress: MicroProgress = Field(..., description="Session progress")
     audio_word_url: str = Field(..., description="URL for word audio")
     audio_sentence_url: str = Field(..., description="URL for sentence audio (play after correct)")

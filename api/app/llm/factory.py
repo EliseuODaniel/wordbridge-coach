@@ -39,6 +39,44 @@ def _load_opencode_api_key(runtime: Settings) -> str:
         return ""
 
 
+def _create_opencode_provider(
+    runtime: Settings,
+    *,
+    model: str | None = None,
+    tier: str | None = None,
+) -> LLMProvider:
+    """Create a bounded OpenCode provider or apply the configured mock fallback."""
+    strict = runtime.CHAT_LLM_STRICT
+    if not runtime.CHAT_LLM_NETWORK_ENABLED:
+        message = "CHAT_LLM_NETWORK_ENABLED=false"
+        if strict:
+            raise ValueError(f"{message} but CHAT_LLM_STRICT=true")
+        logger.info("%s, using MockLLMProvider", message)
+        return MockLLMProvider()
+
+    api_key = _load_opencode_api_key(runtime)
+    if not api_key:
+        message = "CHAT_LLM_PROVIDER=opencode but CHAT_OPENCODE_API_KEY not set"
+        if strict:
+            raise ValueError(message)
+        logger.warning("%s, falling back to MockLLMProvider", message)
+        return MockLLMProvider()
+
+    provider = OpenCodeLLMProvider(
+        api_key=api_key,
+        tier=tier or runtime.CHAT_OPENCODE_TIER,
+        model=model,
+        timeout=runtime.CHAT_OPENCODE_TIMEOUT_S,
+        fallback_to_mock=not strict,
+    )
+    logger.info(
+        "Using OpenCodeLLMProvider (tier=%s, model=%s, strict=%s)",
+        provider.tier,
+        provider.model,
+        strict,
+    )
+    return provider
+
 def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
     """
     Read feature flags and return appropriate LLM provider.
@@ -111,34 +149,7 @@ def get_llm_provider_from_env(config: Settings | None = None) -> LLMProvider:
     # OpenCode (external) - fixed endpoints/models and text-only payloads
     # =========================================================================
     elif provider == "opencode":
-        if not runtime.CHAT_LLM_NETWORK_ENABLED:
-            msg = "CHAT_LLM_NETWORK_ENABLED=false"
-            if strict:
-                raise ValueError(f"{msg} but CHAT_LLM_STRICT=true")
-            logger.info(f"{msg}, using MockLLMProvider")
-            return MockLLMProvider()
-
-        api_key = _load_opencode_api_key(runtime)
-        if not api_key.strip():
-            msg = "CHAT_LLM_PROVIDER=opencode but CHAT_OPENCODE_API_KEY not set"
-            if strict:
-                raise ValueError(msg)
-            logger.warning(f"{msg}, falling back to MockLLMProvider")
-            return MockLLMProvider()
-
-        opencode_provider = OpenCodeLLMProvider(
-            api_key=api_key,
-            tier=runtime.CHAT_OPENCODE_TIER,
-            timeout=runtime.CHAT_OPENCODE_TIMEOUT_S,
-            fallback_to_mock=not strict,
-        )
-        logger.info(
-            "Using OpenCodeLLMProvider (tier=%s, model=%s, strict=%s)",
-            opencode_provider.tier,
-            opencode_provider.model,
-            strict,
-        )
-        return opencode_provider
+        return _create_opencode_provider(runtime)
 
     # =========================================================================
     # OpenAI (external) - respects CHAT_LLM_NETWORK_ENABLED
@@ -239,14 +250,16 @@ def get_llm_provider_for_profile(
     # Get profile configuration
     profile = get_profile(profile_id)
 
-    # Currently all profiles use llamacpp provider
-    # Future: support openai_http, mock providers via profile.provider field
+    runtime = config or Settings()
+    if profile.provider == "opencode":
+        tier = "go" if "/zen/go/" in profile.service_url else "zen"
+        return _create_opencode_provider(runtime, model=profile.model, tier=tier)
+
     if profile.provider != "llamacpp":
         raise ValueError(f"Unsupported provider in profile: {profile.provider}")
 
     # Use service_url from profile (each profile maps to specific llama.cpp service)
     base_url = f"{profile.service_url.rstrip('/')}/v1"
-    runtime = config or Settings()
     timeout = runtime.CHAT_OPENAI_TIMEOUT_S
     strict = runtime.CHAT_LLM_STRICT
 

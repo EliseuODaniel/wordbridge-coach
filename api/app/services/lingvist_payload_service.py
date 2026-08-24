@@ -41,6 +41,23 @@ def get_card_memory_stage(db: Session, user_id: str, card_id: str) -> str:
     return card_state.status.value if card_state else "NEW"
 
 
+def get_learning_phase(db: Session, user_id: str, card_id: str, *, is_new: bool) -> str:
+    """Map scheduler evidence to a learner-facing practice phase."""
+    card_state = db.query(UserCardState).filter(
+        and_(
+            UserCardState.user_id == user_id,
+            UserCardState.card_id == card_id,
+        )
+    ).first()
+    if is_new or card_state is None or card_state.status == MemoryStage.NEW:
+        return "learning"
+    if card_state.is_relearn or card_state.status == MemoryStage.RELEARN:
+        return "relearning"
+    if card_state.status == MemoryStage.MATURE:
+        return "consolidating"
+    return "reviewing"
+
+
 def get_lingvist_entities_from_context(db: Session, card_context: dict) -> tuple[Card, Word, Sentence]:
     """Load the card, word, and sentence referenced by a card context payload."""
     card = db.query(Card).filter(Card.id == card_context["card_id"]).first()
@@ -165,6 +182,12 @@ def build_lingvist_card_response(
         "validation_status": "valid" if validation.valid else "invalid",
         "validation_issues": list(validation.issues),
     }
+    learning_phase = get_learning_phase(
+        db,
+        user_id,
+        str(card.id),
+        is_new=bool(card_context["is_new"]),
+    )
 
     return LingvistCardResponse(
         card_id=str(card.id),
@@ -179,6 +202,7 @@ def build_lingvist_card_response(
         sentence_translation_pt=sentence_translation_pt,
         sentence_source=sentence.source_title if sentence.source_title else None,
         is_new=card_context["is_new"],
+        learning_phase=learning_phase,
         micro_progress=micro_progress,
         audio_word_url=audio_word_url,
         audio_sentence_url=audio_sentence_url,

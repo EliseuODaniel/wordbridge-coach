@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Lingvist Mode - E2E', () => {
+test.describe('Prática contextual - E2E', () => {
   test.beforeEach(async ({ page }) => {
     // Mock HTMLAudioElement for testing audio flow
     await page.addInitScript(() => {
@@ -33,7 +33,7 @@ test.describe('Lingvist Mode - E2E', () => {
 
   test('1. fluxo completo: errar → hints → acertar → áudio → avançar', async ({ page }) => {
     // Navigate and select Lingvist mode via URL param (more reliable)
-    await page.goto('/?mode=lingvist');
+    await page.goto('/?mode=practice');
     await page.waitForTimeout(1000);
 
     // Create test profile
@@ -166,38 +166,16 @@ test.describe('Lingvist Mode - E2E', () => {
     }
   });
 
-  test('2. Spec4 sanity check - não quebrou o Spec4', async ({ page }) => {
-    // Navigate to Spec4 (default)
-    await page.goto('/');
+  test('2. URLs legadas abrem a experiência contextual unificada', async ({ page }) => {
+    await page.goto('/?mode=spec4');
 
     // Create test profile
-    const uniqueName = `Spec4SanityUser${Date.now()}`;
+    const uniqueName = `LegacyModeUser${Date.now()}`;
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
 
-    // Wait for study session
-    await page.waitForTimeout(2000);
-
-    // Check if we have cards
-    const hasCards = await page.locator('[data-testid="study-card"]').isVisible().catch(() => false);
-
-    if (hasCards) {
-      // Spec4 should have answer input and SUBMIT button (different from Lingvist)
-      await expect(page.locator('[data-testid="answer-input"]')).toBeVisible();
-      await expect(page.locator('[data-testid="answer-submit"]')).toBeVisible();
-      console.log('✅ Spec4 has Submit button (as expected)');
-
-      // Submit an answer
-      await page.fill('[data-testid="answer-input"]', 'test');
-      await page.click('[data-testid="answer-submit"]');
-      await page.waitForTimeout(1000);
-      console.log('✅ Spec4 answer submitted successfully');
-    }
-
-    // Verify we DON'T have Lingvist-specific inline input (no data-testid)
-    const hasInlineInput = await page.locator('[data-testid="lingvist-inline-input"]').isVisible().catch(() => false);
-    expect(hasInlineInput).toBeFalsy();
-    console.log('✅ Spec4 has no Lingvist inline input');
+    await expect(page.getByRole('heading', { name: 'Prática contextual' })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-testid="lingvist-inline-input"]')).toBeVisible();
   });
 
   test('3. usa a correção do servidor e pula o áudio com um único avanço', async ({ page }) => {
@@ -214,6 +192,7 @@ test.describe('Lingvist Mode - E2E', () => {
       word_translation_pt: 'café',
       sentence_translation_pt: 'Eu fui ao café.',
       is_new: true,
+      learning_phase: 'learning',
       micro_progress: { current: index, total: 5, new_words: 1 },
       audio_word_url: `/audio/word-${index}.wav`,
       audio_sentence_url: `/audio/sentence-${index}.wav`,
@@ -228,7 +207,7 @@ test.describe('Lingvist Mode - E2E', () => {
       },
     });
 
-    await page.route('**/api/v1/cards/next-lingvist**', async (route) => {
+    await page.route('**/api/v1/cards/next-practice**', async (route) => {
       nextCardRequests += 1;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(card(nextCardRequests)) });
     });
@@ -246,7 +225,7 @@ test.describe('Lingvist Mode - E2E', () => {
       });
     });
 
-    await page.goto('/?mode=lingvist');
+    await page.goto('/?mode=practice');
     await page.fill('[data-testid="profile-create-name"]', `LingvistServerTruth${Date.now()}`);
     await page.click('[data-testid="profile-create-start"]');
 
@@ -257,7 +236,12 @@ test.describe('Lingvist Mode - E2E', () => {
     await input.fill('the cafe');
     await input.press('Enter');
     await expect(page.getByText('Correto!', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Pausar avanço' }).click();
     await page.getByRole('button', { name: 'Pular áudio' }).click();
+    await expect(page.getByText('avanço pausado', { exact: true })).toBeVisible();
+    await expect.poll(() => nextCardRequests, { timeout: 4000 }).toBe(requestsBeforeAnswer);
+    await page.getByRole('button', { name: 'Retomar avanço' }).click();
+    await page.getByRole('button', { name: 'Próxima agora' }).click();
 
     await expect.poll(() => nextCardRequests).toBe(requestsBeforeAnswer + 1);
     await expect(page.getByTestId('lingvist-inline-input')).toBeEnabled();

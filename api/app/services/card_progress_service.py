@@ -65,14 +65,14 @@ def update_user_accuracy_last_20(db: Session, user_id: str, is_correct: bool) ->
 
 def update_relearn_state(
     db: Session,
-    user: Optional[User],
     user_card_state: UserCardState,
     card_id: str,
     user_id: str,
     quality: int,
+    mode: str,
 ) -> None:
     """Apply Lingvist relearn queue updates for the reviewed card."""
-    if not user or user.mode != "lingvist":
+    if mode != "lingvist":
         return
 
     should_relearn = SM2Algorithm.should_enter_relearn(quality)
@@ -179,6 +179,7 @@ def apply_post_answer_updates(
     is_correct: bool,
     quality: int,
     response_time_ms: int,
+    mode: str,
 ) -> None:
     """Apply stats and progression side effects after the answer core state is ready."""
     daily_stats = get_or_create_daily_stats(db, user_id)
@@ -186,8 +187,8 @@ def apply_post_answer_updates(
     if is_correct:
         daily_stats.add_new_word()
 
-    user = update_user_accuracy_last_20(db, user_id, is_correct)
-    update_relearn_state(db, user, user_card_state, card_id, user_id, quality)
+    update_user_accuracy_last_20(db, user_id, is_correct)
+    update_relearn_state(db, user_card_state, card_id, user_id, quality, mode)
     update_theme_stats(
         db=db,
         user_id=user_id,

@@ -93,6 +93,11 @@ def test_build_lingvist_card_response_uses_enrichment_dependencies(monkeypatch):
             "name": "High-frequency vocabulary in context",
         },
     )
+    monkeypatch.setattr(
+        lingvist_payload_service,
+        "get_learning_phase",
+        lambda db, user_id, card_id, is_new: "learning",
+    )
 
     autofill_calls = []
 
@@ -117,6 +122,7 @@ def test_build_lingvist_card_response_uses_enrichment_dependencies(monkeypatch):
     assert payload.word_translation_pt == "livro"
     assert payload.audio_word_url.endswith("lang=fr")
     assert payload.micro_progress.current == 1
+    assert payload.learning_phase == "learning"
     assert payload.learning_context.current_focus == "Use past simple after yesterday"
     assert payload.competency["code"] == "en.lexical.high_frequency"
     assert payload.content_context["validation_status"] == "valid"

@@ -1,6 +1,6 @@
 """Pydantic schemas for LLM Profile management"""
 
-from typing import Optional, Dict, Any, List
+from typing import Optional, List, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 import uuid
@@ -41,6 +41,12 @@ class LLMProfileResponse(BaseModel):
     quality_tier: str = Field(..., description="Quality tier (low, medium, high)")
     speed_tier: str = Field(..., description="Speed tier (slow, medium, fast)")
     description: str = Field(default="", description="Human-readable description")
+    supported_roles: List[Literal["chat", "teacher"]] = Field(
+        default_factory=lambda: ["chat", "teacher"],
+        description="Functions for which this model passed the application contract",
+    )
+    api_style: Literal["local", "responses", "chat_completions"] = "local"
+    privacy_note: str = Field(default="", description="Provider data-handling summary")
 
 class LLMProfileListResponse(BaseModel):
     """Response schema for GET /api/v1/llm-profiles"""

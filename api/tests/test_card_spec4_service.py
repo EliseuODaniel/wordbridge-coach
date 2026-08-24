@@ -86,7 +86,8 @@ def test_get_next_spec4_card_response_raises_when_selection_is_empty(monkeypatch
         def __init__(self, db):
             pass
 
-        def get_next_card_for_user(self, user_id, exclude_card_id=None):
+        def get_next_card_for_user(self, user_id, exclude_card_id=None, *, selection_mode=None):
+            assert selection_mode == "spec4"
             return None
 
     monkeypatch.setattr(card_spec4_service, "CardSelectionService", FakeSelectionService)
@@ -119,8 +120,8 @@ def test_get_next_spec4_card_response_delegates_selection(monkeypatch):
         def __init__(self, db):
             pass
 
-        def get_next_card_for_user(self, user_id, exclude_card_id=None):
-            calls.append((user_id, exclude_card_id))
+        def get_next_card_for_user(self, user_id, exclude_card_id=None, *, selection_mode=None):
+            calls.append((user_id, exclude_card_id, selection_mode))
             return card_context
 
     monkeypatch.setattr(card_spec4_service, "CardSelectionService", FakeSelectionService)
@@ -136,5 +137,5 @@ def test_get_next_spec4_card_response_delegates_selection(monkeypatch):
         exclude_card_id="card-x",
     )
 
-    assert calls == [("user-1", "card-x")]
+    assert calls == [("user-1", "card-x", "spec4")]
     assert response == {"user_id": "user-1", "card_id": "card-1"}
