@@ -116,7 +116,6 @@ def _generate_statement_response(text: str, analysis: dict) -> str:
     detected_errors = analysis.get("detected_errors", [])
     has_errors = len(detected_errors) > 0
     topic = analysis.get("topic", "general")
-    excerpt = text.strip().rstrip(".?!")
 
     follow_ups = {
         "past_simple": "Tell me more about it.",
@@ -130,7 +129,7 @@ def _generate_statement_response(text: str, analysis: dict) -> str:
     if has_errors:
         correction_text = analysis.get("correction_text", "Good effort.")
         rewrite = analysis.get("rewrite", text)
-        return f"You wrote '{excerpt}'. {correction_text} Better: {rewrite} {topic_follow_up}"
+        return f"{correction_text} A natural way to say that: \"{rewrite}\". {topic_follow_up}"
 
     responses_by_topic = {
         "past_simple": [
@@ -149,20 +148,20 @@ def _generate_statement_response(text: str, analysis: dict) -> str:
             "Great! What do you like most about it?"
         ],
         "work": [
-            "I see. What do you like about your job?",
-            "Okay. Is it challenging?",
-            "Got it. What do you do exactly?"
+            "I see! What do you like about your work?",
+            "Okay! Is it challenging?",
+            "Got it! What do you do exactly?"
         ],
         "general": [
-            "I see. Tell me more about that.",
+            "I see! Tell me more about that.",
             "That's interesting. Can you elaborate?",
-            "Okay. What else would you like to share?"
+            "Okay! What else would you like to share?"
         ]
     }
 
     topic_responses = responses_by_topic.get(topic, responses_by_topic["general"])
     seed = sum(ord(c) for c in text.lower()) % len(topic_responses)
-    return f"You wrote '{excerpt}'. {topic_responses[seed]}"
+    return topic_responses[seed]
 
 
 async def chat_stream(

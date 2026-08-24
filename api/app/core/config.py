@@ -26,7 +26,7 @@ _PRODUCTION_LIKE_ENVIRONMENTS = {"staging", "production", "prod"}
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Project info
     PROJECT_NAME: str = "WordBridge Coach API"

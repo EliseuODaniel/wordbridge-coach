@@ -44,26 +44,17 @@ async def test_mock_provider_variety():
     response1 = "".join(response1_tokens)
     response2 = "".join(response2_tokens)
 
-    # Test 1: Responses are contextual (contain user input excerpt)
-    assert "I go to the market yesterday" in response1, \
-        f"Response should contain user input excerpt. Got: {response1}"
-
-    assert "Yesterday I went to the market" in response2, \
-        f"Response should contain user input excerpt. Got: {response2}"
+    # Test 1: Error message generates correction guidance
+    assert "went" in response1.lower() or "natural way" in response1.lower(), \
+        f"Response 1 should contain error correction. Got: {response1}"
 
     # Test 2: Responses are different for different inputs
     assert response1 != response2, \
         "Different inputs should generate different responses"
 
-    # Test 3: Responses contain different corrections/rewrites
-    # (they should not just be identical templates with different excerpts)
-    # Split by excerpt to compare the rest of the content
-    response1_body = response1.replace("I go to the market yesterday", "")
-    response2_body = response2.replace("Yesterday I went to the market", "")
-
-    # The bodies should be different (different corrections/rewrites/follow-ups)
-    assert response1_body != response2_body, \
-        "Response bodies should be different, not just excerpts"
+    # Test 3: Valid input generates conversational response without echoing excerpt
+    assert "You wrote" not in response2, \
+        f"Response 2 should be natural and not echo user text. Got: {response2}"
 
     print(f"\n✅ Response 1: {response1[:100]}...")
     print(f"✅ Response 2: {response2[:100]}...")
@@ -116,19 +107,13 @@ async def test_mock_provider_contextual_elements():
 
     response = "".join(response_tokens)
 
-    # Check for required elements
-    assert "I play tennis every weekend" in response, \
-        "Response should contain user excerpt"
-
-    # Response should contain a correction (from our template pool)
-    # We can't assert exact text, but we can check it has meaningful content
-    assert len(response) > 50, "Response should be substantial"
-
-    # Response should end with a follow-up question
+    # Check for natural conversational reply
+    assert "You wrote" not in response, "Response should not echo 'You wrote'"
+    assert len(response) > 15, "Response should be substantial"
     assert "?" in response, "Response should contain a question mark (follow-up)"
 
     print(f"\n✅ Contextual elements test passed")
-    print(f"   Response length: {len(response)} chars")
+    print(f"   Response: {response}")
     print(f"   Contains question mark: {'?' in response}")
 
 
