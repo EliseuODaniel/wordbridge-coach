@@ -25,6 +25,7 @@ interface ProfileCardProps {
   onEdit: (profileId: string) => void;
   onDelete: (profileId: string) => void;
   isFocused?: boolean;
+  isLastUsed?: boolean;
   selectedMode?: TrainingMode;
 }
 
@@ -34,6 +35,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   onEdit,
   onDelete,
   isFocused = false,
+  isLastUsed = false,
   selectedMode = 'spec4'
 }) => {
   const getLanguageName = (code: string) => {
@@ -81,7 +83,10 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
           {profile.username.slice(0, 2).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1 pr-24">
-          <h3 className="truncate text-base font-semibold text-white">{profile.username}</h3>
+          <h3 className="truncate text-base font-semibold text-white">
+            {profile.username}
+            {isLastUsed && <span className="ml-2 rounded-full bg-primary-400/15 px-2 py-0.5 text-xs font-medium text-primary-200">Última sessão</span>}
+          </h3>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-400">
             <span className="status-pill min-h-6 px-2 py-0.5"><strong className="text-gray-200">{targetLang.short}</strong> {targetLang.name}</span>
             <span aria-hidden="true">←</span>

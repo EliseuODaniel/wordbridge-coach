@@ -1,12 +1,13 @@
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import type {
-  AssistantDoneEvent,
-  AssistantStreamTokenEvent,
-  ChatConversation,
-  DraftFeedbackEvent,
-  TeacherAnalysisEvent,
+import {
+  chatApi,
+  type AssistantDoneEvent,
+  type AssistantStreamTokenEvent,
+  type ChatConversation,
+  type DraftFeedbackEvent,
+  type TeacherAnalysisEvent,
 } from '../services/apiChat';
 import type ChatWS from '../services/chatWs';
 import {
@@ -19,6 +20,7 @@ import {
 import {
   buildMessageDisplay,
   isNearBottom,
+  mapConversationMessages,
   scrollElementToBottom,
   type MessageDisplay,
 } from './chatCoachSessionHelpers';
@@ -49,6 +51,7 @@ interface UseChatCoachSessionResult {
   intent: string | null;
   isLoading: boolean;
   isSettingsOpen: boolean;
+  isHistoryOpen: boolean;
   isStreaming: boolean;
   issues: ReturnType<typeof buildChatFeedbackSnapshot>['issues'];
   messageListRef: React.RefObject<HTMLDivElement | null>;
@@ -64,6 +67,7 @@ interface UseChatCoachSessionResult {
   teacherAnalysis: TeacherAnalysis | null;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   title: string;
+  conversationId: string | null;
   topic: string | null;
   closeSettings: () => void;
   handleDraftChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -72,6 +76,10 @@ interface UseChatCoachSessionResult {
   handleKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   handleSendMessage: () => void;
   openSettings: () => void;
+  openHistory: () => void;
+  closeHistory: () => void;
+  handleSwitchConversation: (conversationId: string) => Promise<void>;
+  handleNewConversation: () => Promise<void>;
 }
 
 export const useChatCoachSession = (
@@ -89,6 +97,7 @@ export const useChatCoachSession = (
   const [isStreaming, setIsStreaming] = useState(false);
   const [currentAssistantResponse, setCurrentAssistantResponse] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const chatWsRef = useRef<ChatWS | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
@@ -225,49 +234,78 @@ export const useChatCoachSession = (
     });
   }, []);
 
+  const connectWsForConversation = useCallback((conversationId: string) => {
+    disconnectChatWs();
+    chatWsRef.current = createChatSessionWs(conversationId, {
+      onDraftFeedback: handleDraftFeedback,
+      onStreamToken: handleStreamToken,
+      onAssistantDone: handleAssistantDone,
+      onTeacherAnalysis: handleTeacherAnalysis,
+      onError: handleError,
+      onConnectionChange: () => {},
+    });
+  }, [disconnectChatWs, handleAssistantDone, handleDraftFeedback, handleError, handleStreamToken, handleTeacherAnalysis]);
+
+  const initNewConversation = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const session = await bootstrapChatSession(userId);
+      setConversation(session.conversation);
+      setMessages(session.messages);
+      setTeacherAnalysis(null);
+      setFeedbackState(initialChatFeedbackState);
+      setDraftText('');
+      connectWsForConversation(session.conversation.id);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [connectWsForConversation, userId]);
+
   useEffect(() => {
-    const initConversation = async () => {
-      try {
-        setIsLoading(true);
-
-        const session = await bootstrapChatSession(userId);
-
-        setConversation(session.conversation);
-        setMessages(session.messages);
-
-        chatWsRef.current = createChatSessionWs(session.conversation.id, {
-          onDraftFeedback: handleDraftFeedback,
-          onStreamToken: handleStreamToken,
-          onAssistantDone: handleAssistantDone,
-          onTeacherAnalysis: handleTeacherAnalysis,
-          onError: handleError,
-          onConnectionChange: () => {},
-        });
-      } catch {
-        // Initialization failure surfaces as empty state; connection banner handles retry.
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    initConversation();
-
+    initNewConversation();
     return () => {
       disconnectChatWs();
       clearDraftFeedbackTimeout();
       clearAutocompleteTimeout();
     };
-  }, [
-    clearAutocompleteTimeout,
-    clearDraftFeedbackTimeout,
-    disconnectChatWs,
-    handleAssistantDone,
-    handleDraftFeedback,
-    handleError,
-    handleStreamToken,
-    handleTeacherAnalysis,
-    userId,
-  ]);
+  }, [clearAutocompleteTimeout, clearDraftFeedbackTimeout, disconnectChatWs, initNewConversation]);
+
+  const handleSwitchConversation = useCallback(async (conversationId: string) => {
+    setIsLoading(true);
+    try {
+      // Fetch conversation detail via list + find (não existe GET /conversations/{id})
+      const list = await chatApi.listConversations(userId);
+      const found = list.find((c) => c.id === conversationId);
+      if (!found) throw new Error('Conversa não encontrada');
+
+      const loaded = await chatApi.getConversationMessages(conversationId);
+      const conversationData: ChatConversation = {
+        id: found.id,
+        user_id: found.user_id,
+        title: found.title,
+        student_profile_json: found.student_profile_json,
+        lesson_frame_json: found.lesson_frame_json,
+        session_summary: found.session_summary,
+        created_at: found.created_at,
+        updated_at: found.updated_at,
+      };
+
+      setConversation(conversationData);
+      setMessages(mapConversationMessages(loaded));
+      setTeacherAnalysis(null);
+      setFeedbackState(initialChatFeedbackState);
+      setDraftText('');
+      setIsStreaming(false);
+      setCurrentAssistantResponse('');
+      connectWsForConversation(conversationId);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [connectWsForConversation, userId]);
+
+  const handleNewConversation = useCallback(async () => {
+    await initNewConversation();
+  }, [initNewConversation]);
 
   const handleDraftChange = useCallback((event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newText = event.target.value;
@@ -354,6 +392,7 @@ export const useChatCoachSession = (
     intent,
     isLoading,
     isSettingsOpen,
+    isHistoryOpen,
     isStreaming,
     issues,
     messageListRef,
@@ -368,7 +407,8 @@ export const useChatCoachSession = (
     studentProfile: conversation?.student_profile_json ?? null,
     teacherAnalysis,
     textareaRef,
-    title: conversation?.title || 'Conversation',
+    title: conversation?.title || 'Conversa',
+    conversationId: conversation?.id ?? null,
     topic,
     closeSettings: () => setIsSettingsOpen(false),
     handleDraftChange,
@@ -377,5 +417,9 @@ export const useChatCoachSession = (
     handleKeyDown,
     handleSendMessage,
     openSettings: () => setIsSettingsOpen(true),
+    openHistory: () => setIsHistoryOpen(true),
+    closeHistory: () => setIsHistoryOpen(false),
+    handleSwitchConversation,
+    handleNewConversation,
   };
 };

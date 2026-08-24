@@ -9,6 +9,7 @@ import { useLingvistSession } from './useLingvistSession';
 import SpeakingPractice from './SpeakingPractice';
 import CompetencyPanel from './CompetencyPanel';
 import ContentContextBadges from './ContentContextBadges';
+import InsightsSection from './InsightsSection';
 import SessionHeader from './SessionHeader';
 import InfoTooltip from './InfoTooltip';
 import type { TrainingMode } from './trainingModes';
@@ -149,6 +150,10 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                   key={currentCard.card_id}
                   expectedText={currentCard.sentence.replace('___', currentCard.correct_answer)}
                 />
+
+                <div data-testid="insights-container">
+                  <InsightsSection userId={userId!} cardId={currentCard.card_id} wordId={currentCard.word_id} />
+                </div>
               </section>
 
               <aside className="space-y-3 xl:sticky xl:top-24" aria-label="Contexto da atividade">

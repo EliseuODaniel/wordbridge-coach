@@ -36,8 +36,11 @@ const SessionHeader = ({
       <div className="ml-auto flex items-center gap-2 lg:ml-0">
         {actions}
         {onExit && (
-          <button type="button" onClick={onExit} className="btn btn-secondary min-h-10 px-3 text-xs">
-            Perfis
+          <button type="button" onClick={onExit} className="btn btn-secondary min-h-10 gap-1.5 px-3 text-xs">
+            <svg viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M11 14 7 10l4-4M7 10h8" />
+            </svg>
+            Trocar de perfil
           </button>
         )}
       </div>

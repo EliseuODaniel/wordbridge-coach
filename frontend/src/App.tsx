@@ -45,6 +45,7 @@ function App() {
   }, [checkHealth]);
 
   const handleUserSelected = (userId: string) => {
+    try { localStorage.setItem('wb-last-user-id', userId); } catch { /* armazenamento indisponível */ }
     setSelectedUserId(userId);
   };
 

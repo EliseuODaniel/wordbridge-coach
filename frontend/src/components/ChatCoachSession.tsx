@@ -4,9 +4,11 @@ import ChatCoachComposer from './ChatCoachComposer';
 import ChatCoachHeader from './ChatCoachHeader';
 import ChatCoachLoading from './ChatCoachLoading';
 import ChatCoachMessagePane from './ChatCoachMessagePane';
+import ChatHistoryDrawer from './ChatHistoryDrawer';
 import { useChatCoachSession } from './useChatCoachSession';
 import { LLMSettingsPanel } from './LLMSettingsPanel';
 import AnalysisPanel from './AnalysisPanel';
+import ConfirmDialog from './ConfirmDialog';
 import type { TrainingMode } from './trainingModes';
 
 interface ChatCoachSessionProps {
@@ -30,6 +32,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
     intent,
     isLoading,
     isSettingsOpen,
+    isHistoryOpen,
     isStreaming,
     issues,
     messageListRef,
@@ -46,8 +49,23 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
     teacherAnalysis,
     textareaRef,
     title,
+    conversationId,
     topic,
+    openHistory,
+    closeHistory,
+    handleSwitchConversation,
+    handleNewConversation,
   } = useChatCoachSession(userId, onExit);
+
+  const [pendingMode, setPendingMode] = React.useState<TrainingMode | null>(null);
+
+  const handleModeChangeWithDraftCheck = (mode: TrainingMode) => {
+    if (draftText.trim() && onModeChange) {
+      setPendingMode(mode);
+    } else if (onModeChange) {
+      onModeChange(mode);
+    }
+  };
 
   if (isLoading) {
     return <ChatCoachLoading />;
@@ -75,8 +93,9 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
       <ChatCoachHeader
         title={title}
         onOpenSettings={openSettings}
+        onOpenHistory={openHistory}
         onExit={handleExitClick}
-        onModeChange={onModeChange}
+        onModeChange={handleModeChangeWithDraftCheck}
       />
 
       <div className="min-h-0 flex-1 overflow-hidden px-2 pb-2 pt-1 sm:px-3 sm:pb-3">
@@ -120,11 +139,33 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
         </div>
       </div>
 
-      {/* LLM Settings Panel */}
       <LLMSettingsPanel
         userId={userId}
         isOpen={isSettingsOpen}
         onClose={closeSettings}
+      />
+
+      <ChatHistoryDrawer
+        userId={userId}
+        isOpen={isHistoryOpen}
+        currentConversationId={conversationId}
+        onClose={closeHistory}
+        onSelect={handleSwitchConversation}
+        onNewConversation={handleNewConversation}
+      />
+
+      <ConfirmDialog
+        isOpen={pendingMode !== null}
+        title="Sair da conversa?"
+        message="O rascunho atual será descartado."
+        confirmText="Sair"
+        cancelText="Continuar escrevendo"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingMode && onModeChange) onModeChange(pendingMode);
+          setPendingMode(null);
+        }}
+        onCancel={() => setPendingMode(null)}
       />
     </div>
   );

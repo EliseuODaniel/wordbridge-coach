@@ -18,6 +18,7 @@ interface UserSelectionProps {
 }
 
 const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSelect, selectedMode }) => {
+  const lastUserId = (() => { try { return localStorage.getItem('wb-last-user-id'); } catch { return null; } })();
   const {
     deleteConfirm,
     editLoading,
@@ -125,6 +126,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
                       onEdit={handleEditProfile}
                       onDelete={handleDeleteProfile}
                       isFocused={focusedIndex === index}
+                      isLastUsed={lastUserId === user.id}
                       selectedMode={selectedMode}
                     />
                   ))}
