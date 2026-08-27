@@ -163,3 +163,34 @@ def test_update_contiguous_mastered_rank_ignores_reviews_from_other_language(
     db_session.refresh(progress)
 
     assert progress.max_contiguous_mastered_rank == 100
+
+
+def test_progression_advances_across_sparse_deliverable_frequency_ranks(
+    db_session,
+    test_user,
+    sample_cards,
+):
+    service = VocabularyProgressionService(db_session)
+    progress = service.get_or_create_user_progress(str(test_user.id))
+
+    for key, answer in (("en_there", "there"), ("en_book", "book")):
+        card = sample_cards[key]
+        db_session.add(ReviewEvent(
+            id=str(uuid.uuid4()),
+            user_id=test_user.id,
+            card_id=card.id,
+            sentence_id=card.sentence_id,
+            quality=5,
+            response_time_ms=900,
+            user_answer=answer,
+            correct_answer=answer,
+            was_correct=True,
+            attempts=1,
+            hints_used=0,
+        ))
+        db_session.flush()
+        rank = 50 if key == "en_there" else 100
+        service.update_contiguous_mastered_rank(str(test_user.id), rank)
+
+    db_session.refresh(progress)
+    assert progress.max_contiguous_mastered_rank == 100

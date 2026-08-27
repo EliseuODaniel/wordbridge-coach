@@ -115,7 +115,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
 
       <div className="min-h-0 flex-1 overflow-hidden px-2 pb-2 pt-1 sm:px-3 sm:pb-3">
         <div
-          className="grid h-full min-h-0 w-full grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.07] bg-gray-950/20 shadow-panel lg:grid-cols-[minmax(0,1fr)_clamp(22rem,28vw,28rem)]"
+          className="adaptive-frame-chat grid h-full min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.07] bg-gray-950/20 shadow-panel lg:grid-cols-[minmax(0,1fr)_clamp(22rem,28vw,28rem)]"
           data-testid="chat-coach-layout"
         >
           <div className="relative flex min-h-0 min-w-0 flex-col" data-testid="chat-coach-conversation">

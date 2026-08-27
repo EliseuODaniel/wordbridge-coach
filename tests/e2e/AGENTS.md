@@ -15,6 +15,8 @@ Aplica-se a tudo dentro de `tests/e2e/`.
 
 - prefira um teste por fluxo observável
 - evite cenários frágeis dependentes de timing quando houver alternativa
+- gere nomes de perfil com `e2eUsername()`; setup e teardown removem apenas o
+  prefixo reservado `E2E_`, sem tocar em perfis reais
 - não commite relatórios ou artefatos de debug
 
 ## Validação padrão

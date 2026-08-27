@@ -43,6 +43,7 @@ from app.models.user_card_state import MemoryStage
 from app.models.word_frequency import WordFrequency
 from app.models.word_theme import WordTheme
 from app.services.curated_content_seed_service import seed_curated_english_content
+from app.services.frequency_curriculum_service import seed_frequency_curriculum
 
 
 def create_languages(db: Session):
@@ -1698,13 +1699,10 @@ def main():
 
         # Create data in dependency order
         lang_ids = create_languages(db)
+        frequency_result = seed_frequency_curriculum(db)
+        db.commit()
 
         if args.full:
-            # Full mode: Import 10k frequencies + create Words/Sentences/Cards
-            print("\n📦 Full mode: Importing 10k word frequencies...")
-            from import_en_10k_frequency import import_word_frequencies
-            import_word_frequencies(db)
-
             # Create decks FIRST (needed for Card foreign key constraint)
             print("\n📦 Full mode: Creating decks...")
             decks = create_decks(db, lang_ids)
@@ -1727,6 +1725,10 @@ def main():
             sentences.extend(curated_sentences)
             cards.extend(curated_cards)
 
+        # Synchronize rank/difficulty after Word rows have been created.
+        frequency_result = seed_frequency_curriculum(db)
+        db.commit()
+
         # Always create demo user and user states
         demo_user = create_demo_user(db)
         user_states = create_user_card_states(db, demo_user, cards)
@@ -1747,7 +1749,7 @@ def main():
         print(f"  - Demo User: 1")
         print(f"  - User Card States: {len(user_states)}")
         if args.full:
-            print(f"  - WordFrequency: 10,000 imported from OpenSubtitles2016")
+            print(f"  - WordFrequency: {frequency_result['usable']:,} usable ranks imported from OpenSubtitles2016")
         else:
             print(f"  - WordFrequency: ensured (if ranks present)")
         print(f"  - Themes/Mappings: ensured (idempotent)")

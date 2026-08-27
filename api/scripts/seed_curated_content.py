@@ -9,11 +9,13 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.core.database import SessionLocal
 from app.models import Deck, Language
 from app.services.curated_content_seed_service import seed_curated_english_content
+from app.services.frequency_curriculum_service import seed_frequency_curriculum
 
 
 def main() -> None:
     db = SessionLocal()
     try:
+        frequency_result = seed_frequency_curriculum(db)
         language = db.query(Language).filter(Language.code == "en").first()
         if not language:
             raise RuntimeError("English language row is required before curated content can be seeded")
@@ -30,7 +32,10 @@ def main() -> None:
             deck=deck,
         )
         db.commit()
-        print(f"Curated content ready: {len(sentences)} sentences and {len(cards)} cards created")
+        print(
+            f"Frequency curriculum ready: {frequency_result['total']} ranks; "
+            f"curated content ready: {len(sentences)} sentences and {len(cards)} cards created"
+        )
     except Exception:
         db.rollback()
         raise

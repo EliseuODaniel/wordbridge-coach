@@ -20,7 +20,8 @@ class UserFrequencyProgress(BaseModel):
     # End of current window of eligible "new" words
     current_window_end_rank = Column(Integer, nullable=False, default=100)
 
-    # Highest rank such that ALL words 1..rank had at least 1 correct answer
+    # Highest rank in the contiguous sequence of locally deliverable words with
+    # at least one correct answer. Raw unavailable ranks never block progress.
     max_contiguous_mastered_rank = Column(Integer, nullable=False, default=0)
 
     # Relationships

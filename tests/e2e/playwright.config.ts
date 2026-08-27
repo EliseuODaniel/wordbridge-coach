@@ -40,6 +40,7 @@ export default defineConfig({
 
   /* Global setup/teardown */
   globalSetup: require.resolve('./global-setup.ts'),
+  globalTeardown: require.resolve('./global-teardown.ts'),
 
   /* Run your local dev server before starting the tests */
   webServer: process.env.CI ? undefined : {

@@ -22,7 +22,10 @@ from app.schemas.speech import (
 )
 
 
-SPEECH_NOTICE = "O áudio é processado no ASR local e descartado após esta requisição."
+SPEECH_NOTICE = (
+    "O áudio e a transcrição são processados localmente e descartados; "
+    "quando a atividade identifica o aluno, somente a evidência pedagógica derivada é salva."
+)
 ASSESSMENT_LIMITATION = (
     "Esta comparação mostra o que o reconhecedor entendeu; não mede sotaque, "
     "fonemas, ritmo ou prosódia."

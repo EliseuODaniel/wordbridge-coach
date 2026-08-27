@@ -56,55 +56,50 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     setNewUsername,
     setTargetLanguage,
     setWordGoalRank,
-  } = useUserSelection(selectedMode, onModeSelect, onUserSelected);
+  } = useUserSelection(selectedMode, onModeSelect, onUserSelected, lastUserId);
 
   return (
     <main className="app-frame" onKeyDown={handleKeyDown}>
       <div className="page-grid pointer-events-none fixed inset-0" aria-hidden="true" />
-      <div className="relative mx-auto grid min-h-screen max-w-7xl items-start gap-8 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[0.86fr_1.14fr] lg:items-center lg:gap-14 lg:px-8">
+      <div
+        className="adaptive-frame relative grid min-h-[100dvh] items-start gap-8 py-6 lg:grid-cols-[0.78fr_1.22fr] lg:items-center lg:gap-12 min-[1800px]:gap-16"
+        data-testid="profile-selection-layout"
+      >
         <section className="pt-2 lg:sticky lg:top-6 lg:py-6">
           <AppBrand compact />
-          <p className="eyebrow mt-8">Aprendizado adaptativo</p>
-          <h1 className="mt-3 max-w-xl font-display text-4xl font-semibold leading-[1.08] tracking-[-0.045em] text-white lg:text-5xl">
-            Faça cada palavra encontrar o seu lugar.
+          <h1 className="mt-8 max-w-xl font-display text-4xl font-semibold leading-[1.04] tracking-[-0.045em] text-white lg:text-5xl min-[1800px]:text-6xl">
+            {strings.profile.heroTitle}
           </h1>
-          <p className="mt-4 max-w-lg text-sm leading-6 text-gray-300 sm:text-base">
-            Vocabulário, contexto e conversação em uma experiência local que se adapta ao que você já sabe — e ao que precisa rever agora.
+          <p className="mt-3 max-w-lg text-sm leading-6 text-gray-300 sm:text-base">
+            {strings.profile.heroDescription}
           </p>
 
-          <div className="mt-6">
+          <div className="mt-5">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-gray-200">Como você quer praticar?</span>
-              <span className="status-pill">modo atual</span>
+              <span className="text-sm font-semibold text-gray-200">{strings.profile.chooseMode}</span>
             </div>
             <ModePicker selectedMode={selectedMode} onModeSelect={onModeSelect} />
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-gray-400">
-            <span className="status-pill">Local e privado</span>
-            <span className="status-pill">Ritmo adaptativo</span>
-            <span className="status-pill">Texto, voz e chat</span>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+            <span className="status-pill">{strings.profile.localBadge}</span>
             <InfoTooltip label="Sobre a experiência local" align="left">
               {strings.profile.localExperienceNotice}
             </InfoTooltip>
           </div>
         </section>
 
-        <section className="surface-panel overflow-hidden" aria-labelledby="profiles-heading">
-          <div className="border-b border-white/[0.07] px-5 py-5 sm:px-7 sm:py-6">
-            <p className="eyebrow">Seu espaço</p>
-            <div className="mt-2 flex items-end justify-between gap-4">
-              <div>
-                <h2 id="profiles-heading" className="text-2xl font-semibold tracking-[-0.03em] text-white">
-                  Escolha seu perfil
-                </h2>
-                <p className="mt-1 text-sm text-gray-400">Continue de onde parou ou comece uma nova jornada.</p>
-              </div>
+        <section className="surface-panel overflow-hidden" aria-labelledby="profiles-heading" data-testid="profile-selection-panel">
+          <div className="border-b border-white/[0.07] px-5 py-4 sm:px-6">
+            <div className="flex items-center justify-between gap-4">
+              <h2 id="profiles-heading" className="text-2xl font-semibold tracking-[-0.03em] text-white">
+                {strings.profile.chooseTitle}
+              </h2>
               {users.length > 0 && <span className="status-pill">{users.length} {users.length === 1 ? 'perfil' : 'perfis'}</span>}
             </div>
           </div>
 
-          <div className="p-5 sm:p-7">
+          <div className="p-5 sm:p-6">
             {errorMessage && (
               <div className="mb-5 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100" role="alert" data-testid="profile-create-error">
                 {errorMessage}
@@ -116,9 +111,9 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
                 {[0, 1].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]" />)}
               </div>
             ) : users.length > 0 ? (
-              <div className="mb-8">
+              <div className="mb-5">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Continuar estudando</p>
-                <div className="max-h-[23rem] space-y-3 overflow-y-auto pr-1">
+                <div className="max-h-[clamp(10.5rem,24vh,23rem)] space-y-3 overflow-y-auto pr-1">
                   {users.map((user, index) => (
                     <ProfileCard
                       key={user.id}
@@ -135,11 +130,8 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
               </div>
             ) : null}
 
-            <div className={users.length > 0 ? 'border-t border-white/[0.07] pt-7' : ''}>
-              <div className="mb-5">
-                <p className="eyebrow">Novo perfil</p>
-                <h3 className="mt-1 text-lg font-semibold text-white">Prepare seu plano de estudo</h3>
-              </div>
+            <div className={users.length > 0 ? 'border-t border-white/[0.07] pt-5' : ''}>
+              <h3 className="mb-4 text-base font-semibold text-white">{strings.profile.newProfile}</h3>
               <UserProfileCreateForm
                 loading={loading}
                 nativeLanguage={nativeLanguage}
@@ -157,9 +149,6 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
               />
             </div>
 
-            <p className="mt-6 text-center text-xs text-gray-500">
-              Seu progresso permanece neste ambiente local.
-            </p>
           </div>
         </section>
 

@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
 
+import { e2eUsername } from '../e2e-users';
+
 test.describe('Chat Coach - E2E', () => {
   test('starts a new profile directly in Chat Coach mode', async ({ page }) => {
     await page.goto('/?mode=chat');
 
-    const uniqueName = `ChatCoachUser${Date.now()}`;
+    const uniqueName = e2eUsername('ChatCoachUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
 
@@ -37,7 +39,7 @@ test.describe('Chat Coach - E2E', () => {
   });
 
   test('opens Chat Coach from an existing profile card', async ({ page }) => {
-    const uniqueName = `ChatCardUser${Date.now()}`;
+    const uniqueName = e2eUsername('ChatCardUser');
     const response = await page.request.post('/api/v1/users/', {
       data: {
         username: uniqueName,
@@ -72,7 +74,7 @@ test.describe('Chat Coach - E2E', () => {
   test('confirma o envio uma vez e mantém apenas o modal superior ativo', async ({ page }) => {
     test.setTimeout(180000);
     await page.goto('/?mode=chat');
-    await page.fill('[data-testid="profile-create-name"]', `ChatLifecycle${Date.now()}`);
+    await page.fill('[data-testid="profile-create-name"]', e2eUsername('ChatLifecycle'));
     await page.click('[data-testid="profile-create-start"]');
 
     const composer = page.getByPlaceholder('Escreva sua mensagem…');

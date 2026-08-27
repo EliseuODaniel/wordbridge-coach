@@ -84,9 +84,13 @@ def autofill_translations(db: Session, word: Word, sentence: Sentence, card: Car
                 )
 
         if word_translation:
-            if not word.features or not isinstance(word.features, dict):
-                word.features = {}
-            word.features["pt_translation"] = word_translation
+            existing_features = word.features if isinstance(word.features, dict) else {}
+            # SQLAlchemy's plain JSON column does not track in-place dictionary
+            # mutations. Assign a fresh object so the translation is persisted.
+            word.features = {
+                **existing_features,
+                "pt_translation": word_translation,
+            }
             db.flush()
 
     sentence_needs_translation = not sentence.translation or not sentence.translation.strip()

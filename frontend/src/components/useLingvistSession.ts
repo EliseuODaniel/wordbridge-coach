@@ -6,7 +6,7 @@ import { audioService } from '../services/audio';
 import { strings } from '../content/strings';
 
 interface UseLingvistSessionResult {
-  autoAdvanceSeconds: number;
+  autoAdvanceProgress: number;
   attempts: number;
   audioError: string | null;
   currentCard: PracticeCardResponse | null;
@@ -29,8 +29,10 @@ interface UseLingvistSessionResult {
   handleUserEdit: () => void;
 }
 
+const AUTO_ADVANCE_DELAY_MS = 3000;
+const AUTO_ADVANCE_TICK_MS = 50;
+
 export const useLingvistSession = (userId?: string): UseLingvistSessionResult => {
-  const autoAdvanceDelaySeconds = 3;
   const [currentCard, setCurrentCard] = useState<PracticeCardResponse | null>(null);
   const [feedback, setFeedback] = useState<AnswerResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,8 +45,9 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [isRoundComplete, setIsRoundComplete] = useState(false);
   const [isAutoAdvancePaused, setIsAutoAdvancePaused] = useState(false);
-  const [autoAdvanceSeconds, setAutoAdvanceSeconds] = useState(autoAdvanceDelaySeconds);
+  const [autoAdvanceProgress, setAutoAdvanceProgress] = useState(1);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const autoAdvanceRemainingMsRef = useRef(AUTO_ADVANCE_DELAY_MS);
   const requestEpochRef = useRef(0);
   const audioAbortRef = useRef<AbortController | null>(null);
   const cardRequestAbortRef = useRef<AbortController | null>(null);
@@ -71,7 +74,8 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     setIsPlayingAudio(false);
     setIsRoundComplete(false);
     setIsAutoAdvancePaused(false);
-    setAutoAdvanceSeconds(autoAdvanceDelaySeconds);
+    autoAdvanceRemainingMsRef.current = AUTO_ADVANCE_DELAY_MS;
+    setAutoAdvanceProgress(1);
     setAudioError(null);
     setStartTime(Date.now());
   }, []);
@@ -149,17 +153,37 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   useEffect(() => {
     if (!isRoundComplete || isAutoAdvancePaused || !currentCard) return;
 
-    if (autoAdvanceSeconds <= 0) {
-      void loadNextCard(currentCard.card_id);
-      return;
-    }
+    const startedAt = performance.now();
+    const startingRemainingMs = autoAdvanceRemainingMsRef.current;
+    let completed = false;
 
+    const updateProgress = () => {
+      const elapsedMs = performance.now() - startedAt;
+      const remainingMs = Math.max(0, startingRemainingMs - elapsedMs);
+      autoAdvanceRemainingMsRef.current = remainingMs;
+      setAutoAdvanceProgress(remainingMs / AUTO_ADVANCE_DELAY_MS);
+    };
+
+    updateProgress();
+    const intervalId = window.setInterval(updateProgress, AUTO_ADVANCE_TICK_MS);
     const timeoutId = window.setTimeout(() => {
-      setAutoAdvanceSeconds((seconds) => Math.max(0, seconds - 1));
-    }, 1000);
+      completed = true;
+      autoAdvanceRemainingMsRef.current = 0;
+      setAutoAdvanceProgress(0);
+      void loadNextCard(currentCard.card_id);
+    }, startingRemainingMs);
 
-    return () => window.clearTimeout(timeoutId);
-  }, [autoAdvanceSeconds, currentCard, isAutoAdvancePaused, isRoundComplete, loadNextCard]);
+    return () => {
+      window.clearInterval(intervalId);
+      window.clearTimeout(timeoutId);
+      if (!completed) {
+        autoAdvanceRemainingMsRef.current = Math.max(
+          0,
+          startingRemainingMs - (performance.now() - startedAt)
+        );
+      }
+    };
+  }, [currentCard, isAutoAdvancePaused, isRoundComplete, loadNextCard]);
 
   const handleUserEdit = useCallback(() => {
     setFeedback(null);
@@ -306,7 +330,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   }, []);
 
   return {
-    autoAdvanceSeconds,
+    autoAdvanceProgress,
     attempts,
     audioError,
     currentCard,

@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { e2eUsername } from '../e2e-users';
+
 test.describe('User Profile Management', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -9,8 +11,8 @@ test.describe('User Profile Management', () => {
     // Check main elements using data-testid when available
     await expect(page.getByText('WordBridge', { exact: true })).toBeVisible();
     await expect(page.getByText('treinador de idiomas', { exact: true })).toBeVisible();
-    await expect(page.locator('h1')).toContainText('Faça cada palavra encontrar o seu lugar.');
-    await expect(page.getByText('Vocabulário, contexto e conversação em uma experiência local')).toBeVisible();
+    await expect(page.locator('h1')).toContainText('Escolha como praticar.');
+    await expect(page.getByText('Prática, fala e conversa no seu ritmo.')).toBeVisible();
     await expect(page.locator('h2')).toContainText('Escolha seu perfil');
 
     // Check that profile creation form is visible
@@ -20,7 +22,7 @@ test.describe('User Profile Management', () => {
 
   test('creates new profile with goal=100', async ({ page }) => {
     // Fill out profile form with unique name
-    const uniqueName = `TestUser${Date.now()} Goal100`;
+    const uniqueName = `${e2eUsername('TestUser')} Goal100`;
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
 
     // Set vocabulary goal to 100
@@ -55,7 +57,7 @@ test.describe('User Profile Management', () => {
   });
 
   test('creates profile with French target language', async ({ page }) => {
-    const uniqueName = `FrenchLearner${Date.now()}`;
+    const uniqueName = e2eUsername('FrenchLearner');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
 
     // Change target language to French
@@ -142,6 +144,14 @@ test.describe('User Profile Management', () => {
       if (count > 0) {
         const firstCard = profileCards.first();
         await expect(firstCard).toBeVisible();
+
+        if (count > 1) {
+          const preferredId = await profileCards.nth(1).getAttribute('data-profile-id');
+          expect(preferredId).toBeTruthy();
+          await page.evaluate((userId) => localStorage.setItem('wb-last-user-id', userId), preferredId!);
+          await page.reload();
+          await expect(page.locator('[data-testid="profile-card"]').first()).toHaveAttribute('data-profile-id', preferredId!);
+        }
       }
     } else {
       // If no existing profiles section, that's also valid for clean environments
@@ -150,7 +160,7 @@ test.describe('User Profile Management', () => {
   });
 
   test('keyboard navigation works', async ({ page }) => {
-    const uniqueName = `KeyboardUser${Date.now()}`;
+    const uniqueName = e2eUsername('KeyboardUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
 
     // Create a profile first
@@ -196,7 +206,7 @@ test.describe('User Profile Management', () => {
 
   test('profile creation succeeds with minimal data', async ({ page }) => {
     // Create profile with just name (accepting defaults)
-    const uniqueName = `MinimalUser${Date.now()}`;
+    const uniqueName = e2eUsername('MinimalUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
 
     // Submit with default settings (English, Portuguese native, 1000 words)

@@ -4,9 +4,9 @@ Data de referência: 2026-08-27
 
 ## Resumo executivo
 
-Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. A pista visual segue a hierarquia do Lingvist: informação gramatical e um bloco de tradução ficam imediatamente abaixo da frase. Em `Aprendendo`/`Reaprendendo`, a tradução da palavra e da frase vem aberta e já conta como apoio; em `Revisando`/`Consolidando`, começa recolhida e só entra na telemetria quando exposta. Após um acerto, a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
+Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. A pista visual segue a hierarquia do Lingvist: informação gramatical e um bloco de tradução ficam imediatamente abaixo da frase. Em `Aprendendo`/`Reaprendendo`, a tradução da palavra e da frase vem aberta e já conta como apoio; em `Revisando`/`Consolidando`, começa recolhida e só entra na telemetria quando exposta. Após um acerto, uma barra contínua mostra o tempo restante e a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
 
-O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre os 68 termos ingleses locais com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição; em seguida, validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
+O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre 68 termos ingleses com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1; o dicionário local versionado também cobre esses 68 termos, evitando pistas de palavra vazias sem depender de tradução online. Separadamente, a lista licenciada de frequência agora é carregada e validada de forma idempotente: há 10.000 ranks e 9.984 tokens ingleses utilizáveis, incluindo as metas de 3.000 e 5.000. Isso ainda não equivale a 5.000 palavras ensináveis: somente 68 possuem exercícios contemporâneos validados. A UI e a API distinguem meta, cobertura local, recuperação independente e retenção para não apresentar a preferência de 5.000 como aprendizado concluído. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição no catálogo atual; validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
 
 O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
 
@@ -23,6 +23,17 @@ multilíngue. O retorno se chama “clareza reconhecida” e mostra palavras rec
 ausentes ou diferentes; não alega medir sotaque, fonemas, ritmo ou prosódia. O mesmo
 ASR oferece ditado revisável no Chat Coach, cujas respostas persistidas agora podem
 ser ouvidas pelo Piper no idioma-alvo.
+
+Na mesma data, Prática, Fala e Chat passaram a consumir `adaptive-policy-v2`. A
+Prática reduz dificuldade após uma sequência curta de erros e só aumenta o desafio
+depois de evidência suficiente; erros entram na fila de reaprendizagem e reaparecem
+em outras frases do mesmo item. A Fala registra somente score e palavras-alvo
+problemáticas — nunca áudio ou transcrição —, pede nova tentativa da mesma frase e,
+após três tentativas, agenda a continuidade sem prender o aluno. O Chat registra a
+análise da LLM apenas como sinal formativo sem atualizar domínio; no turno seguinte,
+modela naturalmente o padrão recorrente dentro do assunto antes de uma oportunidade
+análoga. O aumento de janela lexical considera a sequência de ranks que realmente
+possui conteúdo validado, de modo que lacunas editoriais não bloqueiam o usuário.
 
 O perfil Compose `speech` é opcional e isolado: o contêiner não publica porta, não
 tem rede externa, roda sem privilégios e com filesystem somente leitura; somente o
@@ -42,6 +53,15 @@ resposta e análise tivessem sido entregues.
 Na validação externa de 2026-08-24, a chave autorizada listou os catálogos Zen/Go. O Muse gratuito passou geração, streaming e JSON Schema. Entre alternativas gratuitas, Ox respondeu bem e mais rápido no cenário curto, mas ignorou o schema; Nemotron foi lento, Hy3 consumiu saída em raciocínio, MiMo retornou `429` e o Muse Go retornou `403` por exigir opt-in do workspace. Como o Contributor Free permite uso de prompts e respostas no treinamento da Meta, o modo permanece explicitamente opt-in e não deve receber dados sensíveis; o modal mostra essa diferença de privacidade por modelo.
 
 Em 2026-08-14, o frontend também recebeu uma refatoração visual responsiva e compacta: shell único para os três modos, hierarquia tipográfica consistente, navegação por modo dentro da sessão, painéis de contexto condensados e explicações secundárias em tooltips acessíveis. No Chat Coach, a conversa passou a usar uma largura editorial controlada e o feedback mostra primeiro apenas a orientação acionável; correções completas, memória pedagógica, métricas e foco da aula ficam em seções recolhíveis. A entrada agora usa perfis progressivamente carregados e organiza modo, perfil e criação sem bloquear a primeira pintura pelas estatísticas.
+
+Em 2026-08-27, a responsividade foi recalibrada com os monitores reais do ambiente:
+`3840x2160 @ 150%` e `2560x1600 @ 175%`. O layout agora responde ao viewport CSS
+efetivo, não à resolução física: molduras fluidas crescem de 1280 para 1792 px,
+o rail pedagógico da Prática vira uma faixa abaixo da atividade no notebook, o
+Chat fica limitado a uma largura editorial de 1920 px e instruções secundárias do
+Laboratório de fala usam divulgação progressiva. O onboarding passou a caber na
+altura útil de ambos os alvos sem scroll horizontal. Dois cenários Chromium fixam
+os contratos em `1463x780` e `2560x1320`.
 
 Na mesma rodada, o runtime de LLM foi auditado e comparado no hardware real. Qwen2.5 7B, Qwen3.5 4B, Qwen3.5 9B e Ministral 3 8B foram exercitados com os prompts e schemas da aplicação. O Qwen3.5 9B foi promovido por entregar a melhor qualidade pedagógica, manter todos os contratos estruturados válidos e caber com folga na RTX 4070 Laptop de 8 GB. O runtime usa raciocínio desativado para as interações curtas, e o benchmark ampliado permanece reproduzível em `docs/LOCAL_LLM_SETUP.md`.
 

@@ -22,11 +22,11 @@ const SessionHeader = ({
   actions,
 }: SessionHeaderProps) => (
   <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-gray-900/80 backdrop-blur-2xl">
-    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3 sm:px-6 lg:flex-nowrap lg:px-8">
-      <AppBrand compact className="mr-auto" />
+    <div className="adaptive-frame flex flex-wrap items-center gap-3 py-3 lg:flex-nowrap">
+      <AppBrand compact className="mr-auto" onClick={onExit} />
       <div className="order-3 min-w-0 basis-full lg:order-none lg:mr-auto lg:basis-auto">
         <h1 className="truncate text-base font-semibold tracking-[-0.02em] text-white">{title}</h1>
-        <p className="truncate text-xs text-gray-400">{description}</p>
+        <p className="hidden truncate text-xs text-gray-400 min-[1800px]:block">{description}</p>
       </div>
       {onModeChange && (
         <div className="order-4 w-full overflow-x-auto lg:order-none lg:w-auto">

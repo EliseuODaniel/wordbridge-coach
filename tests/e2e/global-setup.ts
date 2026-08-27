@@ -1,11 +1,13 @@
 import { request, FullConfig } from '@playwright/test';
 
+import { cleanupE2EUsers, resolveApiURL } from './e2e-users';
+
 async function globalSetup(config: FullConfig) {
   console.log('🚀 Setting up WordBridge Coach E2E test environment...');
 
   // Wait for services to be ready
   const baseURL = config.webServer?.baseURL || process.env.BASE_URL || 'http://localhost:3007';
-  const apiURL = baseURL.replace('3007', '8000');
+  const apiURL = resolveApiURL(baseURL);
 
   console.log(`📡 Checking API health at ${apiURL}/health...`);
 
@@ -33,6 +35,11 @@ async function globalSetup(config: FullConfig) {
     if (attempts >= maxAttempts) {
       throw new Error('❌ API not ready after maximum attempts');
     }
+  }
+
+  const removed = await cleanupE2EUsers(apiURL);
+  if (removed > 0) {
+    console.log(`🧹 Removed ${removed} stale E2E profile(s)`);
   }
 
   console.log('🌐 Checking frontend health...');

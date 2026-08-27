@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { e2eUsername } from '../e2e-users';
+
 test.describe('Prática contextual - E2E', () => {
   test.beforeEach(async ({ page }) => {
     // Mock HTMLAudioElement for testing audio flow
@@ -37,7 +39,7 @@ test.describe('Prática contextual - E2E', () => {
     await page.waitForTimeout(1000);
 
     // Create test profile
-    const uniqueName = `LingvistUser${Date.now()}`;
+    const uniqueName = e2eUsername('LingvistUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
 
@@ -170,7 +172,7 @@ test.describe('Prática contextual - E2E', () => {
     await page.goto('/?mode=spec4');
 
     // Create test profile
-    const uniqueName = `LegacyModeUser${Date.now()}`;
+    const uniqueName = e2eUsername('LegacyModeUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
 
@@ -231,7 +233,7 @@ test.describe('Prática contextual - E2E', () => {
     });
 
     await page.goto('/?mode=practice');
-    await page.fill('[data-testid="profile-create-name"]', `LingvistServerTruth${Date.now()}`);
+    await page.fill('[data-testid="profile-create-name"]', e2eUsername('LingvistServerTruth'));
     await page.click('[data-testid="profile-create-start"]');
 
     const input = page.getByTestId('lingvist-inline-input');
@@ -248,11 +250,20 @@ test.describe('Prática contextual - E2E', () => {
     await page.getByRole('button', { name: 'Pausar avanço' }).click();
     await page.getByRole('button', { name: 'Pular áudio' }).click();
     await expect(page.getByText('avanço pausado', { exact: true })).toBeVisible();
+    const autoAdvanceProgress = page.getByTestId('auto-advance-progress');
+    await expect(autoAdvanceProgress).toBeVisible();
+    await expect(autoAdvanceProgress).toHaveAttribute('aria-valuetext', 'Avanço automático pausado');
+    await expect(page.getByText(/próxima em \d+s/)).toHaveCount(0);
+    const pausedProgress = Number(await autoAdvanceProgress.getAttribute('aria-valuenow'));
+    await page.waitForTimeout(250);
+    await expect(autoAdvanceProgress).toHaveAttribute('aria-valuenow', String(pausedProgress));
     await expect.poll(() => nextCardRequests, { timeout: 4000 }).toBe(requestsBeforeAnswer);
     await page.getByRole('button', { name: 'Retomar avanço' }).click();
-    await page.getByRole('button', { name: 'Próxima agora' }).click();
+    await expect(autoAdvanceProgress).toHaveAttribute('aria-valuetext', 'Avanço automático em andamento');
+    await expect.poll(async () => Number(await autoAdvanceProgress.getAttribute('aria-valuenow'))).toBeLessThan(pausedProgress);
+    await expect(page.getByRole('button', { name: 'Próxima agora' })).toBeVisible();
 
-    await expect.poll(() => nextCardRequests).toBe(requestsBeforeAnswer + 1);
+    await expect.poll(() => nextCardRequests, { timeout: 4000 }).toBe(requestsBeforeAnswer + 1);
     await expect(page.getByTestId('lingvist-inline-input')).toBeEnabled();
   });
 
@@ -291,7 +302,7 @@ test.describe('Prática contextual - E2E', () => {
     });
 
     await page.goto('/?mode=practice');
-    await page.fill('[data-testid="profile-create-name"]', `LingvistReview${Date.now()}`);
+    await page.fill('[data-testid="profile-create-name"]', e2eUsername('LingvistReview'));
     await page.click('[data-testid="profile-create-start"]');
 
     const cue = page.getByTestId('practice-translation-cue');

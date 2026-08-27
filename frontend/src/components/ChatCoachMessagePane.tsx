@@ -40,14 +40,14 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
 
   return (
     <>
-      <div className="mx-auto min-h-0 w-full max-w-[50rem] flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" ref={messageListRef as React.RefObject<HTMLDivElement>}>
+      <div className="mx-auto min-h-0 w-full max-w-[50rem] flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5 min-[1800px]:max-w-[64rem]" ref={messageListRef as React.RefObject<HTMLDivElement>}>
         {messages.length === 0 ? (
           <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center py-8 text-center">
             <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl bg-violet-400/10 text-violet-200">
               <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M7 18.5 3.5 21v-5.2A8.2 8.2 0 0 1 2 11c0-5 4.5-9 10-9s10 4 10 9-4.5 9-10 9a11 11 0 0 1-5-.5Z" /><path strokeLinecap="round" d="M7.5 10.5h9M7.5 14h5.5" /></svg>
             </span>
-            <h2 className="text-lg font-semibold text-white">Comece uma conversa</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-400">Escreva no idioma que está estudando. O coach acompanha sua produção e oferece apoio durante a conversa.</p>
+            <h2 className="text-lg font-semibold text-white">{strings.session.chat.emptyTitle}</h2>
+            <p className="mt-2 text-sm leading-6 text-gray-400">{strings.session.chat.emptyDescription}</p>
           </div>
         ) : (
           messages.map((msg) => (

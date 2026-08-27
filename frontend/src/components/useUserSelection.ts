@@ -49,7 +49,8 @@ interface UseUserSelectionResult {
 export const useUserSelection = (
   selectedMode: TrainingMode,
   onModeSelect: (mode: TrainingMode) => void,
-  onUserSelected: (userId: string) => void
+  onUserSelected: (userId: string) => void,
+  preferredUserId: string | null = null
 ): UseUserSelectionResult => {
   const [users, setUsers] = useState<Profile[]>([]);
   const [newUsername, setNewUsername] = useState('');
@@ -67,16 +68,22 @@ export const useUserSelection = (
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const prioritizePreferredUser = useCallback((profiles: Profile[]) => {
+    if (!preferredUserId) return profiles;
+    const preferredIndex = profiles.findIndex((profile) => profile.id === preferredUserId);
+    if (preferredIndex <= 0) return profiles;
+    return [profiles[preferredIndex], ...profiles.slice(0, preferredIndex), ...profiles.slice(preferredIndex + 1)];
+  }, [preferredUserId]);
 
   const loadUsers = useCallback(async () => {
     setProfilesLoading(true);
     try {
       setErrorMessage(null);
       const usersFromApi = await usersApi.listUsers();
-      setUsers(usersFromApi.map((user) => ({
+      setUsers(prioritizePreferredUser(usersFromApi.map((user) => ({
         ...user,
         stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
-      })));
+      }))));
       setProfilesLoading(false);
       const usersWithStats = await Promise.all(
         usersFromApi.map(async (user) => {
@@ -95,13 +102,13 @@ export const useUserSelection = (
         })
       );
 
-      setUsers(usersWithStats);
+      setUsers(prioritizePreferredUser(usersWithStats));
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Não foi possível carregar os perfis.'));
     } finally {
       setProfilesLoading(false);
     }
-  }, []);
+  }, [prioritizePreferredUser]);
 
   useEffect(() => {
     loadUsers();

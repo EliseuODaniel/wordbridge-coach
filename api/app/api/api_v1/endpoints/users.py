@@ -9,7 +9,27 @@ import uuid
 
 from app.core.database import get_db
 from app.core.time import utc_now
-from app.models import User, Language, Card, UserCardState, UserWordStats, MemoryStage, Sentence, Word, ReviewEvent
+from app.models import (
+    Card,
+    ChatConversation,
+    ChatLessonHistory,
+    ChatMessage,
+    Language,
+    LearnerSkillState,
+    MemoryStage,
+    PedagogicalObservation,
+    ReviewEvent,
+    Sentence,
+    User,
+    UserCardState,
+    UserDailyStats,
+    UserFrequencyProgress,
+    UserLLMPreferences,
+    UserSessionStats,
+    UserThemeStats,
+    UserWordStats,
+    Word,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -401,16 +421,40 @@ async def delete_user(
                 detail={"error": "User not found", "message": f"User with ID {user_id} not found"}
             )
 
-        # Delete related data in correct order to respect foreign key constraints
+        # Delete every direct and transitive learner-owned row explicitly. The
+        # schema contains historical foreign keys without ON DELETE CASCADE, so
+        # relying on a subset here makes profile cleanup fail as features grow.
+        conversation_ids = db.query(ChatConversation.id).filter(
+            ChatConversation.user_id == user_id,
+        )
+        deleted_chat_messages = db.query(ChatMessage).filter(
+            ChatMessage.conversation_id.in_(conversation_ids),
+        ).delete(synchronize_session=False)
+        deleted_lesson_history = db.query(ChatLessonHistory).filter(
+            ChatLessonHistory.conversation_id.in_(conversation_ids),
+        ).delete(synchronize_session=False)
+        deleted_conversations = db.query(ChatConversation).filter(
+            ChatConversation.user_id == user_id,
+        ).delete(synchronize_session=False)
 
-        # Delete UserCardState records
-        deleted_card_states = db.query(UserCardState).filter(UserCardState.user_id == user_id).delete()
-
-        # Delete UserWordStats records
-        deleted_word_stats = db.query(UserWordStats).filter(UserWordStats.user_id == user_id).delete()
-
-        # Delete ReviewEvent records
-        deleted_review_events = db.query(ReviewEvent).filter(ReviewEvent.user_id == user_id).delete()
+        owned_models = (
+            ("pedagogical_observations", PedagogicalObservation),
+            ("learner_skill_states", LearnerSkillState),
+            ("llm_preferences", UserLLMPreferences),
+            ("frequency_progress", UserFrequencyProgress),
+            ("daily_stats", UserDailyStats),
+            ("session_stats", UserSessionStats),
+            ("theme_stats", UserThemeStats),
+            ("card_states", UserCardState),
+            ("word_stats", UserWordStats),
+            ("review_events", ReviewEvent),
+        )
+        deleted_records = {
+            label: db.query(model).filter(model.user_id == user_id).delete(
+                synchronize_session=False,
+            )
+            for label, model in owned_models
+        }
 
         # Finally delete the user
         db.delete(user)
@@ -420,9 +464,10 @@ async def delete_user(
             "message": "User deleted successfully",
             "deleted_records": {
                 "user": 1,
-                "card_states": deleted_card_states,
-                "word_stats": deleted_word_stats,
-                "review_events": deleted_review_events
+                **deleted_records,
+                "chat_messages": deleted_chat_messages,
+                "chat_lesson_history": deleted_lesson_history,
+                "chat_conversations": deleted_conversations,
             }
         }
 

@@ -106,6 +106,11 @@ def test_build_seed_chat_state_uses_recent_history(monkeypatch):
     )
     monkeypatch.setattr(
         chat_profile_service,
+        "build_adaptive_learning_plan",
+        lambda db, user_id: {"policy_version": "test", "activities": {}, "curriculum": {}},
+    )
+    monkeypatch.setattr(
+        chat_profile_service,
         "collect_pedagogical_metrics",
         lambda db, user_id, user=None: dict(METRICS_FIXTURE, recommended_mode="chat", recommended_pace="accelerate", difficulty_signal="ready_to_push"),
     )
@@ -160,6 +165,11 @@ def test_refresh_conversation_learning_state_updates_profile_and_summary(monkeyp
     )
     monkeypatch.setattr(
         chat_profile_service,
+        "build_adaptive_learning_plan",
+        lambda db, user_id: {"policy_version": "test", "activities": {}, "curriculum": {}},
+    )
+    monkeypatch.setattr(
+        chat_profile_service,
         "collect_pedagogical_metrics",
         lambda db, user_id, user=None: dict(METRICS_FIXTURE, review_pressure="high", difficulty_signal="support_needed", recommended_pace="stabilize"),
     )
@@ -187,7 +197,10 @@ def test_refresh_conversation_learning_state_updates_profile_and_summary(monkeyp
     assert conversation.student_profile_json == student_profile
     assert conversation.lesson_frame_json == lesson_frame
     assert conversation.session_summary == session_summary
-    assert db.added[0].lesson_frame_json["lesson_stage"] == "stabilize_foundations"
+    history_snapshot = next(item for item in db.added if hasattr(item, "lesson_frame_json"))
+    assert history_snapshot.lesson_frame_json["lesson_stage"] == "stabilize_foundations"
+    chat_signal = next(item for item in db.added if getattr(item, "mode", None) == "chat")
+    assert chat_signal.metadata_json["supports_mastery_claim"] is False
     assert lesson_frame["diagnostics"]["review_pressure"] == "high"
     assert student_profile["pedagogical_metrics"]["difficulty_signal"] == "support_needed"
 
@@ -216,6 +229,14 @@ def test_load_cross_mode_learning_context_prefers_latest_conversation(monkeypatc
         "collect_pedagogical_metrics",
         lambda db, user_id, user=None: dict(METRICS_FIXTURE, recommended_mode="chat"),
     )
+    monkeypatch.setattr(
+        chat_profile_service,
+        "build_adaptive_learning_plan",
+        lambda db, user_id: {
+            "activities": {"practice": {"next_action": "continue_balanced", "evidence_count": 2, "success_rate": 0.5}},
+            "curriculum": {"goal_rank": 3000, "frequency_lexicon_count": 3000, "deliverable_word_count": 68},
+        },
+    )
 
     context = chat_profile_service.load_cross_mode_learning_context(
         db,
@@ -229,6 +250,8 @@ def test_load_cross_mode_learning_context_prefers_latest_conversation(monkeypatc
     assert context["topic"] == "travel"
     assert context["next_mode_hint"] == "chat"
     assert context["retention_signal"] == "building"
+    assert context["vocabulary_goal_rank"] == 3000
+    assert context["deliverable_word_count"] == 68
 
 
 def test_derive_pedagogical_metrics_marks_support_needed_when_reviews_pile_up():

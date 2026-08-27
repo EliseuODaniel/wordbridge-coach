@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.core.time import utc_now
 from app.models import LearnerSkillState, LearningSkill, PedagogicalObservation, SentenceSkill
-from app.pedagogy.catalog import CATALOG_VERSION, SkillDefinition, get_catalog, infer_primary_skill
+from app.pedagogy.catalog import (
+    CATALOG_VERSION,
+    SkillDefinition,
+    get_catalog,
+    get_skill_definition,
+    infer_primary_skill,
+)
 
 
 MODEL_VERSION = "beta-evidence-v1"
@@ -167,6 +173,117 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
             score=score,
             was_independent=independence,
         )
+    return observation
+
+
+def record_speech_observation(
+    db: Session,
+    *,
+    user_id,
+    card,
+    assessment,
+    attempt_number: int,
+    reference_plays: int,
+) -> PedagogicalObservation:
+    """Persist privacy-bounded read-aloud evidence and update speaking mastery.
+
+    The recording and transcript are intentionally not stored. Only the score,
+    target identifiers, and expected words that need another attempt survive the
+    request.
+    """
+    definition = get_skill_definition("en.speaking.read_aloud_intelligibility")
+    skill = ensure_skill(db, definition) if definition else None
+    expected_words = max(1, int(assessment.expected_words))
+    matched_words = max(0, int(assessment.matched_words))
+    extra_penalty = min(len(assessment.extra_words), expected_words) / expected_words * 0.15
+    score = max(0.0, min(1.0, (matched_words / expected_words) - extra_penalty))
+    independence = attempt_number == 1 and reference_plays == 0
+    focus_words = [
+        item.expected
+        for item in assessment.words
+        if item.status != "matched"
+    ]
+    observation = PedagogicalObservation(
+        user_id=user_id,
+        skill_id=skill.id if skill else None,
+        card_id=card.id,
+        sentence_id=card.sentence.id,
+        event_type="speech_assessed",
+        mode="speaking",
+        task_type="read_aloud",
+        modality="speaking",
+        was_correct=assessment.clarity == "clear",
+        score=score,
+        hints_used=reference_plays,
+        attempts=max(1, attempt_number),
+        scaffold_level=scaffold_level(reference_plays, attempt_number),
+        was_independent=independence,
+        learner_answer=None,
+        policy_version="adaptive-policy-v2",
+        model_version=MODEL_VERSION,
+        metadata_json={
+            "evidence_kind": "local_asr_recognition_clarity",
+            "focus_words": focus_words,
+            "extra_word_count": len(assessment.extra_words),
+            "audio_stored": False,
+            "transcript_stored": False,
+            "pronunciation_claim": False,
+        },
+    )
+    db.add(observation)
+    if skill:
+        update_skill_state(
+            _get_or_create_state(db, user_id, skill.id),
+            score=score,
+            was_independent=independence,
+        )
+    return observation
+
+
+def record_chat_formative_observation(
+    db: Session,
+    *,
+    user_id,
+    teacher_analysis: dict,
+) -> PedagogicalObservation:
+    """Persist an LLM-derived coaching signal without upgrading mastery.
+
+    Teacher analysis guides the next tutor move, but it is not objective enough
+    to support a proficiency or mastery claim. Consequently no
+    ``LearnerSkillState`` is updated here.
+    """
+    corrections = [
+        item for item in (teacher_analysis.get("corrections") or [])
+        if isinstance(item, dict)
+    ]
+    focus_areas = [
+        str(item).strip() for item in (teacher_analysis.get("focus_areas") or [])
+        if str(item).strip()
+    ]
+    score = max(0.25, 1.0 - (0.2 * len(corrections)))
+    observation = PedagogicalObservation(
+        user_id=user_id,
+        event_type="chat_teacher_analysis",
+        mode="chat",
+        task_type="free_conversation",
+        modality="interaction",
+        was_correct=None,
+        score=score,
+        hints_used=0,
+        attempts=1,
+        scaffold_level="formative",
+        was_independent=True,
+        learner_answer=None,
+        policy_version="adaptive-policy-v2",
+        model_version="llm-formative-v1",
+        metadata_json={
+            "evidence_kind": "llm_formative_signal",
+            "supports_mastery_claim": False,
+            "correction_count": len(corrections),
+            "focus_areas": focus_areas[:3],
+        },
+    )
+    db.add(observation)
     return observation
 
 

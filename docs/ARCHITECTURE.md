@@ -209,13 +209,16 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - `validated` identifica conteúdo de autoria automatizada que passou pela segunda edição do modelo e pelos invariantes locais; não é apresentado como revisão humana
 - literatura em domínio público continua disponível, marcada separadamente de inglês contemporâneo
 - a prática de fala usa `MediaRecorder`, permite replay e revoga a URL em memória ao sair; upload existe somente para o ASR local após ação explícita, com limites de tipo/tamanho/duração/concorrência e retenção zero
-- nenhuma evidência longitudinal de fala é persistida nesta fase; implantações não locais devem manter `speech` desligado até adicionar autenticação e autorização por usuário
+- a fala persiste somente evidência pedagógica derivada (score, tentativa, uso do áudio-modelo e palavras esperadas a retomar); áudio e transcrição continuam descartados, e implantações não locais devem manter `speech` desligado até adicionar autenticação e autorização por usuário
 - avaliação fonética real permanece uma integração futura: requer modelo especializado e calibração, pois ASR geral não sustenta alegações sobre fonemas, tonicidade, ritmo ou prosódia
 
 - `student_profile_json` guarda sinais longitudinais, idioma de feedback, scaffolding, `pedagogical_state` e `pedagogical_metrics`
 - `lesson_frame_json` guarda o objetivo adaptativo do turno atual (`learning_goal`, `expected_intent`, `primary_focus`, `lesson_stage`, `success_criteria`) e um bloco `diagnostics`
 - `chat_lesson_history` guarda snapshots desse frame para analytics e replay pedagógico
 - `learning_context` é a projeção compacta desse estado para modos de card (`Spec4` e `Lingvist`), incluindo sinais de retenção, pressão de review, pacing e melhor próximo modo
+- `adaptive_learning_service.py` produz uma política por atividade (`practice`, `speaking`, `chat`) e uma leitura honesta do currículo, separando meta de rank, lexicon disponível, conteúdo validado, recuperação independente e retenção
+- a análise do Chat é persistida como sinal formativo de baixa confiança e nunca atualiza `learner_skill_state`; prática objetiva e reconhecimento local de fala continuam sendo as fontes de evidência de domínio
+- a progressão lexical percorre a sequência ordenada de ranks com conteúdo entregável; ranks brutos sem exercício não bloqueiam a janela, mas permanecem visíveis como lacuna editorial
 - `build_pedagogical_analytics_projection()` é a projeção read-side atual para analytics pedagógico; endpoint ou tabela dedicada ficam adiados até existir necessidade de consulta longitudinal mais pesada
 
 ## Pontos de acoplamento

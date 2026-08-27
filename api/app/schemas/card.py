@@ -58,6 +58,19 @@ class LearningContext(BaseModel):
         None,
         description="Which mode would currently be the best next step if the learner switches",
     )
+    adaptive_action: str = Field(
+        default="continue_balanced",
+        description="Deterministic next action for the current activity",
+    )
+    mode_evidence_count: int = Field(default=0, ge=0)
+    mode_success_rate: Optional[float] = Field(default=None, ge=0, le=1)
+    vocabulary_goal_rank: int = Field(default=0, ge=0)
+    frequency_lexicon_count: int = Field(default=0, ge=0)
+    deliverable_word_count: int = Field(default=0, ge=0)
+    independently_recalled_word_count: int = Field(default=0, ge=0)
+    retained_word_count: int = Field(default=0, ge=0)
+    curriculum_content_status: Literal["ready", "partial", "unavailable"] = "unavailable"
+    curriculum_progress_claim: str = "observed_retrieval_not_language_comprehension_percentage"
 
 
 class CardResponse(BaseModel):

@@ -28,9 +28,9 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
   onWordGoalRankChange,
 }) => {
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={onSubmit} className="grid gap-4 xl:grid-cols-2">
       <div>
-        <label htmlFor="profile-name" className="mb-2 block text-sm font-medium text-gray-300">Como devemos chamar você?</label>
+        <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium text-gray-300">Como devemos chamar você?</label>
         <input
           id="profile-name"
           type="text"
@@ -45,7 +45,27 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
       </div>
 
       <div>
-        <label className="mb-2 block text-sm font-medium text-gray-300">
+        <label htmlFor="profile-native-language" className="mb-1.5 block text-xs font-medium text-gray-300">
+          Meu idioma nativo
+        </label>
+        <select
+          id="profile-native-language"
+          value={nativeLanguage}
+          onChange={(event) => onNativeLanguageChange(event.target.value)}
+          className="input w-full appearance-none"
+          disabled={loading}
+          data-testid="profile-native-lang"
+        >
+          {NATIVE_LANGUAGES.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.flag} {lang.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-xs font-medium text-gray-300">
           Idioma que quero aprender
         </label>
         <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/[0.07] bg-gray-950/35 p-1.5">
@@ -71,27 +91,7 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
       </div>
 
       <div>
-        <label htmlFor="profile-native-language" className="mb-2 block text-sm font-medium text-gray-300">
-          Meu idioma nativo
-        </label>
-        <select
-          id="profile-native-language"
-          value={nativeLanguage}
-          onChange={(event) => onNativeLanguageChange(event.target.value)}
-          className="input w-full appearance-none"
-          disabled={loading}
-          data-testid="profile-native-lang"
-        >
-          {NATIVE_LANGUAGES.map((lang) => (
-            <option key={lang.code} value={lang.code}>
-              {lang.flag} {lang.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="mb-2 block text-sm font-medium text-gray-300">
+        <label className="mb-1.5 block text-xs font-medium text-gray-300">
           Meta inicial de vocabulário
         </label>
         <div className="rounded-2xl border border-white/[0.07] bg-gray-950/35 p-3" data-testid="profile-goal-options">
@@ -123,7 +123,7 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
       <button
         type="submit"
         disabled={!newUsername.trim() || loading}
-        className="btn btn-primary w-full"
+        className="btn btn-primary w-full xl:col-span-2"
         data-testid="profile-create-start"
       >
         {loading ? (

@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+import { e2eUsername } from '../e2e-users';
+
 test.describe('Smoke', () => {
   test('loads the profile selection screen', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByText('WordBridge', { exact: true })).toBeVisible();
-    await expect(page.locator('h1')).toContainText('Faça cada palavra encontrar o seu lugar.');
+    await expect(page.locator('h1')).toContainText('Escolha como praticar.');
     await expect(page.locator('[data-testid="profile-create-name"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-create-start"]')).toBeVisible();
   });
@@ -13,7 +15,7 @@ test.describe('Smoke', () => {
   test('creates a profile and reaches the study shell', async ({ page }) => {
     await page.goto('/');
 
-    const uniqueName = `SmokeUser${Date.now()}`;
+    const uniqueName = e2eUsername('SmokeUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
 

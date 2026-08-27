@@ -59,6 +59,26 @@
     @apply relative min-h-screen overflow-x-hidden bg-gray-900 text-gray-100;
   }
 
+  /*
+   * Use the effective CSS viewport instead of physical monitor pixels. This
+   * keeps the 2560x1600 notebook at 175% compact while allowing a 4K monitor
+   * at 150% to grow beyond Tailwind's fixed 7xl ceiling.
+   */
+  .adaptive-frame {
+    width: min(92vw, clamp(80rem, 70vw, 112rem));
+    margin-inline: auto;
+  }
+
+  .adaptive-frame-medium {
+    width: min(92vw, clamp(72rem, 64vw, 96rem));
+    margin-inline: auto;
+  }
+
+  .adaptive-frame-chat {
+    width: min(calc(100vw - 1rem), 120rem);
+    margin-inline: auto;
+  }
+
   .app-frame::before {
     content: '';
     @apply pointer-events-none fixed inset-0 opacity-80;

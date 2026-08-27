@@ -2,9 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import get_db
 from app.schemas.speech import (
     SpeechAssessmentResponse,
     SpeechCapabilitiesResponse,
@@ -16,6 +18,11 @@ from app.services.speech_assessment_service import (
     speech_service,
     supported_audio_types,
 )
+from app.services.card_response_service import resolve_request_user_id
+from app.services.card_submission_service import get_validated_card_or_404, resolve_presented_card
+from app.services.chat_profile_service import load_cross_mode_learning_context
+from app.services.competency_service import record_speech_observation
+from app.services.vocabulary_progression import VocabularyProgressionService
 
 
 router = APIRouter()
@@ -116,21 +123,92 @@ async def assess_speech(
     audio: Annotated[UploadFile, File(...)],
     expected_text: Annotated[str, Form(min_length=1, max_length=500)],
     language: Annotated[str, Form()] = "en",
+    user_id: Annotated[str | None, Form()] = None,
+    card_id: Annotated[str | None, Form()] = None,
+    sentence_id: Annotated[str | None, Form()] = None,
+    attempt_number: Annotated[int, Form(ge=1, le=20)] = 1,
+    reference_plays: Annotated[int, Form(ge=0, le=20)] = 0,
+    db: Session = Depends(get_db),
 ) -> SpeechAssessmentResponse:
     try:
         audio_bytes, content_type = await _read_bounded_audio(audio)
-        return await speech_service.assess(
+        presented_card = None
+        resolved_user_id = None
+        authoritative_expected = expected_text.strip()
+        supplied_identity = any((user_id, card_id, sentence_id))
+        if supplied_identity and not all((user_id, card_id, sentence_id)):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="user_id, card_id e sentence_id devem ser enviados juntos.",
+            )
+        if supplied_identity:
+            resolved_user_id = resolve_request_user_id(db, user_id)
+            scheduler_card = get_validated_card_or_404(db, card_id)
+            presented_card = resolve_presented_card(db, scheduler_card, sentence_id)
+            authoritative_expected = presented_card.sentence.text.replace(
+                "___",
+                presented_card.sentence.word.text,
+                1,
+            ).strip()
+            if authoritative_expected.casefold() != expected_text.strip().casefold():
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="A frase esperada não corresponde ao exercício selecionado.",
+                )
+
+        assessment = await speech_service.assess(
             audio_bytes=audio_bytes,
             content_type=content_type,
             language=_validate_language(language),
-            expected_text=expected_text.strip(),
+            expected_text=authoritative_expected,
         )
+        focus_words = [word.expected for word in assessment.words if word.status != "matched"]
+        if assessment.clarity == "clear":
+            adaptive_action = "advance"
+        elif attempt_number >= 3:
+            adaptive_action = "review_later"
+        else:
+            adaptive_action = "retry_same"
+
+        learning_context = None
+        if presented_card is not None and resolved_user_id is not None:
+            record_speech_observation(
+                db,
+                user_id=resolved_user_id,
+                card=presented_card,
+                assessment=assessment,
+                attempt_number=attempt_number,
+                reference_plays=reference_plays,
+            )
+            if assessment.clarity == "clear":
+                VocabularyProgressionService(db).update_contiguous_mastered_rank(
+                    resolved_user_id,
+                    int(presented_card.sentence.word.frequency_rank or 0),
+                )
+            db.commit()
+            learning_context = load_cross_mode_learning_context(
+                db,
+                resolved_user_id,
+                mode="speaking",
+            )
+
+        return assessment.model_copy(update={
+            "adaptive_action": adaptive_action,
+            "focus_words": focus_words,
+            "attempt_number": attempt_number,
+            "learning_context": learning_context,
+        })
+    except HTTPException:
+        db.rollback()
+        raise
     except ValueError as error:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="A frase esperada precisa conter ao menos uma palavra.",
         ) from error
     except SpeechServiceUnavailable as error:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="A transcrição local não está disponível. Ative o perfil speech.",

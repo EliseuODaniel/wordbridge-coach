@@ -24,6 +24,16 @@ export interface LearningContext {
   difficulty_signal?: string | null;
   recommended_pace?: string | null;
   next_mode_hint?: string | null;
+  adaptive_action: string;
+  mode_evidence_count: number;
+  mode_success_rate?: number | null;
+  vocabulary_goal_rank: number;
+  frequency_lexicon_count: number;
+  deliverable_word_count: number;
+  independently_recalled_word_count: number;
+  retained_word_count: number;
+  curriculum_content_status: 'ready' | 'partial' | 'unavailable';
+  curriculum_progress_claim: string;
 }
 
 export interface MicroProgress {

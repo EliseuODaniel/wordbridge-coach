@@ -439,6 +439,39 @@ category	categoria	noun
 group	grupo	noun
 set	conjunto	noun
 collection	coleção	noun
+
+# Complete coverage for the everyday-en-v2 practice catalog
+always	sempre	adverb
+apple	maçã	noun
+banana	banana	noun
+bread	pão	noun
+carefully	cuidadosamente	adverb
+cat	gato	noun
+chair	cadeira	noun
+coffee	café	noun
+computer	computador	noun
+dog	cachorro	noun
+door	porta	noun
+drink	beber	verb
+eat	comer	verb
+hear	ouvir	verb
+here	aqui	adverb
+hot	quente	adjective
+milk	leite	noun
+never	nunca	adverb
+open	abrir	verb
+play	jogar	verb
+run	correr	verb
+sit	sentar	verb
+sleep	dormir	verb
+slowly	devagar	adverb
+sometimes	às vezes	adverb
+speak	falar	verb
+stand	ficar em pé	verb
+tea	chá	noun
+there	lá	adverb
+walk	caminhar	verb
+window	janela	noun
 list	lista	noun
 table	tabela	noun
 chart	gráfico	noun

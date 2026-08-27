@@ -1,5 +1,6 @@
 import api from './apiClient';
 import { buildApiUrl } from './transportUrls';
+import type { LearningContext } from './apiCards';
 
 export interface SpeechCapabilities {
   available: boolean;
@@ -36,6 +37,10 @@ export interface SpeechAssessment extends SpeechTranscription {
   words: SpeechWordFeedback[];
   extra_words: string[];
   limitation: string;
+  adaptive_action: 'advance' | 'retry_same' | 'review_later';
+  focus_words: string[];
+  attempt_number: number;
+  learning_context: LearningContext | null;
 }
 
 const speechForm = (audio: Blob, language: string): FormData => {
@@ -75,10 +80,24 @@ export const speechApi = {
     audio: Blob,
     expectedText: string,
     language = 'en',
+    evidence?: {
+      userId: string;
+      cardId: string;
+      sentenceId: string;
+      attemptNumber: number;
+      referencePlays: number;
+    },
     signal?: AbortSignal,
   ): Promise<SpeechAssessment> => {
     const form = speechForm(audio, language);
     form.append('expected_text', expectedText);
+    if (evidence) {
+      form.append('user_id', evidence.userId);
+      form.append('card_id', evidence.cardId);
+      form.append('sentence_id', evidence.sentenceId);
+      form.append('attempt_number', String(evidence.attemptNumber));
+      form.append('reference_plays', String(evidence.referencePlays));
+    }
     const response = await fetch(buildApiUrl('/api/v1/speech/assess'), {
       method: 'POST',
       body: form,

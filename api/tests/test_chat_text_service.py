@@ -59,6 +59,32 @@ def test_build_chat_system_prompt_does_not_hardcode_english():
     assert "leave language feedback separate" in prompt
 
 
+def test_build_chat_system_prompt_targets_recurring_error_without_becoming_an_interviewer():
+    prompt = build_chat_system_prompt(
+        {"topic": "travel", "learning_goal": "talk about a trip"},
+        {
+            "target_language": "English",
+            "feedback_language": "Portuguese",
+            "common_errors": ["past simple after yesterday"],
+            "scaffolding_level": "high_support",
+            "pedagogical_metrics": {"difficulty_signal": "support_needed"},
+            "adaptive_plan": {
+                "activities": {
+                    "chat": {
+                        "difficulty_signal": "support_needed",
+                        "next_action": "remediate_then_repeat",
+                    },
+                },
+                "curriculum": {"goal_rank": 3000, "deliverable_word_count": 68},
+            },
+        },
+    )
+
+    assert "Remediation target: past simple after yesterday" in prompt
+    assert "naturally model 'past simple after yesterday'" in prompt
+    assert "Use zero or one question per reply" in prompt
+
+
 def test_build_chat_generation_config_filters_stop_sequences():
     config = build_chat_generation_config()
 

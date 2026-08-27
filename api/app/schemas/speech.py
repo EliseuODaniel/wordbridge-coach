@@ -1,6 +1,6 @@
 """Contracts for local speech transcription and recognition-clarity feedback."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -40,3 +40,7 @@ class SpeechAssessmentResponse(SpeechTranscriptionResponse):
     words: list[SpeechWordFeedback]
     extra_words: list[str]
     limitation: str
+    adaptive_action: Literal["advance", "retry_same", "review_later"] = "advance"
+    focus_words: list[str] = Field(default_factory=list)
+    attempt_number: int = Field(default=1, ge=1)
+    learning_context: dict[str, Any] | None = None

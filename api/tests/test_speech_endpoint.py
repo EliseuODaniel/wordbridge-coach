@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 from app.api.api_v1.endpoints import speech as speech_endpoint
 from app.main import app
 from app.schemas.speech import SpeechTranscriptionResponse
+from app.schemas.speech import SpeechAssessmentResponse, SpeechWordFeedback
+from app.models import PedagogicalObservation
 
 
 def test_transcribe_accepts_supported_audio_without_persisting(monkeypatch):
@@ -65,3 +67,56 @@ def test_transcribe_rejects_upload_over_configured_limit(monkeypatch):
 
     assert response.status_code == 413
     assert "excede" in response.json()["detail"]
+
+
+def test_assess_records_private_adaptive_evidence(
+    monkeypatch,
+    client,
+    db_session,
+    test_user,
+    sample_cards,
+):
+    card = sample_cards["en_book"]
+
+    async def fake_assess(**kwargs):
+        return SpeechAssessmentResponse(
+            transcript="I am reading a look",
+            language=kwargs["language"],
+            notice="Processado localmente e descartado.",
+            expected_text=kwargs["expected_text"],
+            clarity="mostly_clear",
+            matched_words=4,
+            expected_words=5,
+            words=[
+                SpeechWordFeedback(expected=word, status="matched" if word != "book" else "different", heard=None)
+                for word in ("I", "am", "reading", "a", "book")
+            ],
+            extra_words=[],
+            limitation="Não mede sotaque.",
+        )
+
+    monkeypatch.setattr(speech_endpoint.speech_service, "assess", fake_assess)
+    response = client.post(
+        "/api/v1/speech/assess",
+        data={
+            "language": "en",
+            "expected_text": "I am reading a book.",
+            "user_id": str(test_user.id),
+            "card_id": str(card.id),
+            "sentence_id": str(card.sentence_id),
+            "attempt_number": "1",
+            "reference_plays": "1",
+        },
+        files={"audio": ("sample.webm", b"\x1a\x45\xdf\xa3webm-bytes", "audio/webm")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["adaptive_action"] == "retry_same"
+    assert response.json()["focus_words"] == ["book"]
+    observation = db_session.query(PedagogicalObservation).filter(
+        PedagogicalObservation.user_id == test_user.id,
+        PedagogicalObservation.mode == "speaking",
+    ).one()
+    assert observation.learner_answer is None
+    assert observation.metadata_json["audio_stored"] is False
+    assert observation.metadata_json["transcript_stored"] is False

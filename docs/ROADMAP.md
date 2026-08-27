@@ -53,6 +53,7 @@ A análise completa da UI (2026-08-23) identificou duas gerações visuais convi
 - [x] Fase F — navegação e IA (histórico do Chat Coach, saída clara, insights nos três modos)
 - [x] Fase G — acessibilidade (Modal único, teclado, charts acessíveis, cor nunca sozinha)
 - [x] Fase H — polish final (ghost suggestion, chat mobile, SpeakingPractice, SessionCounter)
+- [x] validar reflow e densidade nos viewports efetivos do notebook `2560x1600 @ 175%` e do monitor `3840x2160 @ 150%`
 
 ### Hardening pós-auditoria
 
@@ -331,6 +332,19 @@ Prioridade alta:
 - [x] decidir se a projeção de analytics pedagógico deve virar endpoint público após dados reais de uso
 - [x] preparar checklist de release local com smoke padrão, backup/restore, E2E crítico, status da branch e riscos conhecidos
 - [x] remover dependência de `frontend/.env.production` no build containerizado e deixar o bundle de produção depender de rotas relativas
+
+## Fase 9: adaptação multimodal e currículo de frequência
+
+Prioridade alta:
+
+- [x] compartilhar uma política determinística de suporte/equilíbrio/aumento de desafio entre Prática, Fala e Chat
+- [x] fazer a Prática priorizar reaprendizagem, variar o contexto e reduzir dificuldade após erros recorrentes
+- [x] persistir evidência derivada de fala sem áudio/transcrição e oferecer repetição imediata da mesma frase com saída após três tentativas
+- [x] transformar correções recorrentes do Chat em modelagem natural no turno seguinte sem tratar avaliação de LLM como domínio objetivo
+- [x] carregar e validar os 10.000 ranks licenciados, cobrindo estruturalmente metas de 3.000/5.000
+- [x] separar na API/UI meta lexical, cobertura de conteúdo, recuperação independente e retenção demonstrada
+- [ ] expandir editorialmente o catálogo contemporâneo de 68 para 500, depois 1.500, 3.000 e 5.000 itens; cada pack exige geração, revisão independente, validação local, tradução e auditoria de licença
+- [ ] calibrar os limiares por modalidade com uso longitudinal real; os valores atuais são conservadores e cobertos por testes, não uma validação clínica ou certificadora
 
 ## Critérios de sucesso
 

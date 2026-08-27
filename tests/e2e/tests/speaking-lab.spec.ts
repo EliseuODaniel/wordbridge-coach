@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { e2eUsername } from '../e2e-users';
+
 const card = {
   card_id: 'speech-card-1',
   word_id: 'speech-word-1',
@@ -30,7 +32,7 @@ const card = {
 };
 
 test.describe('Laboratório de fala', () => {
-  test('grava, mantém replay local e mostra comparação honesta do ASR', async ({ page }) => {
+  test('grava, mostra comparação honesta e repete a mesma frase quando há erro', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'mediaDevices', {
         configurable: true,
@@ -80,24 +82,32 @@ test.describe('Laboratório de fala', () => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        transcript: 'I take the bus to work every morning.',
+        transcript: 'I take the buzz to work every morning.',
         language: 'en',
         provider: 'whisper.cpp',
         local_processing: true,
         stored: false,
         notice: 'Processado localmente.',
         expected_text: 'I take the bus to work every morning.',
-        clarity: 'clear',
-        matched_words: 8,
+        clarity: 'mostly_clear',
+        matched_words: 7,
         expected_words: 8,
-        words: ['I', 'take', 'the', 'bus', 'to', 'work', 'every', 'morning'].map((expected) => ({ expected, status: 'matched', heard: null })),
+        words: ['I', 'take', 'the', 'bus', 'to', 'work', 'every', 'morning'].map((expected) => ({
+          expected,
+          status: expected === 'bus' ? 'different' : 'matched',
+          heard: expected === 'bus' ? 'buzz' : null,
+        })),
         extra_words: [],
         limitation: 'Mostra o que o reconhecedor entendeu; não mede sotaque.',
+        adaptive_action: 'retry_same',
+        focus_words: ['bus'],
+        attempt_number: 1,
+        learning_context: null,
       }),
     }));
 
     await page.goto('/?mode=speaking');
-    const uniqueName = `SpeakingUser${Date.now()}`;
+    const uniqueName = e2eUsername('SpeakingUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
 
@@ -107,8 +117,12 @@ test.describe('Laboratório de fala', () => {
     await page.getByTestId('speaking-record').click();
     await expect(page.getByTestId('speaking-recording-ready')).toBeVisible();
     await page.getByTestId('speaking-assess').click();
-    await expect(page.getByTestId('speaking-assessment')).toContainText('O reconhecedor entendeu a frase inteira');
+    await expect(page.getByTestId('speaking-assessment')).toContainText('A maior parte ficou clara');
+    await expect(page.getByTestId('speaking-assessment')).toContainText('Foco da próxima tentativa: bus');
     await expect(page.getByTestId('speaking-assessment')).toContainText('não mede sotaque');
+    await page.getByTestId('speaking-retry-adaptive').click();
+    await expect(page.getByText('I take the bus to work every morning.')).toBeVisible();
+    await expect(page.getByTestId('speaking-recording-ready')).toHaveCount(0);
   });
 
   test('dita uma mensagem no Chat Coach e exige revisão antes do envio', async ({ page }) => {
@@ -164,7 +178,7 @@ test.describe('Laboratório de fala', () => {
     }));
 
     await page.goto('/?mode=chat');
-    await page.fill('[data-testid="profile-create-name"]', `VoiceChatUser${Date.now()}`);
+    await page.fill('[data-testid="profile-create-name"]', e2eUsername('VoiceChatUser'));
     await page.click('[data-testid="profile-create-start"]');
 
     const composer = page.getByPlaceholder('Escreva sua mensagem…');

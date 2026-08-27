@@ -17,6 +17,7 @@ from app.services.lingvist_difficulty_service import (
     get_lingvist_difficulty_profile,
 )
 from app.services.chat_profile_service import collect_pedagogical_metrics
+from app.services.adaptive_learning_service import build_activity_adaptation
 
 logger = logging.getLogger(__name__)
 
@@ -74,12 +75,23 @@ class VocabularyProgressionService:
         progress = self.get_or_create_user_progress(user_id)
         user = self.db.query(User).filter(User.id == user_id).first()
         pedagogical_metrics = collect_pedagogical_metrics(self.db, user_id, user=user) if user else {}
+        practice_adaptation = build_activity_adaptation(
+            self.db,
+            user_id=user_id,
+            activity="practice",
+        ) if user else {}
+        difficulty_signal = practice_adaptation.get("difficulty_signal")
+        if difficulty_signal == "ready_to_push" and (
+            pedagogical_metrics.get("review_pressure") == "high"
+            or pedagogical_metrics.get("difficulty_signal") == "support_needed"
+        ):
+            difficulty_signal = "on_target"
         return get_lingvist_difficulty_profile(
             max_contiguous_mastered_rank=progress.max_contiguous_mastered_rank,
             current_window_end_rank=progress.current_window_end_rank,
             recent_accuracy=pedagogical_metrics.get("recent_accuracy"),
             review_pressure=pedagogical_metrics.get("review_pressure"),
-            difficulty_signal=pedagogical_metrics.get("difficulty_signal"),
+            difficulty_signal=difficulty_signal or pedagogical_metrics.get("difficulty_signal"),
         )
 
     def get_sentence_for_word(
@@ -228,66 +240,122 @@ class VocabularyProgressionService:
         return None
 
     def update_contiguous_mastered_rank(self, user_id: str, word_rank: int):
-        """
-        Update maxContiguousMasteredRank when user gets word correct for first time
-        Implements the prefix advancement logic from Spec4
+        """Advance through the contiguous sequence of *deliverable* ranks.
+
+        A raw frequency list can contain ranks for which the local course has no
+        validated exercise. Requiring those absent ranks would permanently block
+        the learner. The progress marker therefore advances across the ordered
+        validated curriculum, while the separate coverage read model continues
+        to expose exactly how much of the 3k/5k goal is locally available.
         """
         target_language_code = self._get_user_target_language_code(user_id)
         progress = self.get_or_create_user_progress(user_id)
+        from app.models import PedagogicalObservation
+        from app.services.content_quality_service import DELIVERABLE_QUALITY_STATUS_VALUES
 
-        # Special handling for sparse data: if this is the first correct answer,
-        # set it as the mastered rank even if it's not rank 1
-        if progress.max_contiguous_mastered_rank == 0:
-            logger.debug("Setting initial mastered rank to %s (first correct answer)", word_rank)
-            progress.max_contiguous_mastered_rank = word_rank
-            self.db.commit()
+        deliverable_ranks = [
+            int(rank)
+            for (rank,) in (
+                self.db.query(WordFrequency.rank)
+                .join(
+                    Word,
+                    and_(
+                        func.lower(Word.lemma) == func.lower(WordFrequency.word),
+                        WordFrequency.language_code == target_language_code,
+                    ),
+                )
+                .join(Sentence, Sentence.word_id == Word.id)
+                .filter(
+                    WordFrequency.rank <= progress.word_goal_rank,
+                    WordFrequency.is_active == True,
+                    Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
+                    Sentence.text.like("%___%"),
+                )
+                .distinct()
+                .order_by(WordFrequency.rank.asc())
+                .all()
+            )
+        ]
+        if not deliverable_ranks:
+            # Compatibility for legacy/test content that predates quality
+            # metadata. Production callers reach this method only from a
+            # validated delivered item.
+            if 0 < word_rank <= progress.word_goal_rank:
+                progress.max_contiguous_mastered_rank = max(
+                    int(progress.max_contiguous_mastered_rank or 0),
+                    int(word_rank),
+                )
+                self.db.flush()
             return
 
-        # Check if this word continues the contiguous sequence
-        if word_rank == progress.max_contiguous_mastered_rank + 1:
-            # Try to advance the contiguous prefix
-            new_rank = word_rank
-            while True:
-                # Check if there's a word at next rank
-                next_rank_candidate = new_rank + 1
-                if next_rank_candidate > progress.word_goal_rank:
-                    break
-
-                # Check if user has at least one correct for this rank
-                has_correct = self.db.query(ReviewEvent).join(
-                    Sentence, ReviewEvent.sentence_id == Sentence.id
-                ).join(
-                    Word, Sentence.word_id == Word.id
-                ).join(
+        practice_correct = {
+            int(rank)
+            for (rank,) in (
+                self.db.query(WordFrequency.rank)
+                .select_from(ReviewEvent)
+                .join(Sentence, Sentence.id == ReviewEvent.sentence_id)
+                .join(Word, Word.id == Sentence.word_id)
+                .join(
                     WordFrequency,
                     and_(
                         func.lower(Word.lemma) == func.lower(WordFrequency.word),
                         WordFrequency.language_code == target_language_code,
-                    )
-                ).filter(
-                    and_(
-                        ReviewEvent.user_id == user_id,
-                        ReviewEvent.was_correct == True,
-                        WordFrequency.rank == next_rank_candidate
-                    )
-                ).first()
-
-                if not has_correct:
-                    break
-
-                new_rank = next_rank_candidate
-
-            progress.max_contiguous_mastered_rank = new_rank
-
-            # Check for window expansion
-            if (new_rank >= progress.current_window_end_rank and
-                progress.current_window_end_rank < progress.word_goal_rank):
-                progress.current_window_end_rank = min(
-                    progress.current_window_end_rank + WINDOW_STEP,
-                    progress.word_goal_rank
+                    ),
                 )
+                .filter(
+                    ReviewEvent.user_id == user_id,
+                    ReviewEvent.was_correct == True,
+                    WordFrequency.rank <= progress.word_goal_rank,
+                )
+                .distinct()
+                .all()
+            )
+        }
+        speech_correct = {
+            int(rank)
+            for (rank,) in (
+                self.db.query(WordFrequency.rank)
+                .select_from(PedagogicalObservation)
+                .join(Sentence, Sentence.id == PedagogicalObservation.sentence_id)
+                .join(Word, Word.id == Sentence.word_id)
+                .join(
+                    WordFrequency,
+                    and_(
+                        func.lower(Word.lemma) == func.lower(WordFrequency.word),
+                        WordFrequency.language_code == target_language_code,
+                    ),
+                )
+                .filter(
+                    PedagogicalObservation.user_id == user_id,
+                    PedagogicalObservation.mode == "speaking",
+                    PedagogicalObservation.was_correct == True,
+                    WordFrequency.rank <= progress.word_goal_rank,
+                )
+                .distinct()
+                .all()
+            )
+        }
+        correct_ranks = practice_correct | speech_correct | {int(word_rank)}
 
-            self.db.commit()
+        contiguous_rank = 0
+        for rank in deliverable_ranks:
+            if rank not in correct_ranks:
+                break
+            contiguous_rank = rank
+        progress.max_contiguous_mastered_rank = contiguous_rank
+
+        ranks_in_window = [rank for rank in deliverable_ranks if rank <= progress.current_window_end_rank]
+        window_is_complete = bool(ranks_in_window) and all(rank in correct_ranks for rank in ranks_in_window)
+        next_rank = next(
+            (rank for rank in deliverable_ranks if rank > progress.current_window_end_rank),
+            None,
+        )
+        if window_is_complete and next_rank is not None:
+            progress.current_window_end_rank = min(
+                progress.word_goal_rank,
+                max(progress.current_window_end_rank + WINDOW_STEP, next_rank),
+            )
+        self.db.flush()
 
     def get_due_review_words(self, user_id: str, max_rank: int) -> List[Word]:
         """Get words that are due for review within the current window"""

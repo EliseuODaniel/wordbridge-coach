@@ -63,6 +63,26 @@ PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433
   tests/test_vocabulary_progression.py
 ```
 
+Validação focal da adaptação compartilhada, currículo e fala privada:
+
+```bash
+cd api
+PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test \
+  .venv/bin/python -m pytest -q \
+  tests/test_adaptive_learning_service.py \
+  tests/test_frequency_curriculum_service.py \
+  tests/test_competency_service.py \
+  tests/test_speech_assessment_service.py \
+  tests/test_speech_endpoint.py \
+  tests/test_chat_text_service.py \
+  tests/test_chat_profile_service.py \
+  tests/test_vocabulary_progression.py
+```
+
+O seed idempotente carrega os 10.000 ranks e marca 16 tokens corrompidos/não
+ingleses como inativos. Esse número é uma cobertura de lexicon; o gate editorial
+continua medindo separadamente as palavras com frases entregáveis.
+
 Regenerar o artefato é uma operação editorial opt-in que envia apenas os termos e candidatos textuais ao OpenCode. Ela requer o provider e o segredo já configurados no container, usa checkpoints e sobrescreve o catálogo versionado; portanto, revise o diff completo antes de aceitar uma nova versão:
 
 ```bash
@@ -263,6 +283,11 @@ npm run test:headed
 npm run test:debug
 npm run test:ui
 ```
+
+Perfis criados pela suíte devem usar `e2eUsername()` e recebem o prefixo
+reservado `E2E_`. O setup remove resíduos de execuções interrompidas e o teardown
+apaga os perfis gerados na execução atual; usuários reais nunca entram nesse
+filtro. Defina `API_URL` somente quando a API não puder ser derivada de `BASE_URL`.
 
 Para validar no mesmo contrato Linux/Chromium usado na automação, um caminho reproduzível é:
 

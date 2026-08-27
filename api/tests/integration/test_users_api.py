@@ -161,7 +161,7 @@ class TestUsersAPI:
 
     def test_delete_user(self, client: TestClient, test_user, user_card_states, db_session):
         """Test deleting user and associated data"""
-        from app.models import UserCardState, User
+        from app.models import PedagogicalObservation, UserCardState, User, UserLLMPreferences
 
         # Store user ID before any session operations
         user_id = test_user.id
@@ -169,6 +169,25 @@ class TestUsersAPI:
         # Verify user exists
         user = db_session.query(User).filter(User.id == user_id).first()
         assert user is not None
+        db_session.add(UserLLMPreferences(
+            user_id=user_id,
+            chat_model_profile="muse-spark-1.2-free",
+            teacher_model_profile="muse-spark-1.2-free",
+        ))
+        db_session.add(PedagogicalObservation(
+            user_id=user_id,
+            event_type="speech_assessed",
+            mode="speaking",
+            task_type="read_aloud",
+            modality="speaking",
+            was_correct=False,
+            score=0.5,
+            hints_used=0,
+            attempts=1,
+            scaffold_level="independent",
+            was_independent=True,
+        ))
+        db_session.commit()
 
         # Delete user
         response = client.delete(f"/api/v1/users/{user_id}")
@@ -185,6 +204,12 @@ class TestUsersAPI:
             UserCardState.user_id == user_id
         ).count()
         assert card_states == 0
+        assert db_session.query(UserLLMPreferences).filter(
+            UserLLMPreferences.user_id == user_id,
+        ).count() == 0
+        assert db_session.query(PedagogicalObservation).filter(
+            PedagogicalObservation.user_id == user_id,
+        ).count() == 0
 
     def test_list_users_multiple(self, client: TestClient, test_user, test_user_french):
         """Test listing multiple users"""

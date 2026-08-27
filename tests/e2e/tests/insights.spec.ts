@@ -1,12 +1,14 @@
 import { test, expect, type Route } from '@playwright/test';
 
+import { e2eUsername } from '../e2e-users';
+
 test.describe('Word Insights and Statistics', () => {
   test.beforeEach(async ({ page }) => {
     // Create user and start session
     await page.goto('/');
 
     // Create profile with unique name
-    const uniqueName = `InsightsTestUser${Date.now()}`;
+    const uniqueName = e2eUsername('InsightsTestUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-goal-100"]');
     await page.click('[data-testid="profile-create-start"]');
@@ -360,7 +362,7 @@ test.describe('Word Insights and Statistics', () => {
     await page.goto('/');
 
     // Create profile with unique name
-    const uniqueName = `LoadingTestUser${Date.now()}`;
+    const uniqueName = e2eUsername('LoadingTestUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-goal-100"]');
     await page.click('[data-testid="profile-create-start"]');

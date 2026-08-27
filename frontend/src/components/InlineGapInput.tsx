@@ -85,7 +85,7 @@ const InlineGapInput: React.FC<InlineGapInputProps> = ({
   };
 
   return (
-    <div className="flex flex-wrap items-baseline justify-center gap-1 text-xl leading-relaxed text-gray-100 sm:text-2xl">
+    <div className="flex flex-wrap items-baseline justify-center gap-1 text-xl leading-relaxed text-gray-100 sm:text-2xl min-[1800px]:text-[2rem]">
       {/* Text before gap */}
       <span>{beforeGap}</span>
 

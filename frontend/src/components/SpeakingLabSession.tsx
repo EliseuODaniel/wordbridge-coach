@@ -53,6 +53,8 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
   const [isPlaying, setIsPlaying] = useState(false);
   const [isAssessing, setIsAssessing] = useState(false);
   const [localConsent, setLocalConsent] = useState(false);
+  const [assessmentAttempts, setAssessmentAttempts] = useState(0);
+  const [referencePlays, setReferencePlays] = useState(0);
   const cardRequestRef = useRef<AbortController | null>(null);
   const assessmentRequestRef = useRef<AbortController | null>(null);
   const {
@@ -78,6 +80,8 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
     setLoadError(null);
     setSpeechError(null);
     setAssessment(null);
+    setAssessmentAttempts(0);
+    setReferencePlays(0);
     setIsAssessing(false);
     resetRecording();
     audioService.stopCurrentAudio();
@@ -108,6 +112,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
   const playReference = async (rate = 1) => {
     if (!card?.audio_sentence_url) return;
     setSpeechError(null);
+    setReferencePlays((count) => count + 1);
     setIsPlaying(true);
     try {
       await audioService.playFromUrlAndWaitEnded(card.audio_sentence_url, 60_000, undefined, rate);
@@ -130,9 +135,25 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
     const controller = new AbortController();
     assessmentRequestRef.current?.abort();
     assessmentRequestRef.current = controller;
+    const attemptNumber = assessmentAttempts + 1;
     try {
-      const result = await speechApi.assess(recording, expectedText, language, controller.signal);
-      if (!controller.signal.aborted) setAssessment(result);
+      const result = await speechApi.assess(
+        recording,
+        expectedText,
+        language,
+        {
+          userId,
+          cardId: card.card_id,
+          sentenceId: card.sentence_id,
+          attemptNumber,
+          referencePlays,
+        },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) {
+        setAssessmentAttempts(attemptNumber);
+        setAssessment(result);
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         setSpeechError(error instanceof Error ? error.message : strings.session.speaking.assessFailed);
@@ -179,7 +200,10 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
         onExit={onExit}
       />
 
-      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)] lg:px-8">
+      <main
+        className="adaptive-frame-medium grid gap-4 py-4 sm:py-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.65fr)]"
+        data-testid="speaking-layout"
+      >
         <section className="surface-panel overflow-hidden" aria-labelledby="speaking-prompt-title">
           <div className="border-b border-white/[0.07] px-5 py-5 sm:px-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -194,7 +218,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
           </div>
 
           <div className="px-5 py-6 sm:px-7 sm:py-8">
-            <blockquote className="font-display text-3xl leading-snug tracking-[-0.025em] text-white sm:text-4xl">
+            <blockquote className="font-display text-3xl leading-snug tracking-[-0.025em] text-white sm:text-4xl min-[1800px]:text-5xl">
               “{expectedText}”
             </blockquote>
             {card.sentence_translation_pt && (
@@ -249,6 +273,11 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
                   <h2 className="font-semibold">{clarity.title}</h2>
                   <p className="mt-1 text-sm leading-6 opacity-85">{clarity.body}</p>
                   <p className="mt-2 text-xs opacity-70">{strings.session.speaking.recognizedCount(assessment.matched_words, assessment.expected_words)}</p>
+                  {assessment.focus_words.length > 0 && (
+                    <p className="mt-2 text-sm font-medium">
+                      {strings.session.speaking.focusWords(assessment.focus_words)}
+                    </p>
+                  )}
                 </div>
                 <div className="mt-4 rounded-2xl border border-white/[0.08] bg-gray-950/30 p-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-500">{strings.session.speaking.heardTitle}</p>
@@ -278,9 +307,17 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
         </section>
 
         <aside className="space-y-4">
-          <section className="surface-panel p-5">
-            <p className="eyebrow">{strings.session.speaking.stepsEyebrow}</p>
-            <ol className="mt-4 space-y-4 text-sm text-gray-300">
+          <details className="surface-panel group overflow-hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-white">
+              <span>{strings.session.speaking.stepsSummary}</span>
+              <span className="flex items-center gap-2 text-xs font-medium text-gray-400">
+                {strings.session.speaking.stepsCount}
+                <svg viewBox="0 0 20 20" fill="none" className="size-4 transition-transform group-open:rotate-180" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </summary>
+            <ol className="space-y-4 border-t border-white/[0.07] px-5 py-4 text-sm text-gray-300">
               {strings.session.speaking.steps.map((step, index) => (
                 <li key={step.title} className="flex gap-3">
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-400/15 text-xs font-bold text-primary-200">{index + 1}</span>
@@ -288,7 +325,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
                 </li>
               ))}
             </ol>
-          </section>
+          </details>
 
           <section className="surface-soft p-5">
             <div className="flex items-center justify-between gap-3">
@@ -302,9 +339,20 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
             </p>
           </section>
 
-          <button type="button" onClick={() => void loadCard(card.card_id)} disabled={isRecording || isAssessing} className="btn btn-secondary min-h-12 w-full" data-testid="speaking-next">
-            {strings.session.speaking.next}
-          </button>
+          {assessment?.adaptive_action === 'retry_same' ? (
+            <>
+              <button type="button" onClick={retryRecording} disabled={isRecording || isAssessing} className="btn btn-primary min-h-12 w-full" data-testid="speaking-retry-adaptive">
+                {strings.session.speaking.retrySame}
+              </button>
+              <button type="button" onClick={() => void loadCard(card.card_id)} disabled={isRecording || isAssessing} className="btn btn-ghost min-h-11 w-full" data-testid="speaking-next">
+                {strings.session.speaking.skipForNow}
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => void loadCard(card.card_id)} disabled={isRecording || isAssessing} className="btn btn-secondary min-h-12 w-full" data-testid="speaking-next">
+              {assessment?.adaptive_action === 'review_later' ? strings.session.speaking.continueReviewLater : strings.session.speaking.next}
+            </button>
+          )}
         </aside>
       </main>
     </div>

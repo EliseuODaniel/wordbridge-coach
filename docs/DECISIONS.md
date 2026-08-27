@@ -2583,3 +2583,96 @@ introduzem nuvem, custo e uma política de dados separada; Montreal Forced Align
 - [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io/en/latest/user_guide/index.html)
 - [ACL 2024: fine-grained automatic pronunciation assessment](https://aclanthology.org/2024.acl-long.95/)
 - [ELSA: feedback especializado de sons, tonicidade e entonação](https://elsaspeak.com/en/faqs/how-does-elsas-pronunciation-feedback-work)
+
+## 2026-08-27 - Dimensionar a UI pelo viewport CSS efetivo
+
+Status: aceito
+
+### Contexto
+
+As sessões usavam `max-w-7xl` tanto no notebook quanto no monitor 4K. No monitor
+`3840x2160 @ 150%`, isso deixava a experiência pequena e concentrada no topo; no
+notebook `2560x1600 @ 175%`, o rail pedagógico disputava largura com a frase e o
+onboarding ultrapassava a altura útil. Detectar pixels físicos ou `devicePixelRatio`
+seria frágil: navegador, escala do Windows e zoom alteram o viewport disponível.
+
+### Decisão
+
+- usar somente o viewport CSS e uma moldura fluida centralizada com `min()`,
+  `clamp()` e limites de leitura explícitos
+- manter 1280 px como largura de trabalho no notebook e permitir até 1792 px nas
+  sessões de Prática; Fala cresce até 1536 px e Chat fica limitado a 1920 px
+- fazer o contexto da Prática reflow para baixo abaixo de 1536 CSS px, preservando
+  a frase como ação principal
+- manter instruções secundárias acessíveis por divulgação progressiva, sem ocupar
+  a primeira pintura
+- validar os viewports de conteúdo `1463x780` e `2560x1320`, que representam a
+  área de navegador dos dois monitores, além dos gates móveis existentes
+
+### Evidência e impacto
+
+- no notebook, a área principal da Prática passou de 870 para 1280 px
+- no monitor 4K, a moldura da Prática passou de 1280 para 1792 px
+- os dois viewports ficam sem scroll horizontal; o onboarding cabe na altura útil
+- a abordagem segue reflow responsivo e não depende de marca, monitor ou escala
+  específica em runtime
+
+### Fontes primárias consultadas
+
+- [WCAG 2.2 — Understanding Reflow](https://www.w3.org/WAI/WCAG21/Understanding/reflow.html)
+- [Tailwind CSS — Responsive design](https://tailwindcss.com/docs/responsive-design)
+- [MDN — `clamp()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/clamp)
+
+## 2026-08-27 - Separar adaptação por atividade de cobertura curricular
+
+Status: aceito
+
+### Contexto
+
+A Prática já combinava frequência, SM-2, fila de reaprendizagem e dificuldade de
+sentença, mas Fala não persistia evidência e Chat guardava erros apenas em JSON. A
+UI permitia escolher 3.000/5.000 palavras embora o banco ativo tivesse apenas 68
+ranks e 68 termos com conteúdo contemporâneo. Um único percentual esconderia
+diferenças importantes entre ter um termo na lista, possuir um exercício e
+demonstrar recuperação ou retenção.
+
+Foram comparadas regras independentes por tela, uma política compartilhada e um
+orquestrador integral baseado em LLM. Regras por tela duplicariam limiares; um
+orquestrador por LLM seria não determinístico e confundiria feedback formativo com
+evidência. Foi escolhida uma política determinística compartilhada, mantendo cada
+módulo responsável pela sua intervenção pedagógica.
+
+### Decisão
+
+- criar `adaptive-policy-v2` com estado separado para Prática, Fala e Chat
+- pedir suporte após dois resultados fracos; exigir ao menos cinco evidências
+  fortes antes de elevar dificuldade
+- registrar fala sem áudio/transcrição e atualizar somente a competência objetiva
+  de inteligibilidade por reconhecimento
+- registrar `teacher_analysis` como sinal formativo sem atualizar domínio
+- carregar os 10.000 ranks licenciados de forma idempotente, rejeitando 16 tokens
+  corrompidos/não ingleses do caminho ativo
+- fazer progressão atravessar somente ranks com conteúdo validado e expor a lacuna
+  editorial separadamente
+- não afirmar que a meta de 3.000/5.000 está ensinável enquanto o catálogo validado
+  permanecer em 68 termos
+
+### Evidência e impacto
+
+- a API local passou a reportar 10.000 ranks, 9.984 utilizáveis e 68 termos com
+  conteúdo contemporâneo validado
+- Prática, Fala e Chat agora produzem ações `remediate_then_repeat`,
+  `continue_balanced` ou `increase_challenge` a partir de evidência recente
+- a política segue o princípio DSR/FSRS de separar dificuldade, estabilidade e
+  recuperabilidade, sem promover o scheduler sombra antes de calibração real
+- a expansão até 5.000 permanece um programa editorial versionado, não geração
+  automática no caminho crítico nem uma promessa sintética de cobertura
+
+### Fontes primárias consultadas
+
+- [Lingvist Fact Sheet](https://lingvist.com/assets/files/LingvistFactSheet.pdf)
+- [Anki Manual — FSRS](https://docs.ankiweb.net/deck-options.html#fsrs)
+- [Council of Europe — CEFR Companion Volume](https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions)
+- [ACL 2024 — Revita](https://aclanthology.org/2024.sigturk-1.9/)
+- [ACL 2024 — BIPED](https://aclanthology.org/2024.acl-long.186/)
+- [EMNLP 2024 — Remediating Learner Errors](https://aclanthology.org/2024.emnlp-main.478/)

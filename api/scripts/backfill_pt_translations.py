@@ -96,17 +96,19 @@ def backfill_pt_translations(translations: dict[str, dict], dry_run: bool = Fals
 
             trans = translations[word_lower]
 
-            # Initialize features if None
-            if word.features is None:
-                word.features = {}
+            existing_features = word.features if isinstance(word.features, dict) else {}
 
             # Skip if already has pt_translation (don't overwrite)
-            if word.features.get('pt_translation'):
+            if existing_features.get('pt_translation'):
                 skipped_count += 1
                 continue
 
-            # Update pt_translation
-            word.features['pt_translation'] = trans['pt_translation']
+            # Assign a new dictionary because SQLAlchemy's plain JSON column
+            # does not persist in-place mutations reliably.
+            word.features = {
+                **existing_features,
+                'pt_translation': trans['pt_translation'],
+            }
             updated_count += 1
 
             # Update part_of_speech if UNK and we have a better one

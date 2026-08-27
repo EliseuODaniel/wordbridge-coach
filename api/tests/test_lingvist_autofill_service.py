@@ -64,7 +64,8 @@ def test_autofill_translations_prefers_tsv_for_word(monkeypatch):
 
 def test_autofill_translations_uses_mt_for_word_and_sentence_when_missing(monkeypatch):
     fake_db = FakeDb()
-    word = SimpleNamespace(lemma="house", text="house", features={})
+    original_features = {"category": "home"}
+    word = SimpleNamespace(lemma="house", text="house", features=original_features)
     sentence = SimpleNamespace(text="The ___ is blue.", translation="")
     card = SimpleNamespace()
 
@@ -94,6 +95,8 @@ def test_autofill_translations_uses_mt_for_word_and_sentence_when_missing(monkey
 
     lingvist_autofill_service.autofill_translations(fake_db, word, sentence, card)
 
-    assert word.features["pt_translation"] == "casa"
+    assert word.features == {"category": "home", "pt_translation": "casa"}
+    assert word.features is not original_features
+    assert original_features == {"category": "home"}
     assert sentence.translation == "A casa e azul."
     assert fake_db.flush_calls == 2

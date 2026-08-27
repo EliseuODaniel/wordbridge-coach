@@ -19,6 +19,8 @@ from app.models import (
     UserSessionStats,
 )
 from app.models.user_card_state import MemoryStage
+from app.services.adaptive_learning_service import build_adaptive_learning_plan
+from app.services.competency_service import record_chat_formative_observation
 
 MAX_PROFILE_ITEMS = 3
 RECENT_ANALYSIS_LIMIT = 8
@@ -903,6 +905,10 @@ def build_seed_chat_state(
         recent_signals=recent_signals,
         pedagogical_metrics=pedagogical_metrics,
     )
+    student_profile["adaptive_plan"] = build_adaptive_learning_plan(
+        db,
+        user_id=str(user.id),
+    )
     student_profile, lesson_frame = sync_student_profile_and_lesson_frame(
         student_profile,
         base_lesson_frame,
@@ -1021,6 +1027,36 @@ def build_learning_context(
     }
 
 
+def enrich_learning_context_with_adaptive_plan(
+    context: dict[str, Any],
+    adaptive_plan: dict[str, Any],
+    *,
+    mode: str,
+) -> dict[str, Any]:
+    """Attach typed cross-mode and curriculum evidence to a card context."""
+    activity = "practice" if mode in {"spec4", "lingvist", "practice"} else mode
+    activity_state = dict((adaptive_plan.get("activities") or {}).get(activity) or {})
+    curriculum = dict(adaptive_plan.get("curriculum") or {})
+    return {
+        **context,
+        "adaptive_action": activity_state.get("next_action", "continue_balanced"),
+        "mode_evidence_count": int(activity_state.get("evidence_count", 0) or 0),
+        "mode_success_rate": activity_state.get("success_rate"),
+        "vocabulary_goal_rank": int(curriculum.get("goal_rank", 0) or 0),
+        "frequency_lexicon_count": int(curriculum.get("frequency_lexicon_count", 0) or 0),
+        "deliverable_word_count": int(curriculum.get("deliverable_word_count", 0) or 0),
+        "independently_recalled_word_count": int(
+            curriculum.get("independently_recalled_word_count", 0) or 0
+        ),
+        "retained_word_count": int(curriculum.get("retained_word_count", 0) or 0),
+        "curriculum_content_status": curriculum.get("content_status", "unavailable"),
+        "curriculum_progress_claim": curriculum.get(
+            "progress_claim",
+            "observed_retrieval_not_language_comprehension_percentage",
+        ),
+    }
+
+
 def build_pedagogical_analytics_projection(
     student_profile: dict[str, Any],
     lesson_frame: dict[str, Any],
@@ -1099,7 +1135,11 @@ def load_cross_mode_learning_context(db: Session, user_id: str, *, mode: str) ->
             seeded_profile,
             dict(latest_conversation.lesson_frame_json or {}),
         )
-        return build_learning_context(profile, lesson_frame, mode=mode)
+        return enrich_learning_context_with_adaptive_plan(
+            build_learning_context(profile, lesson_frame, mode=mode),
+            build_adaptive_learning_plan(db, user_id=user_id),
+            mode=mode,
+        )
 
     recent_signals = extract_recent_chat_signals(db, user_id) if user else {}
     profile = build_student_profile(
@@ -1108,7 +1148,11 @@ def load_cross_mode_learning_context(db: Session, user_id: str, *, mode: str) ->
         pedagogical_metrics=pedagogical_metrics,
     )
     profile, lesson_frame = sync_student_profile_and_lesson_frame(profile, {})
-    return build_learning_context(profile, lesson_frame, mode=mode)
+    return enrich_learning_context_with_adaptive_plan(
+        build_learning_context(profile, lesson_frame, mode=mode),
+        build_adaptive_learning_plan(db, user_id=user_id),
+        mode=mode,
+    )
 
 
 def refresh_conversation_learning_state(
@@ -1118,6 +1162,12 @@ def refresh_conversation_learning_state(
 ) -> tuple[dict[str, Any], dict[str, Any], str]:
     """Refresh the persisted conversation profile and summary after a teacher analysis."""
     user = db.query(User).filter(User.id == conversation.user_id).first()
+    if user:
+        record_chat_formative_observation(
+            db,
+            user_id=conversation.user_id,
+            teacher_analysis=teacher_analysis or {},
+        )
     recent_signals = extract_recent_chat_signals(db, str(conversation.user_id)) if user else {}
     pedagogical_metrics = collect_pedagogical_metrics(db, str(conversation.user_id), user=user) if user else {}
     base_profile = build_student_profile(
@@ -1131,6 +1181,11 @@ def refresh_conversation_learning_state(
         teacher_analysis=teacher_analysis or {},
         lesson_frame=conversation.lesson_frame_json or {},
     )
+    if user:
+        updated_profile["adaptive_plan"] = build_adaptive_learning_plan(
+            db,
+            user_id=str(conversation.user_id),
+        )
     updated_profile, updated_lesson_frame = sync_student_profile_and_lesson_frame(
         updated_profile,
         conversation.lesson_frame_json or {},

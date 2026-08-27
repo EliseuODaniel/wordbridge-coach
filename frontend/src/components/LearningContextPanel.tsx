@@ -9,6 +9,7 @@ interface LearningContextPanelProps {
 }
 
 const humanize = (value: string): string => value.replace(/_/g, ' ');
+const formatNumber = new Intl.NumberFormat('pt-BR').format;
 
 const LearningContextPanel: React.FC<LearningContextPanelProps> = ({
   context,
@@ -45,6 +46,17 @@ const LearningContextPanel: React.FC<LearningContextPanelProps> = ({
             {context.recommended_pace && ` · Ritmo: ${humanize(context.recommended_pace)}`}
           </span>
         )}
+        {context.vocabulary_goal_rank > 0 && (
+          <span className="mt-2 block border-t border-white/10 pt-2 text-gray-300">
+            Meta de frequência: {formatNumber(context.vocabulary_goal_rank)} · conteúdo local validado para{' '}
+            {formatNumber(context.deliverable_word_count)} palavras ·{' '}
+            {formatNumber(context.independently_recalled_word_count)} recuperadas sem ajuda ·{' '}
+            {formatNumber(context.retained_word_count)} em retenção.
+          </span>
+        )}
+        <span className="mt-1 block text-[11px] text-gray-500">
+          A meta é curricular; estes números não são uma porcentagem de compreensão do idioma.
+        </span>
       </InfoTooltip>
     </section>
   );

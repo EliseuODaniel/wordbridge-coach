@@ -1,4 +1,5 @@
 from app.pedagogy.everyday_content import (
+    EVERYDAY_CONTENT_PATH,
     EverydayBatch,
     EverydaySentence,
     EverydayWordSet,
@@ -7,6 +8,7 @@ from app.pedagogy.everyday_content import (
     validate_everyday_batch,
     validate_everyday_catalog,
 )
+from app.services import lingvist_autofill_service
 
 
 def _word_set(word: str, part_of_speech: str, texts: list[str]) -> EverydayWordSet:
@@ -77,3 +79,14 @@ def test_committed_everyday_catalog_is_complete_and_deterministically_valid():
     assert sum(len(item.sentences) for item in catalog.words) == 272
     assert catalog.generator.model == "muse-spark-1.2-contributor-free"
     assert validate_everyday_catalog(catalog) == []
+
+
+def test_committed_everyday_catalog_has_pt_br_word_translations(monkeypatch):
+    catalog = load_everyday_catalog()
+    translations_path = EVERYDAY_CONTENT_PATH.parent / "en_pt_word_translations_sample.tsv"
+    monkeypatch.setattr(lingvist_autofill_service, "_tsv_translations_cache", None)
+
+    translations = lingvist_autofill_service.load_tsv_translations(str(translations_path))
+    missing = sorted(item.word for item in catalog.words if item.word.casefold() not in translations)
+
+    assert missing == []
