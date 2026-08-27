@@ -116,6 +116,10 @@ class AnswerRequest(BaseModel):
     })
 
     answer: str = Field(..., min_length=1, max_length=500, description="User's answer")
+    sentence_id: Optional[uuid.UUID] = Field(
+        default=None,
+        description="Displayed sentence variant; card_id remains the scheduler identity",
+    )
     response_time_ms: int = Field(
         ...,
         ge=0,

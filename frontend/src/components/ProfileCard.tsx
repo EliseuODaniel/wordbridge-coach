@@ -68,6 +68,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
 
   const modes: Array<{ id: TrainingMode; label: string }> = [
     { id: 'practice', label: 'Prática' },
+    { id: 'speaking', label: 'Fala' },
     { id: 'chat', label: 'Conversa' },
   ];
 
@@ -100,7 +101,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-3 gap-2">
         {modes.map((mode) => (
           <button
             key={mode.id}

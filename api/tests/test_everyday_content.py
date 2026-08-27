@@ -1,0 +1,79 @@
+from app.pedagogy.everyday_content import (
+    EverydayBatch,
+    EverydaySentence,
+    EverydayWordSet,
+    load_everyday_catalog,
+    sentence_template,
+    validate_everyday_batch,
+    validate_everyday_catalog,
+)
+
+
+def _word_set(word: str, part_of_speech: str, texts: list[str]) -> EverydayWordSet:
+    return EverydayWordSet(
+        word=word,
+        part_of_speech=part_of_speech,
+        sentences=[
+            EverydaySentence(
+                text=text,
+                translation=f"Tradução cotidiana {index} para {word}.",
+                domain="daily_life",
+                cefr="A2",
+            )
+            for index, text in enumerate(texts, start=1)
+        ],
+    )
+
+
+def test_everyday_batch_accepts_distinct_daily_contexts():
+    item = _word_set(
+        "book",
+        "noun",
+        [
+            "I borrowed a book from the library yesterday.",
+            "Her book is beside the coffee cup.",
+            "Please bring your book to class tomorrow.",
+            "This book explains how to cook simple meals.",
+        ],
+    )
+
+    issues = validate_everyday_batch(
+        EverydayBatch(words=[item]),
+        expected_words=[("book", "noun")],
+        variants=4,
+    )
+
+    assert issues == []
+
+
+def test_everyday_batch_rejects_missing_target_and_recycled_template():
+    book = _word_set(
+        "book",
+        "noun",
+        [
+            "I left my book on the kitchen table.",
+            "The library closes before dinner tonight.",
+            "Please bring your book to class tomorrow.",
+            "This book explains how to cook simple meals.",
+        ],
+    )
+    batch = EverydayBatch(words=[book])
+
+    issues = validate_everyday_batch(
+        batch,
+        expected_words=[("book", "noun")],
+        variants=4,
+        forbidden_templates={sentence_template("I left my phone on the kitchen table.", "phone")},
+    )
+
+    assert any("target must appear exactly once" in issue for issue in issues)
+    assert any("template reused elsewhere" in issue for issue in issues)
+
+
+def test_committed_everyday_catalog_is_complete_and_deterministically_valid():
+    catalog = load_everyday_catalog()
+
+    assert len(catalog.words) == 68
+    assert sum(len(item.sentences) for item in catalog.words) == 272
+    assert catalog.generator.model == "muse-spark-1.2-contributor-free"
+    assert validate_everyday_catalog(catalog) == []

@@ -12,6 +12,19 @@ const DOMAIN_LABELS: Record<string, string> = {
   travel: 'viagem',
   general: 'geral',
   everyday: 'cotidiano',
+  communication: 'comunicação',
+  daily_life: 'dia a dia',
+  education: 'educação',
+  food: 'alimentação',
+  health: 'saúde',
+  home: 'casa',
+  services: 'serviços',
+  shopping: 'compras',
+  social: 'vida social',
+  technology: 'tecnologia',
+  transport: 'transporte',
+  weather: 'clima',
+  work: 'trabalho',
 };
 
 const REGISTER_LABELS: Record<string, string> = {
@@ -23,6 +36,7 @@ const REGISTER_LABELS: Record<string, string> = {
 
 const QUALITY_STATUS_LABELS: Record<string, string> = {
   approved: 'aprovado',
+  validated: 'validado automaticamente',
   literary: 'literário',
   pending: 'pendente',
   rejected: 'rejeitado',

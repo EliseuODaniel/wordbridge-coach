@@ -4,6 +4,7 @@ import ScoreBar from './ScoreBar';
 import InfoTooltip from './InfoTooltip';
 import type { ChatConnectionState } from './useChatCoachSession';
 import { strings } from '../content/strings';
+import VoiceDictationButton from './VoiceDictationButton';
 
 interface ChatCoachComposerProps {
   barScore: number;
@@ -16,6 +17,7 @@ interface ChatCoachComposerProps {
   onDraftChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onSendMessage: () => void;
+  onVoiceTranscript: (transcript: string) => void;
 }
 
 const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
@@ -29,6 +31,7 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
   onDraftChange,
   onKeyDown,
   onSendMessage,
+  onVoiceTranscript,
 }) => {
   return (
     <div className="flex-shrink-0 border-t border-white/[0.07] bg-gray-900/90 px-3 py-3 backdrop-blur-xl sm:px-4">
@@ -74,8 +77,15 @@ const ChatCoachComposer: React.FC<ChatCoachComposerProps> = ({
           </div>
         )}
 
+        <div className="mt-1.5">
+          <VoiceDictationButton
+            disabled={isStreaming || isTurnPending}
+            onTranscript={onVoiceTranscript}
+          />
+        </div>
+
         <div className="mt-1.5 flex justify-end">
-          <InfoTooltip label="Atalhos do chat">Enter envia · Shift+Enter cria uma linha · Tab aceita a sugestão fantasma.</InfoTooltip>
+          <InfoTooltip label="Atalhos do chat">Enter envia · Shift+Enter cria uma linha · Tab aceita a sugestão fantasma. O microfone usa somente a transcrição local e descarta o áudio.</InfoTooltip>
         </div>
       </div>
     </div>

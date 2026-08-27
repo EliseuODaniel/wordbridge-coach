@@ -1,8 +1,10 @@
 """Helpers for Spec4 card selection responses."""
 
+from types import SimpleNamespace
+
 from fastapi import HTTPException, status
 
-from app.models import Card
+from app.models import Card, Sentence
 from app.schemas.card import CardResponse
 from app.services.card_response_service import resolve_request_user_id
 from app.services.card_selection import CardSelectionService
@@ -15,17 +17,19 @@ from app.services.lingvist_payload_service import get_card_memory_stage
 def build_spec4_card_response(db, user_id: str, card_context: dict) -> CardResponse:
     """Serialize the selected Spec4 card context into the stable API payload."""
     card = db.query(Card).filter(Card.id == card_context["card_id"]).first()
-    if not card or not card.sentence or not card.sentence.word:
+    sentence = db.query(Sentence).filter(Sentence.id == card_context["sentence_id"]).first()
+    if not card or not sentence or not sentence.word:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": "Card data incomplete", "message": "Missing card, sentence, or word"},
         )
     memory_stage = get_card_memory_stage(db, user_id, card_context["card_id"])
     learning_context = load_cross_mode_learning_context(db, user_id, mode="spec4")
-    competency = build_card_competency_context(db, user_id=user_id, card=card)
-    validation = validate_cloze_content(card.sentence, card.sentence.word)
+    presented_card = SimpleNamespace(id=card.id, sentence=sentence)
+    competency = build_card_competency_context(db, user_id=user_id, card=presented_card)
+    validation = validate_cloze_content(sentence, sentence.word)
     item_content_context = {
-        **content_context(card.sentence),
+        **content_context(sentence),
         "validation_status": "valid" if validation.valid else "invalid",
         "validation_issues": list(validation.issues),
     }

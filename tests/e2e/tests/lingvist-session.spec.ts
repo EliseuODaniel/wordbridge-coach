@@ -55,13 +55,13 @@ test.describe('Prática contextual - E2E', () => {
     await expect(inlineInput).toBeVisible();
     const initialCardText = await page.textContent('body');
 
-    // TEST 1.5: Verify translations panel is visible from card load (NEW)
-    // Wait a moment for the translations panel to render
-    await page.waitForTimeout(500);
-    const translationsPanel = page.locator('text=Traduções').first();
-    const isTranslationsVisible = await translationsPanel.isVisible().catch(() => false);
-    expect(isTranslationsVisible).toBeTruthy();
-    console.log('✅ Translations panel visible from card load');
+    // TEST 1.5: New/relearning cards expose the Lingvist-style translation cue below the gap.
+    const translationCue = page.getByTestId('practice-translation-cue');
+    await expect(translationCue).toBeVisible();
+    await expect(translationCue.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('practice-word-translation')).not.toHaveText('Mostrar tradução');
+    await expect(page.getByTestId('practice-sentence-translation')).toBeVisible();
+    console.log('✅ Translation cue visible below the gap on a guided card');
 
     const learningContextPanel = page.locator('[data-testid="learning-context-panel"]');
     await expect(learningContextPanel).toBeVisible();
@@ -180,6 +180,8 @@ test.describe('Prática contextual - E2E', () => {
 
   test('3. usa a correção do servidor e pula o áudio com um único avanço', async ({ page }) => {
     let nextCardRequests = 0;
+    let submittedSentenceId: string | undefined;
+    let submittedHelpKinds: string[] | undefined;
     const card = (index: number) => ({
       card_id: `card-${index}`,
       word_id: `word-${index}`,
@@ -212,6 +214,9 @@ test.describe('Prática contextual - E2E', () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(card(nextCardRequests)) });
     });
     await page.route('**/api/v1/cards/card-1/answer**', async (route) => {
+      const payload = route.request().postDataJSON() as { sentence_id?: string; help_kinds?: string[] };
+      submittedSentenceId = payload.sentence_id;
+      submittedHelpKinds = payload.help_kinds;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -231,11 +236,15 @@ test.describe('Prática contextual - E2E', () => {
 
     const input = page.getByTestId('lingvist-inline-input');
     await expect(input).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('practice-word-translation')).toHaveText('café');
+    await expect(page.getByTestId('practice-sentence-translation')).toHaveText('Eu fui ao café.');
     const requestsBeforeAnswer = nextCardRequests;
 
     await input.fill('the cafe');
     await input.press('Enter');
     await expect(page.getByText('Correto!', { exact: true })).toBeVisible();
+    expect(submittedSentenceId).toBe('sentence-1');
+    expect(submittedHelpKinds).toEqual(expect.arrayContaining(['word_translation', 'sentence_translation']));
     await page.getByRole('button', { name: 'Pausar avanço' }).click();
     await page.getByRole('button', { name: 'Pular áudio' }).click();
     await expect(page.getByText('avanço pausado', { exact: true })).toBeVisible();
@@ -245,5 +254,55 @@ test.describe('Prática contextual - E2E', () => {
 
     await expect.poll(() => nextCardRequests).toBe(requestsBeforeAnswer + 1);
     await expect(page.getByTestId('lingvist-inline-input')).toBeEnabled();
+  });
+
+  test('4. mantém a tradução recolhida durante revisão independente até o aluno pedir ajuda', async ({ page }) => {
+    await page.route('**/api/v1/cards/next-practice**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          card_id: 'review-card',
+          word_id: 'review-word',
+          sentence_id: 'review-sentence',
+          word: 'field',
+          sentence: 'We drove to the ___ despite the bad weather.',
+          gap: { start: 16, end: 19 },
+          correct_answer: 'field',
+          grammar_tag_pt: 'substantivo, singular',
+          word_translation_pt: 'campo',
+          sentence_translation_pt: 'Fomos de carro para o campo, apesar do mau tempo.',
+          is_new: false,
+          learning_phase: 'reviewing',
+          micro_progress: { current: 3, total: 5, new_words: 0 },
+          audio_word_url: '/audio/field.wav',
+          audio_sentence_url: '/audio/field-sentence.wav',
+          learning_context: null,
+          competency: null,
+          content_context: {
+            quality_status: 'approved',
+            content_version: 'test',
+            is_contemporary: true,
+            validation_status: 'valid',
+            validation_issues: [],
+          },
+        }),
+      });
+    });
+
+    await page.goto('/?mode=practice');
+    await page.fill('[data-testid="profile-create-name"]', `LingvistReview${Date.now()}`);
+    await page.click('[data-testid="profile-create-start"]');
+
+    const cue = page.getByTestId('practice-translation-cue');
+    const toggle = cue.getByRole('button');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('practice-word-translation')).toHaveText('Mostrar tradução');
+    await expect(page.getByTestId('practice-sentence-translation')).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('practice-word-translation')).toHaveText('campo');
+    await expect(page.getByTestId('practice-sentence-translation')).toHaveText('Fomos de carro para o campo, apesar do mau tempo.');
   });
 });

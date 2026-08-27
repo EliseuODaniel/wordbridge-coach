@@ -13,7 +13,6 @@ interface UseLingvistSessionResult {
   errorMessage: string | null;
   feedback: AnswerResponse | null;
   hintLevel: number;
-  helpKinds: HelpKind[];
   isInputLocked: boolean;
   isAutoAdvancePaused: boolean;
   isPlayingAudio: boolean;
@@ -21,8 +20,7 @@ interface UseLingvistSessionResult {
   isSubmitting: boolean;
   handlePlaySentenceAudio: () => Promise<void>;
   handlePlayWordAudio: () => Promise<void>;
-  handleRevealSentenceTranslation: () => void;
-  handleRevealWordTranslation: () => void;
+  handleRevealTranslations: () => void;
   handleRetryLoad: () => Promise<void>;
   handleNextCard: () => Promise<void>;
   handleToggleAutoAdvance: () => void;
@@ -56,6 +54,11 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   const recordHelp = useCallback((kind: HelpKind) => {
     setHelpKinds((current) => current.includes(kind) ? current : [...current, kind]);
   }, []);
+
+  const handleRevealTranslations = useCallback(() => {
+    recordHelp('word_translation');
+    recordHelp('sentence_translation');
+  }, [recordHelp]);
 
   const resetRoundState = useCallback(() => {
     setCurrentCard(null);
@@ -124,6 +127,9 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       }
 
       setCurrentCard(card);
+      if (card.learning_phase === 'learning' || card.learning_phase === 'relearning') {
+        setHelpKinds(['word_translation', 'sentence_translation']);
+      }
       preloadCardAudio(card);
     } catch (error) {
       if (!mountedRef.current || requestEpoch !== requestEpochRef.current || requestAbort.signal.aborted) {
@@ -204,6 +210,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
         submittedCard.card_id,
         {
           answer,
+          sentence_id: submittedCard.sentence_id,
           response_time_ms: responseTime,
           attempts: attempts + 1,
           hints_used: hintLevel,
@@ -306,7 +313,6 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     errorMessage,
     feedback,
     hintLevel,
-    helpKinds,
     isInputLocked,
     isAutoAdvancePaused,
     isPlayingAudio,
@@ -314,8 +320,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
     isSubmitting,
     handlePlaySentenceAudio,
     handlePlayWordAudio,
-    handleRevealSentenceTranslation: () => recordHelp('sentence_translation'),
-    handleRevealWordTranslation: () => recordHelp('word_translation'),
+    handleRevealTranslations,
     handleRetryLoad: async () => {
       setErrorMessage(null);
       await loadNextCard();

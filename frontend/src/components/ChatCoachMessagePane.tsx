@@ -1,6 +1,8 @@
 import React from 'react';
 
 import type { MessageDisplay } from './chatCoachSessionHelpers';
+import { audioService } from '../services/audio';
+import { strings } from '../content/strings';
 
 interface ChatCoachMessagePaneProps {
   messages: MessageDisplay[];
@@ -9,6 +11,7 @@ interface ChatCoachMessagePaneProps {
   showJumpToLatest: boolean;
   messageListRef: React.RefObject<HTMLDivElement | null>;
   onJumpToLatest: () => void;
+  language?: string;
 }
 
 const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
@@ -18,7 +21,23 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
   showJumpToLatest,
   messageListRef,
   onJumpToLatest,
+  language = 'en',
 }) => {
+  const [speakingMessageId, setSpeakingMessageId] = React.useState<string | null>(null);
+  const [audioError, setAudioError] = React.useState<string | null>(null);
+
+  const speakMessage = async (message: MessageDisplay) => {
+    setAudioError(null);
+    setSpeakingMessageId(message.id);
+    try {
+      await audioService.playSentenceAudio(message.content, language);
+    } catch {
+      setAudioError(strings.session.chat.listenResponseError);
+    } finally {
+      setSpeakingMessageId(null);
+    }
+  };
+
   return (
     <>
       <div className="mx-auto min-h-0 w-full max-w-[50rem] flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5" ref={messageListRef as React.RefObject<HTMLDivElement>}>
@@ -45,13 +64,26 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
                 }`}
               >
                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                <p className="mt-1 text-[10px] opacity-55">
-                  {msg.timestamp.toLocaleTimeString()}
-                </p>
+                <div className="mt-1 flex items-center justify-between gap-3 text-[10px] opacity-60">
+                  <span>{msg.timestamp.toLocaleTimeString()}</span>
+                  {msg.role === 'assistant' && (
+                    <button
+                      type="button"
+                      onClick={() => void speakMessage(msg)}
+                      disabled={speakingMessageId !== null}
+                      className="rounded-md px-1.5 py-0.5 text-xs hover:bg-white/10 hover:opacity-100"
+                      aria-label={strings.session.chat.listenResponseAria}
+                    >
+                      {speakingMessageId === msg.id ? strings.session.chat.listeningResponse : strings.session.chat.listenResponse}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ))
         )}
+
+        {audioError && <p className="text-center text-xs text-amber-200" role="status">{audioError}</p>}
 
         {isStreaming && currentAssistantResponse && (
           <div className="flex justify-start">

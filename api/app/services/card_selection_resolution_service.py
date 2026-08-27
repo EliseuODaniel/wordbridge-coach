@@ -9,6 +9,7 @@ from sqlalchemy import and_, func
 
 from app.models import Sentence, Word, WordFrequency
 from app.services.lingvist_difficulty_service import choose_frequency_ordered_new_word
+from app.services.content_quality_service import DELIVERABLE_QUALITY_STATUS_VALUES
 from app.services.card_selection_fallback_service import (
     find_any_eligible_card as _find_any_eligible_card_service,
     get_card_review_state as _get_card_review_state_service,
@@ -30,6 +31,7 @@ def build_selected_card(
     is_new: bool,
     selection_mode: Literal["spec4", "lingvist"],
     exclude_card_id: Optional[str] = None,
+    scheduler_card=None,
 ) -> Optional[Dict[str, Any]]:
     """Resolve sentence, build payload, and record the card in session stats."""
     sentence = selector.progression_service.get_sentence_for_word(
@@ -40,7 +42,13 @@ def build_selected_card(
     )
     if sentence is None:
         return None
-    card_context = selector._build_card_context(user_id, word, sentence, is_new=is_new)
+    card_context = selector._build_card_context(
+        user_id,
+        word,
+        sentence,
+        is_new=is_new,
+        scheduler_card=scheduler_card,
+    )
     selector.progression_service.record_card_shown(user_id, is_new_card=is_new)
     return card_context
 
@@ -63,7 +71,7 @@ def get_random_new_card(
         has_eligible_sentence = selector.db.query(Sentence.id).filter(
             Sentence.word_id == Word.id,
             Sentence.text.like("%___%"),
-            Sentence.quality_status.in_(("approved", "literary")),
+            Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
         ).exists()
         query = selector.db.query(Word, WordFrequency.rank).join(
             WordFrequency,
@@ -104,7 +112,7 @@ def get_random_new_card(
         has_eligible_sentence = selector.db.query(Sentence.id).filter(
             Sentence.word_id == Word.id,
             Sentence.text.like("%___%"),
-            Sentence.quality_status.in_(("approved", "literary")),
+            Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
         ).exists()
         query = selector.db.query(Word).join(
             WordFrequency,
@@ -167,6 +175,10 @@ def get_review_card(
 
     review_words = [candidate[0] for candidate in review_candidates]
     word = selector.progression_service.pick_best_review_word(user_id, review_words)
+    scheduler_state = next(
+        (state for candidate_word, state in review_candidates if candidate_word.id == word.id),
+        None,
+    )
     return build_selected_card(
         selector,
         user_id,
@@ -174,6 +186,7 @@ def get_review_card(
         is_new=False,
         selection_mode=selection_mode,
         exclude_card_id=exclude_card_id,
+        scheduler_card=scheduler_state.card if scheduler_state else None,
     )
 
 
@@ -215,6 +228,7 @@ def get_any_eligible_card(
         is_new=is_new,
         selection_mode=selection_mode,
         exclude_card_id=exclude_card_id,
+        scheduler_card=card if ucs is not None else None,
     )
 
 
@@ -233,7 +247,7 @@ def get_due_relearn_card(
     if not result:
         return None
 
-    _, word = result
+    scheduler_state, word = result
     return build_selected_card(
         selector,
         user_id,
@@ -241,4 +255,5 @@ def get_due_relearn_card(
         is_new=False,
         selection_mode=selection_mode,
         exclude_card_id=exclude_card_id,
+        scheduler_card=scheduler_state.card,
     )

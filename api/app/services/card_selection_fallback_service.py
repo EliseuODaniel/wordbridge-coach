@@ -3,6 +3,7 @@
 from sqlalchemy import and_, func
 
 from app.models import Card, Sentence, UserCardState, Word, WordFrequency
+from app.services.content_quality_service import DELIVERABLE_QUALITY_STATUS_VALUES
 
 
 def find_any_eligible_card(
@@ -23,7 +24,7 @@ def find_any_eligible_card(
             Card.is_active == True,
             Word.language_id == target_language_id,
             Sentence.text.like("%___%"),
-            Sentence.quality_status.in_(("approved", "literary")),
+            Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
         )
         .join(
             WordFrequency,

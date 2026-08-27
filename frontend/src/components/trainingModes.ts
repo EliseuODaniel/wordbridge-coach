@@ -1,7 +1,9 @@
-export type TrainingMode = 'practice' | 'chat';
+import { strings } from '../content/strings';
+
+export type TrainingMode = 'practice' | 'speaking' | 'chat';
 
 export const normalizeTrainingMode = (value: string | null): TrainingMode | null => {
-  if (value === 'practice' || value === 'chat') return value;
+  if (value === 'practice' || value === 'speaking' || value === 'chat') return value;
   if (value === 'spec4' || value === 'lingvist') return 'practice';
   return null;
 };
@@ -17,16 +19,17 @@ export interface TrainingModeOption {
 export const TRAINING_MODES: TrainingModeOption[] = [
   {
     id: 'practice',
-    label: 'Prática contextual',
-    shortLabel: 'Prática',
-    description: 'Recupere palavras no contexto com repetição espaçada e ajuda adaptativa.',
+    ...strings.modes.practice,
     accent: 'from-teal-300 to-cyan-500',
   },
   {
+    id: 'speaking',
+    ...strings.modes.speaking,
+    accent: 'from-sky-400 to-indigo-500',
+  },
+  {
     id: 'chat',
-    label: 'Chat Coach',
-    shortLabel: 'Conversa',
-    description: 'Pratique produção livre com orientação em tempo real.',
+    ...strings.modes.chat,
     accent: 'from-violet-400 to-fuchsia-500',
   },
 ];

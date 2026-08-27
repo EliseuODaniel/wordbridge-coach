@@ -10,6 +10,7 @@ import AppBrand from './AppBrand';
 import ModePicker from './ModePicker';
 import type { TrainingMode } from './trainingModes';
 import InfoTooltip from './InfoTooltip';
+import { strings } from '../content/strings';
 
 interface UserSelectionProps {
   onUserSelected: (userId: string) => void;
@@ -84,7 +85,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
             <span className="status-pill">Ritmo adaptativo</span>
             <span className="status-pill">Texto, voz e chat</span>
             <InfoTooltip label="Sobre a experiência local" align="left">
-              O treino e o progresso ficam no ambiente local configurado. A prática de fala não envia nem persiste o áudio.
+              {strings.profile.localExperienceNotice}
             </InfoTooltip>
           </div>
         </section>

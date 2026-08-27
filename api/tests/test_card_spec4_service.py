@@ -5,23 +5,27 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 import pytest
 
+from app.models import Card
 from app.services import card_spec4_service
 
 
 def test_build_spec4_card_response_keeps_contract(monkeypatch):
     sentence = SimpleNamespace(word=SimpleNamespace(), quality_status="approved")
-    card = SimpleNamespace(sentence=sentence)
+    card = SimpleNamespace(id="card-1", sentence=sentence)
 
     class FakeQuery:
+        def __init__(self, result):
+            self.result = result
+
         def filter(self, *args):
             return self
 
         def first(self):
-            return card
+            return self.result
 
     class FakeDb:
-        def query(self, *args):
-            return FakeQuery()
+        def query(self, model):
+            return FakeQuery(card if model is Card else sentence)
 
     monkeypatch.setattr(card_spec4_service, "get_card_memory_stage", lambda db, user_id, card_id: "LEARNING")
     monkeypatch.setattr(

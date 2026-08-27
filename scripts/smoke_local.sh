@@ -160,7 +160,7 @@ if [[ "$VALIDATION_STATUS" != "valid" ]]; then
     exit 1
 fi
 
-if [[ "$QUALITY_STATUS" != "approved" && "$QUALITY_STATUS" != "literary" ]]; then
+if [[ "$QUALITY_STATUS" != "approved" && "$QUALITY_STATUS" != "validated" && "$QUALITY_STATUS" != "literary" ]]; then
     echo "Smoke card is not deliverable: ${QUALITY_STATUS}"
     exit 1
 fi

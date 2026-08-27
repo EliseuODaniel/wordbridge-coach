@@ -8,11 +8,11 @@ Aplicação local para treino de vocabulário com cards, cloze, repetição espa
 - frontend React + Vite em `frontend/`
 - serviço TTS em `tts/`
 - stack local via `docker-compose.yml`
-- modos de uso no frontend: Prática contextual e Chat Coach
+- modos de uso no frontend: Prática contextual, Laboratório de fala e Chat Coach
 - competências explícitas com descritores `can-do`, evidência longitudinal e estimativas instrucionais honestas
 - conteúdo contemporâneo curado e versionado, com validação de proveniência e qualidade
 - SM-2 em produção com FSRS 6 executado em modo sombra para comparação segura
-- prática de fala privada no navegador, sem upload ou persistência do áudio
+- prática de fala com gravação/replay no navegador e transcrição opcional em ASR local, sem persistência do áudio
 - Chat Coach real via OpenCode, com Muse Spark padrão e seleção rápida opcional; `llama.cpp` local permanece legado
 - integração local com LanguageTool
 
@@ -47,8 +47,9 @@ Perfis opcionais:
 
 ```bash
 ./scripts/quick_start.sh --with-audio
+./scripts/quick_start.sh --with-speech
 ./scripts/quick_start.sh --with-ai
-./scripts/quick_start.sh --with-ai --with-audio
+./scripts/quick_start.sh --with-audio --with-speech
 ```
 
 Serviços padrão:
@@ -61,6 +62,12 @@ Serviços opcionais com `--with-audio`:
 
 - tts: `http://localhost:8001/health`
 - runtime Piper TTS em processo, com modelos sob demanda em `tts_models`
+
+Serviços opcionais com `--with-speech`:
+
+- Whisper `base` multilíngue via `whisper.cpp`, acessível somente pela API na rede interna do Compose
+- ditado local no Chat Coach e comparação de clareza reconhecida no Laboratório de fala
+- limite padrão de 30 segundos por gravação, sem salvar o áudio ou enviá-lo à nuvem
 
 Serviços opcionais com `--with-ai`:
 
@@ -75,7 +82,7 @@ docker compose exec -T api alembic upgrade head
 docker compose exec -T api python scripts/seed_data.py
 ```
 
-Para carregar somente o pacote contemporâneo revisado depois das migrations:
+Para carregar os catálogos contemporâneos versionados depois das migrations:
 
 ```bash
 docker compose exec -T api python scripts/seed_curated_content.py
@@ -139,6 +146,24 @@ docker compose --profile audio exec api alembic upgrade head
 docker compose --profile audio exec api python scripts/seed_data.py
 ```
 
+Fluxo recomendado de fala completo (TTS + ASR):
+
+```bash
+./scripts/setup_whisper_model.sh
+docker compose --profile audio --profile speech up -d --build db api frontend tts asr
+curl -fsS http://localhost:8000/api/v1/speech/capabilities
+```
+
+O modelo multilíngue verificado ocupa cerca de 148 MB em `asr_models/`, que não
+entra no Git. O contêiner ASR não publica porta no host, não acessa a internet,
+usa filesystem somente leitura e recebe somente esse diretório de modelo como
+bind mount. O navegador envia uma gravação apenas após ação explícita do aluno;
+a API limita tamanho e concorrência e descarta os bytes ao terminar a requisição.
+
+O feedback é apresentado como **clareza reconhecida**, não como “nota de
+pronúncia”: Whisper indica quais palavras reconheceu, mas não diagnostica com
+confiabilidade fonemas, tonicidade, ritmo ou prosódia.
+
 Fluxo recomendado com OpenCode Muse Spark 1.2 gratuito:
 
 ```bash
@@ -190,7 +215,7 @@ Quando rodar o Vite manualmente dentro de `frontend/`, o proxy de desenvolviment
 WORDBRIDGE_API_PROXY_TARGET=http://localhost:8000 WORDBRIDGE_TTS_PROXY_TARGET=http://localhost:8001 npm run dev
 ```
 
-O stack padrão deve subir sem áudio e sem IA. TTS e LLM continuam opcionais para preservar recursos e impedir tráfego externo sem consentimento. No stack padrão, o Chat Coach usa o provider mock; para LLM real, prefira o OpenCode opt-in acima. O perfil `ai` com `CHAT_LLM_PROVIDER=llamacpp` continua disponível para operação estritamente local.
+O stack padrão deve subir sem TTS, ASR e IA. Os perfis `audio`, `speech` e `ai` continuam opcionais para preservar recursos e impedir tráfego externo sem consentimento. No stack padrão, o Chat Coach usa o provider mock; para LLM real, prefira o OpenCode opt-in acima. O perfil `ai` com `CHAT_LLM_PROVIDER=llamacpp` continua disponível para operação estritamente local.
 
 O perfil `audio` usa Piper TTS 1.7 pela API Python, sem criar um processo por frase.
 Coqui/Torch não fazem parte da imagem local suportada nesta fase. O Kokoro 82M foi

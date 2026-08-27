@@ -195,7 +195,7 @@ def score_sentence_candidate(
 
     if source_title:
         score += 2.0
-    if quality_status == "approved":
+    if quality_status in {"approved", "validated"}:
         score += 8.0
     elif quality_status == "literary":
         score += 1.0

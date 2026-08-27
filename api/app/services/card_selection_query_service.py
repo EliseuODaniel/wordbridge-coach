@@ -6,6 +6,7 @@ from sqlalchemy import and_, func
 
 from app.core.time import utc_now
 from app.models import Card, ReviewEvent, Sentence, UserCardState, Word, WordFrequency
+from app.services.content_quality_service import DELIVERABLE_QUALITY_STATUS_VALUES
 
 
 def get_recent_correct_word_ids(db, user_id: str, days: int = 7, limit: int = 50) -> set:
@@ -58,7 +59,7 @@ def get_due_review_candidates(
             UserCardState.next_review_at <= utc_now(),
             UserCardState.status.in_([MemoryStage.LEARNING, MemoryStage.REVIEW, MemoryStage.MATURE]),
             Sentence.text.like("%___%"),
-            Sentence.quality_status.in_(("approved", "literary")),
+            Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
         )
     )
 
@@ -91,7 +92,7 @@ def get_due_relearn_candidate(db, user_id: str, exclude_card_id=None):
             UserCardState.is_relearn == True,
             UserCardState.relearn_due <= utc_now(),
             Sentence.text.like("%___%"),
-            Sentence.quality_status.in_(("approved", "literary")),
+            Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
         )
     )
 

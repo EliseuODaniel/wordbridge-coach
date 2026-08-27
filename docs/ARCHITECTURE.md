@@ -1,6 +1,6 @@
 # Architecture
 
-Data de referência: 2026-08-24
+Data de referência: 2026-08-27
 
 ## Visão geral
 
@@ -24,6 +24,7 @@ Responsabilidades:
 - seleção de usuário
 - navegação entre modos de treino
 - renderização das sessões de estudo
+- captura de voz em memória, replay e consentimento explícito para transcrição local
 - consumo da API principal e serviços auxiliares
 
 Entradas importantes:
@@ -31,6 +32,7 @@ Entradas importantes:
 - `frontend/src/App.tsx`
 - `frontend/src/components/LingvistSession.tsx`
 - `frontend/src/components/ChatCoachSession.tsx`
+- `frontend/src/components/SpeakingLabSession.tsx`
 
 ### API principal
 
@@ -51,6 +53,7 @@ Responsabilidades:
 - estatísticas e insights
 - orquestração do Chat Coach
 - preferências de LLM
+- transcrição local e comparação de clareza reconhecida, sem persistência do áudio
 
 Rotas agregadas em:
 
@@ -61,6 +64,7 @@ Rotas agregadas em:
 - `insights`
 - `chat`
 - `llm-profiles`
+- `speech`
 
 Arquivo central:
 
@@ -79,6 +83,19 @@ Responsabilidades:
 - cache versionado e escrita atômica de WAV; o contrato informa `HIT`/`MISS` sem inferir pelo estado posterior à geração
 - Coqui, Torch, Kokoro e providers cloud não fazem parte da imagem local suportada nesta fase
 
+### ASR local
+
+O perfil opcional `speech` executa `whisper.cpp` com o modelo `base` multilíngue.
+Ele atende apenas a API pela rede interna `wordbridge-speech-net`: não publica
+porta no host, não acessa a internet, roda sem privilégios, com filesystem somente
+leitura e apenas `asr_models/` montado como leitura. A API aceita formatos de áudio
+allowlisted, lê no máximo 8 MiB, limita a gravação guiada a 30 segundos e serializa
+uma transcrição por vez por padrão.
+
+O ASR é um instrumento de transcrição. A comparação determinística palavra a
+palavra se chama `recognition_clarity` e nunca é convertida em nota de pronúncia,
+fonema, sotaque ou prosódia.
+
 ### Infra local
 
 Arquivo central: `docker-compose.yml`
@@ -89,6 +106,7 @@ Dependências observadas:
 - volume de áudio para cache
 - modelos locais em `llm_models/`
 - perfil opcional `ai` para LanguageTool e `llama.cpp`
+- perfil opcional `speech` para `whisper.cpp`; o modelo fica em `asr_models/`
 
 Topologia atual de LLM:
 
@@ -102,9 +120,10 @@ Topologia operacional padrão:
 
 - stack default: `db`, `api`, `frontend`
 - stack com áudio local: `docker compose --profile audio up -d --build`
+- stack de fala completo: `docker compose --profile audio --profile speech up -d --build`
 - stack com IA externa: `CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true ... docker compose up -d --build db api frontend`
 - stack com IA local legada: `docker compose --profile ai up -d --build`
-- o Chat Coach funciona com provider `mock` no stack padrão; OpenCode não exige perfil Compose; respostas por `llama.cpp` dependem do perfil `ai`; áudio local depende do perfil `audio`
+- o Chat Coach funciona com provider `mock` no stack padrão; OpenCode não exige perfil Compose; respostas por `llama.cpp` dependem do perfil `ai`; síntese depende de `audio` e transcrição depende de `speech`
 - o perfil `audio` usa uma imagem TTS dedicada e sob demanda; modelos Piper ficam no volume `tts_models`, devem ser baixados separadamente na primeira execução e fazem parte do health de prontidão; o modelo do idioma ativo é reutilizado em processo e vozes inativas são liberadas conforme `TTS_MAX_LOADED_VOICES`
 
 ## Fronteiras operacionais atuais
@@ -121,6 +140,7 @@ Topologia operacional padrão:
 - o runtime base da API não instala Argos Translate; tradução offline é extra opcional via `INSTALL_ARGOS=true`
 - a configuração tipada resolve `mock`, `opencode`, `llamacpp` e providers compatíveis com OpenAI; `opencode` e `llamacpp` consultam preferências por usuário e providers criados por WebSocket são fechados ao encerrar a sessão
 - o catálogo OpenCode é uma allowlist curta: Muse Spark 1.2 Free usa Responses API para conversa/análise; Ox Alpha Free usa Chat Completions somente para conversa; payloads aceitam apenas mensagens textuais e nunca incluem ferramentas ou conteúdo de arquivos
+- o ASR não compartilha a rede externa do Chat Coach: recebe somente bytes de áudio e metadados mínimos (`language` e, no laboratório, `expected_text`); não recebe contexto da conversa, ferramentas ou acesso a arquivos do host
 - o modal de modelos filtra opções por capacidade, reconecta o WebSocket após salvar e mostra a política de dados específica; a conversa textual ainda sai da máquina quando OpenCode está ativo
 
 ## Fluxos principais
@@ -133,7 +153,7 @@ Topologia operacional padrão:
 4. API injeta `learning_context` derivado da memória pedagógica mais recente quando existir contexto longitudinal de Chat Coach
 5. frontend mostra o foco atual, o objetivo da sessão e o racional pedagógico do modo
 6. frontend oferece input inline e classifica cada item como `Aprendendo`, `Reaprendendo`, `Revisando` ou `Consolidando`
-7. traduções, áudio e pistas só contam quando expostos; um acerto apoiado entra em relearn e só vira evidência independente após recuperação futura sem ajuda
+7. a informação gramatical e o bloco de tradução ficam abaixo da frase; fases guiadas expõem as duas traduções por padrão, enquanto fases de revisão as mantêm recolhidas; toda tradução, áudio ou pista exposta conta como apoio, e um acerto apoiado só vira evidência independente após recuperação futura sem ajuda
 8. após acerto, frontend toca a frase e libera prática de fala local; API registra review, suporte, feedback e estatísticas
 
 ### Chat Coach
@@ -149,6 +169,16 @@ Topologia operacional padrão:
 9. cada atualização de `teacher_analysis` persiste um snapshot do `lesson_frame` em `chat_lesson_history`
 10. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
 11. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
+12. o aluno pode ditar uma mensagem: o navegador grava até 30 segundos, o ASR local devolve texto, e o editor exige revisão/envio explícito; respostas persistidas do coach oferecem reprodução pelo Piper no idioma-alvo
+
+### Laboratório de fala
+
+1. frontend reutiliza uma frase cotidiana aprovada de `/cards/next-practice`, sem registrar uma revisão SRS
+2. aluno ouve o Piper em velocidade normal ou reduzida e grava uma tentativa com `MediaRecorder`
+3. replay permanece em uma URL de objeto na memória do navegador
+4. após consentimento explícito, o blob é enviado à API e encaminhado somente ao `whisper.cpp` local
+5. a API descarta os bytes e alinha deterministicamente frase esperada e transcrição
+6. a UI mostra palavras reconhecidas, ausentes ou diferentes e declara os limites do instrumento
 
 ## Estado pedagógico compartilhado
 
@@ -170,11 +200,17 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 
 ### Conteúdo e fala
 
-- itens cloze precisam ter exatamente uma lacuna, offsets coerentes, contexto mínimo, palavra-alvo e status `approved` ou `literary` antes de entrar na sessão
+- itens cloze precisam ter exatamente uma lacuna, offsets coerentes, contexto mínimo, palavra-alvo e status `approved`, `validated` ou `literary` antes de entrar na sessão
 - placeholders gerados automaticamente deixaram de ser criados; ausência de corpus válido resulta em ausência de card, não em frase inventada
 - o pacote `contemporary-en-v1` é autoral, idempotente, versionado e inclui domínio, faixa instrucional, licença e competência
+- o catálogo `everyday-en-v2` acrescenta quatro contextos cotidianos distintos para cada um dos 68 termos ingleses do currículo local; ele foi gerado e revisado em lotes pelo Muse Spark 1.2, validado deterministicamente e persistido como artefato, sem colocar a LLM no caminho crítico da sessão
+- o `card_id` continua sendo a identidade estável do scheduler por palavra, enquanto `sentence_id` identifica a variante exibida e registrada no evento; trocar o contexto não cria quatro agendas concorrentes para o mesmo vocabulário
+- `generate_everyday_content.py` envia ao OpenCode somente palavra, classe gramatical e candidatos textuais; não envia dados do aluno, ferramentas, anexos, caminhos ou conteúdo de arquivos. A geração é opt-in, tem retries limitados e checkpoints atômicos
+- `validated` identifica conteúdo de autoria automatizada que passou pela segunda edição do modelo e pelos invariantes locais; não é apresentado como revisão humana
 - literatura em domínio público continua disponível, marcada separadamente de inglês contemporâneo
-- a prática de fala usa `MediaRecorder` local, permite reprodução e descarta o áudio ao sair; ASR/upload permanece fora da API enquanto não houver autenticação, consentimento e política de retenção
+- a prática de fala usa `MediaRecorder`, permite replay e revoga a URL em memória ao sair; upload existe somente para o ASR local após ação explícita, com limites de tipo/tamanho/duração/concorrência e retenção zero
+- nenhuma evidência longitudinal de fala é persistida nesta fase; implantações não locais devem manter `speech` desligado até adicionar autenticação e autorização por usuário
+- avaliação fonética real permanece uma integração futura: requer modelo especializado e calibração, pois ASR geral não sustenta alegações sobre fonemas, tonicidade, ritmo ou prosódia
 
 - `student_profile_json` guarda sinais longitudinais, idioma de feedback, scaffolding, `pedagogical_state` e `pedagogical_metrics`
 - `lesson_frame_json` guarda o objetivo adaptativo do turno atual (`learning_goal`, `expected_intent`, `primary_focus`, `lesson_stage`, `success_criteria`) e um bloco `diagnostics`
@@ -186,7 +222,7 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 
 - `docker-compose.yml` concentra muita responsabilidade operacional
 - Chat Coach depende de múltiplos serviços e configurações
-- frontend mantém duas experiências complementares: recuperação contextual e produção livre no chat
+- frontend mantém três experiências complementares: recuperação contextual, escuta/repetição guiada e produção livre no chat
 - parte das features de analytics e progressão atravessa vários modelos e serviços
 - o ambiente local de 8 GB de VRAM não deve manter múltiplos modelos médios sempre ativos sem necessidade
 - ambiente híbrido Windows/WSL não deve compartilhar o mesmo `frontend/node_modules` entre installs Linux e execução via `node.exe`

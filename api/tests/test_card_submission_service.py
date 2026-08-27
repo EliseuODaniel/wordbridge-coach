@@ -3,8 +3,11 @@
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 from app.core.time import utc_now
+from app.models import Sentence
+from app.models.sentence import SourceType
 from app.schemas.card import AnswerRequest
 from app.services import card_submission_service
 
@@ -211,3 +214,57 @@ def test_supported_success_is_not_counted_as_independent_retrieval():
     assert answer.effective_hints_used == 1
     assert evaluation["is_correct"] is True
     assert evaluation["quality"] == 2
+
+
+def test_presented_sentence_variant_keeps_scheduler_card_identity(
+    db_session, sample_languages, sample_words, sample_cards
+):
+    scheduler_card = sample_cards["en_book"]
+    word = sample_words["en_book"]
+    variant = Sentence(
+        text="I borrowed a ___ from the library yesterday.",
+        translation="Peguei um livro emprestado na biblioteca ontem.",
+        word_id=word.id,
+        language_id=sample_languages["en"].id,
+        type="example",
+        source_type=SourceType.GENERATED,
+        difficulty=1,
+        gap_start=13,
+        gap_end=16,
+        quality_status="validated",
+    )
+    db_session.add(variant)
+    db_session.commit()
+
+    presented = card_submission_service.resolve_presented_card(
+        db_session,
+        scheduler_card,
+        variant.id,
+    )
+    evaluation = card_submission_service.evaluate_answer_submission(
+        presented,
+        AnswerRequest(
+            answer="book",
+            sentence_id=variant.id,
+            response_time_ms=900,
+        ),
+    )
+
+    assert presented.id == scheduler_card.id
+    assert presented.sentence.id == variant.id
+    assert evaluation["sentence_id"] == str(variant.id)
+    assert evaluation["sentence_full"] == "I borrowed a book from the library yesterday."
+
+
+def test_presented_sentence_variant_cannot_switch_the_scheduled_word(
+    db_session, sample_cards
+):
+    with pytest.raises(HTTPException) as exc_info:
+        card_submission_service.resolve_presented_card(
+            db_session,
+            sample_cards["en_book"],
+            sample_cards["en_there"].sentence_id,
+        )
+
+    assert exc_info.value.status_code == 422
+    assert "does not belong" in exc_info.value.detail["error"]

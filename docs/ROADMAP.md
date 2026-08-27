@@ -1,7 +1,24 @@
 # Roadmap
 
 Data de início desta nova fase: 2026-03-23
-Atualização mais recente: 2026-08-24
+Atualização mais recente: 2026-08-27
+
+## Fase 13: Laboratório de fala local e progressão oral
+
+Status: primeira fatia implementada; avaliação fonética e conversação mãos livres permanecem planejadas
+
+- [x] criar um modo de topo de escuta, shadowing, gravação, replay e comparação de frases cotidianas
+- [x] adicionar perfil `speech` com Whisper multilíngue local, isolado da internet e do filesystem do host
+- [x] exigir ação explícita antes de enviar áudio ao ASR e manter retenção zero
+- [x] limitar formatos, payload, duração, timeout e concorrência na borda da API
+- [x] apresentar somente “clareza reconhecida”, sem transformar ASR geral em nota falsa de pronúncia
+- [x] permitir ditado local no Chat Coach, com revisão textual antes do envio
+- [x] permitir ouvir respostas persistidas do coach pelo Piper no idioma-alvo
+- [ ] criar um pequeno conjunto consentido de gravações de referência e medir WER por idioma/nível/ruído antes de trocar o modelo `base`
+- [ ] avaliar um adapter de pronúncia especializado (fonema, tonicidade, ritmo e prosódia) com rubrica humana e calibração; cloud somente como provider opt-in separado
+- [ ] adicionar turno oral mãos livres opcional (VAD → ASR → tutor → TTS), com cancelamento, interrupção e limite de sessão
+- [ ] persistir apenas eventos pedagógicos derivados e consentidos, nunca áudio bruto; definir exclusão e exportação antes dessa etapa
+- [ ] testar com alunos reais se a sequência ouvir–imitar–comparar melhora inteligibilidade, em vez de otimizar apenas reconhecimento automático
 
 ## Fase 12: Prática contextual e seleção remota honesta
 
@@ -19,6 +36,7 @@ Status: implementado; aguardando calibração longitudinal com uso real
 - [ ] calibrar limiares de suporte e relearn com recordação atrasada real
 - [x] comparar Piper e Kokoro 82M no runtime CPU real e manter Piper como padrão de menor latência/memória para frases curtas
 - [x] remover o subprocesso por frase, reutilizar a voz Piper em processo e limitar vozes/threads por configuração
+- [x] substituir os moldes repetitivos do seed por 272 variantes cotidianas versionadas, geradas/revisadas offline e validadas antes da prática
 - [ ] avaliar Eleven Flash v2.5 apenas como provider cloud opt-in, com custo, privacidade e TTFA medidos no Brasil
 
 ## Fase 11: Refatoração de UX
@@ -74,7 +92,7 @@ Status: implementado; calibração longitudinal em andamento
 - [x] oferecer prática de fala privada e local no navegador
 - [x] remover hardcodes que tratavam inglês/português como contrato universal do tutor e do TTS
 - [ ] promover FSRS somente após calibração com recordação atrasada real
-- [ ] adicionar ASR apenas depois de autenticação, consentimento explícito, limites e retenção definida
+- [x] adicionar ASR local com consentimento explícito, limites e retenção zero; manter evidência longitudinal e implantação remota bloqueadas até autenticação/autorização
 - [ ] decidir explicitamente a política destrutiva de histórico ao trocar idioma ou excluir perfil
 
 ## Status de retomada em 2026-04-24

@@ -90,6 +90,7 @@ export interface ContentContext {
 
 export interface AnswerRequest {
   answer: string;
+  sentence_id?: string;
   response_time_ms: number;
   attempts?: number;
   hints_used?: number;

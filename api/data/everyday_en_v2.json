@@ -1,0 +1,2053 @@
+{
+  "content_version": "everyday-en-v2",
+  "language": "en",
+  "generated_at": "2026-08-25",
+  "generator": {
+    "provider": "opencode",
+    "model": "muse-spark-1.2-contributor-free",
+    "generation_prompt_version": "everyday-cloze-generation-v1",
+    "review_prompt_version": "everyday-cloze-review-v1"
+  },
+  "words": [
+    {
+      "word": "good",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "This soup is good with fresh bread.",
+          "translation": "Esta sopa é boa com pão fresco.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "She has a good idea for our group project.",
+          "translation": "Ela tem uma boa ideia para o nosso projeto em grupo.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "We need good weather for the weekend picnic.",
+          "translation": "Precisamos de tempo bom para o piquenique do fim de semana.",
+          "domain": "weather",
+          "cefr": "A1"
+        },
+        {
+          "text": "He found a good price for the used bike.",
+          "translation": "Ele encontrou um bom preço para a bicicleta usada.",
+          "domain": "shopping",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "go",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "We usually go to the market on Saturdays.",
+          "translation": "Normalmente vamos ao mercado aos sábados.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "I need to go home before six o'clock.",
+          "translation": "Preciso ir para casa antes das seis horas.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We will go for a walk after dinner.",
+          "translation": "Vamos dar uma caminhada depois do jantar.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "Let's go to the café after class.",
+          "translation": "Vamos ao café depois da aula.",
+          "domain": "social",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "see",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I can see the bus from my window.",
+          "translation": "Consigo ver o ônibus da minha janela.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "We will see the teacher tomorrow morning.",
+          "translation": "Vamos ver a professora amanhã de manhã.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "Did you see my message in the group chat?",
+          "translation": "Você viu minha mensagem no chat do grupo?",
+          "domain": "communication",
+          "cefr": "A1"
+        },
+        {
+          "text": "I want to see the new apartment tonight.",
+          "translation": "Quero ver o apartamento novo hoje à noite.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "water",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "She put cold water in the glass pitcher.",
+          "translation": "Ela colocou água gelada na jarra de vidro.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "The kids drank water after playing in the park.",
+          "translation": "As crianças beberam água depois de brincar no parque.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "I need to buy more water for the weekend.",
+          "translation": "Preciso comprar mais água para o fim de semana.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "He filled the kettle with water for tea.",
+          "translation": "Ele encheu a chaleira com água para o chá.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "come",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "Please come to the meeting ten minutes early.",
+          "translation": "Por favor, venha para a reunião dez minutos mais cedo.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "My friends will come for lunch on Sunday.",
+          "translation": "Meus amigos virão para o almoço no domingo.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "Can you come with me to the supermarket?",
+          "translation": "Você pode vir comigo ao supermercado?",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "The bus will come in five minutes.",
+          "translation": "O ônibus chegará em cinco minutos.",
+          "domain": "transport",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "work",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I work from home on Tuesdays and Thursdays.",
+          "translation": "Eu trabalho em casa às terças e quintas-feiras.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "They work together at the new bookstore downtown.",
+          "translation": "Eles trabalham juntos na nova livraria do centro.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "My sister wants to work at the city library.",
+          "translation": "Minha irmã quer trabalhar na biblioteca da cidade.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "We work in small groups during the English class.",
+          "translation": "Nós trabalhamos em grupos pequenos durante a aula de inglês.",
+          "domain": "education",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "play",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "We play cards at home on Friday nights.",
+          "translation": "Nós jogamos cartas em casa nas noites de sexta-feira.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "The children play soccer in the park after school.",
+          "translation": "As crianças jogam futebol no parque depois da escola.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "I play guitar for thirty minutes every evening.",
+          "translation": "Eu toco violão por trinta minutos toda noite.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Do you want to play volleyball at the beach?",
+          "translation": "Você quer jogar vôlei na praia?",
+          "domain": "social",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "new",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "I bought a new lamp for the living room.",
+          "translation": "Comprei uma luminária nova para a sala.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "She has a new job near the train station.",
+          "translation": "Ela tem um emprego novo perto da estação de trem.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "We tried a new restaurant for lunch today.",
+          "translation": "Nós experimentamos um restaurante novo para o almoço hoje.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "He needs new shoes for his daily walk.",
+          "translation": "Ele precisa de sapatos novos para sua caminhada diária.",
+          "domain": "shopping",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "eat",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "We eat breakfast together at seven every morning.",
+          "translation": "Nós tomamos café da manhã juntos às sete toda manhã.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I usually eat a salad for lunch at work.",
+          "translation": "Eu geralmente como salada no almoço no trabalho.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "They eat dinner early before the evening class.",
+          "translation": "Eles jantam cedo antes da aula da noite.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "Let's eat at that small café near the park.",
+          "translation": "Vamos comer naquele café pequeno perto do parque.",
+          "domain": "food",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "old",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "My old apartment was small but very sunny.",
+          "translation": "Meu apartamento antigo era pequeno, mas muito ensolarado.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "She wears her old jacket to work every day.",
+          "translation": "Ela usa a jaqueta velha dela para trabalhar todos os dias.",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "We kept the old table for the balcony.",
+          "translation": "Guardamos a mesa antiga para a varanda.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "This old phone still works perfectly.",
+          "translation": "Este celular antigo ainda funciona perfeitamente.",
+          "domain": "technology",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "bad",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "The bad weather delayed our bus this morning.",
+          "translation": "O tempo ruim atrasou nosso ônibus esta manhã.",
+          "domain": "weather",
+          "cefr": "A2"
+        },
+        {
+          "text": "I had a bad headache after studying late.",
+          "translation": "Tive uma forte dor de cabeça depois de estudar até tarde.",
+          "domain": "health",
+          "cefr": "A2"
+        },
+        {
+          "text": "This coffee tastes bad without sugar or milk.",
+          "translation": "Este café tem gosto ruim sem açúcar ou leite.",
+          "domain": "food",
+          "cefr": "A2"
+        },
+        {
+          "text": "He got a bad grade on the math test.",
+          "translation": "Ele tirou uma nota ruim na prova de matemática.",
+          "domain": "education",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "book",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I borrowed a book from the school library yesterday.",
+          "translation": "Peguei um livro emprestado na biblioteca da escola ontem.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "She left her book on the kitchen table.",
+          "translation": "Ela deixou o livro dela em cima da mesa da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We bought a book about easy recipes for beginners.",
+          "translation": "Compramos um livro de receitas fáceis para iniciantes.",
+          "domain": "shopping",
+          "cefr": "A2"
+        },
+        {
+          "text": "My friend recommended a book for our train trip.",
+          "translation": "Meu amigo recomendou um livro para nossa viagem de trem.",
+          "domain": "transport",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "drink",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I always drink water after my morning walk.",
+          "translation": "Eu sempre bebo água depois da minha caminhada matinal.",
+          "domain": "health",
+          "cefr": "A2"
+        },
+        {
+          "text": "Please drink your coffee before it gets cold.",
+          "translation": "Por favor, beba seu café antes que esfrie.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "We will drink juice together at lunch tomorrow.",
+          "translation": "Vamos tomar suco juntos no almoço amanhã.",
+          "domain": "food",
+          "cefr": "A2"
+        },
+        {
+          "text": "Don't drink soda late at night before bed.",
+          "translation": "Não tome refrigerante tarde da noite antes de dormir.",
+          "domain": "health",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "food",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "We bought fresh food for the weekend at the market.",
+          "translation": "Compramos comida fresca para o fim de semana no mercado.",
+          "domain": "shopping",
+          "cefr": "A2"
+        },
+        {
+          "text": "She packs healthy food for her office lunch every day.",
+          "translation": "Ela leva comida saudável para o almoço no escritório todos os dias.",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "The food on the table smells wonderful tonight.",
+          "translation": "A comida na mesa está com um cheiro maravilhoso hoje à noite.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We shared the food with our neighbors after cooking.",
+          "translation": "Dividimos a comida com nossos vizinhos depois de cozinhar.",
+          "domain": "social",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "today",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "I will finish the report today after lunch.",
+          "translation": "Vou terminar o relatório hoje depois do almoço.",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "We are meeting our friends at the park today.",
+          "translation": "Vamos nos encontrar com nossos amigos no parque hoje.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "She has an online class today at four o'clock.",
+          "translation": "Ela tem aula online hoje às quatro horas.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "It is very hot today, so we stay inside.",
+          "translation": "Está muito quente hoje, então ficamos em casa.",
+          "domain": "weather",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "family",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My family eats dinner together at seven.",
+          "translation": "Minha família janta junta às sete.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We visit my family on Sunday afternoons.",
+          "translation": "Visitamos minha família nas tardes de domingo.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "Her family lives near the bus station.",
+          "translation": "A família dela mora perto da estação de ônibus.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I called my family after the meeting ended.",
+          "translation": "Liguei para minha família depois que a reunião terminou.",
+          "domain": "communication",
+          "cefr": "B1"
+        }
+      ]
+    },
+    {
+      "word": "here",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "Please wait here until the bus arrives.",
+          "translation": "Por favor, espere aqui até o ônibus chegar.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "We usually have lunch here on Fridays.",
+          "translation": "Normalmente almoçamos aqui às sextas-feiras.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "You can study here because it is quiet.",
+          "translation": "Você pode estudar aqui porque é silencioso.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "Let's meet here after work for coffee.",
+          "translation": "Vamos nos encontrar aqui depois do trabalho para tomar café.",
+          "domain": "work",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "milk",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I need to buy milk for breakfast tomorrow.",
+          "translation": "Preciso comprar leite para o café da manhã de amanhã.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "She added milk to her coffee this morning.",
+          "translation": "Ela colocou leite no café dela esta manhã.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "There is no milk left in the fridge.",
+          "translation": "Não há mais leite na geladeira.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "The baby drank warm milk before sleeping.",
+          "translation": "O bebê tomou leite morno antes de dormir.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "there",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "Your keys are there on the kitchen counter.",
+          "translation": "Suas chaves estão ali em cima do balcão da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We usually sit there near the window at lunch.",
+          "translation": "Geralmente nos sentamos ali perto da janela no almoço.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "The bus stop is right there across from the supermarket.",
+          "translation": "O ponto de ônibus fica logo ali em frente ao supermercado.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "I left my umbrella there by the office door.",
+          "translation": "Deixei meu guarda-chuva ali ao lado da porta do escritório.",
+          "domain": "work",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "read",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I always read the news on the bus.",
+          "translation": "Eu sempre leio as notícias no ônibus.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "Please read the instructions before using the washing machine.",
+          "translation": "Por favor, leia as instruções antes de usar a máquina de lavar.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "We read short stories in our evening English class.",
+          "translation": "Nós lemos contos curtos na nossa aula de inglês à noite.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "She likes to read recipes before going to the market.",
+          "translation": "Ela gosta de ler receitas antes de ir ao mercado.",
+          "domain": "shopping",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "big",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "We bought a big table for the kitchen yesterday.",
+          "translation": "Compramos uma mesa grande para a cozinha ontem.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "My backpack is too big for the small locker.",
+          "translation": "Minha mochila é grande demais para o armário pequeno.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "The supermarket has a big parking lot outside.",
+          "translation": "O supermercado tem um estacionamento grande do lado de fora.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "She needs a big bag for her weekend trip.",
+          "translation": "Ela precisa de uma bolsa grande para a viagem de fim de semana.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "coffee",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I drink black coffee every morning before work.",
+          "translation": "Eu tomo café preto toda manhã antes do trabalho.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "We met for coffee near the office after lunch.",
+          "translation": "Nos encontramos para tomar café perto do escritório depois do almoço.",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "She bought coffee and bread at the bakery.",
+          "translation": "Ela comprou café e pão na padaria.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "The coffee in this shop smells very good.",
+          "translation": "O café desta loja tem um cheiro muito bom.",
+          "domain": "food",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "tea",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "She drinks tea with milk every morning at home.",
+          "translation": "Ela toma chá com leite todas as manhãs em casa.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "We bought a box of tea at the supermarket.",
+          "translation": "Compramos uma caixa de chá no supermercado.",
+          "domain": "shopping",
+          "cefr": "A2"
+        },
+        {
+          "text": "Would you like some tea after dinner tonight?",
+          "translation": "Você gostaria de um pouco de chá depois do jantar hoje à noite?",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "I made hot tea because the evening was cold.",
+          "translation": "Fiz chá quente porque a noite estava fria.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "bread",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I bought fresh bread at the bakery this morning.",
+          "translation": "Comprei pão fresco na padaria esta manhã.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "There is no bread left for our sandwiches today.",
+          "translation": "Não sobrou pão para nossos sanduíches hoje.",
+          "domain": "food",
+          "cefr": "A2"
+        },
+        {
+          "text": "Please slice the bread for breakfast while it is still warm.",
+          "translation": "Por favor, fatie o pão para o café da manhã enquanto ainda está quente.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "We ran out of bread, so I went shopping.",
+          "translation": "Acabou o pão, então fui fazer compras.",
+          "domain": "shopping",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "write",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I need to write an email to my manager tonight.",
+          "translation": "Preciso escrever um e-mail para meu gerente hoje à noite.",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "Please write your name on the attendance list.",
+          "translation": "Por favor, escreva seu nome na lista de presença.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "She likes to write short messages to her friends.",
+          "translation": "Ela gosta de escrever mensagens curtas para os amigos.",
+          "domain": "communication",
+          "cefr": "A2"
+        },
+        {
+          "text": "We will write the shopping list before going out.",
+          "translation": "Vamos escrever a lista de compras antes de sair.",
+          "domain": "shopping",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "phone",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My phone is charging on the kitchen counter.",
+          "translation": "Meu celular está carregando no balcão da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I left my phone in the office meeting room.",
+          "translation": "Deixei meu celular na sala de reunião do escritório.",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "Can you answer the phone while I cook?",
+          "translation": "Você pode atender o telefone enquanto eu cozinho?",
+          "domain": "communication",
+          "cefr": "A2"
+        },
+        {
+          "text": "She bought a new phone at the shopping mall.",
+          "translation": "Ela comprou um celular novo no shopping.",
+          "domain": "shopping",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "small",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "My kitchen has a small table for two people.",
+          "translation": "Minha cozinha tem uma mesa pequena para duas pessoas.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We rented a small apartment near the train station.",
+          "translation": "Alugamos um apartamento pequeno perto da estação de trem.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "This backpack is too small for my laptop.",
+          "translation": "Esta mochila é pequena demais para o meu notebook.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "The bedroom is small but very bright and quiet.",
+          "translation": "O quarto é pequeno, mas muito claro e silencioso.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "car",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My brother parked his car near the supermarket entrance.",
+          "translation": "Meu irmão estacionou o carro perto da entrada do supermercado.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "We share one car and take turns driving to work.",
+          "translation": "Nós compartilhamos um carro e revezamos para dirigir até o trabalho.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "She cleans her car every Saturday morning before lunch.",
+          "translation": "Ela limpa o carro dela todo sábado de manhã antes do almoço.",
+          "domain": "transport",
+          "cefr": "A1"
+        },
+        {
+          "text": "The blue car in front of the house is mine.",
+          "translation": "O carro azul em frente à casa é meu.",
+          "domain": "transport",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "house",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "Our house has a small garden in the back.",
+          "translation": "Nossa casa tem um pequeno jardim nos fundos.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "They painted the house light blue last weekend.",
+          "translation": "Eles pintaram a casa de azul-claro no fim de semana passado.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "On Saturdays we clean the whole house together.",
+          "translation": "Aos sábados limpamos a casa inteira juntos.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Her parents bought a new house near the park.",
+          "translation": "Os pais dela compraram uma casa nova perto do parque.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "school",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My daughter walks to school with her neighbor every morning.",
+          "translation": "Minha filha vai a pé para a escola com a vizinha todas as manhãs.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "The school offers free lunch to all students every day.",
+          "translation": "A escola oferece almoço gratuito para todos os alunos todos os dias.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "We have a parent meeting at school tomorrow evening.",
+          "translation": "Temos uma reunião de pais na escola amanhã à noite.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "He left his jacket at school after the science class.",
+          "translation": "Ele esqueceu o casaco na escola depois da aula de ciências.",
+          "domain": "education",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "computer",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My computer is on the desk in the living room.",
+          "translation": "Meu computador está na mesa da sala de estar.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I need to turn off my computer before dinner.",
+          "translation": "Preciso desligar meu computador antes do jantar.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "She studies English on her computer every evening.",
+          "translation": "Ela estuda inglês no computador dela toda noite.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "The computer at work is very slow today.",
+          "translation": "O computador do trabalho está muito lento hoje.",
+          "domain": "work",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "student",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "The student sits near the window in our classroom.",
+          "translation": "O estudante senta perto da janela na nossa sala de aula.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "Every student in my group arrived early for the presentation.",
+          "translation": "Todo estudante do meu grupo chegou cedo para a apresentação.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "My sister helps a new student with English homework after school.",
+          "translation": "Minha irmã ajuda um estudante novo com a tarefa de inglês depois da escola.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "Our teacher praised one student after the final test.",
+          "translation": "Nossa professora elogiou um estudante após a prova final.",
+          "domain": "education",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "sleep",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I try to sleep eight hours every night.",
+          "translation": "Eu tento dormir oito horas todas as noites.",
+          "domain": "health",
+          "cefr": "A1"
+        },
+        {
+          "text": "The baby finally learned to sleep through the night.",
+          "translation": "O bebê finalmente aprendeu a dormir a noite toda.",
+          "domain": "health",
+          "cefr": "A2"
+        },
+        {
+          "text": "My brother and I sleep in different rooms now.",
+          "translation": "Meu irmão e eu dormimos em quartos diferentes agora.",
+          "domain": "health",
+          "cefr": "A1"
+        },
+        {
+          "text": "I cannot sleep when my neighbors are noisy.",
+          "translation": "Eu não consigo dormir quando meus vizinhos estão barulhentos.",
+          "domain": "health",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "friend",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I invited my friend for coffee after work.",
+          "translation": "Convidei meu amigo para tomar café depois do trabalho.",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "My friend and I share lunch at the office.",
+          "translation": "Meu amigo e eu dividimos o almoço no escritório.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "She called her friend to plan the weekend trip.",
+          "translation": "Ela ligou para a amiga para planejar a viagem do fim de semana.",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "I met a friend at the bus stop this morning.",
+          "translation": "Encontrei um amigo no ponto de ônibus esta manhã.",
+          "domain": "transport",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "always",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "My brother always takes the seven o'clock bus to work.",
+          "translation": "Meu irmão sempre pega o ônibus das sete para o trabalho.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "We always wash the dishes together after dinner.",
+          "translation": "Nós sempre lavamos a louça juntos depois do jantar.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "The supermarket is always crowded on Saturday mornings.",
+          "translation": "O supermercado está sempre lotado nas manhãs de sábado.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "Before my morning walk I always check the weather.",
+          "translation": "Antes da minha caminhada da manhã, eu sempre verifico a previsão do tempo.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "door",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "Please close the door when you leave the kitchen.",
+          "translation": "Por favor, feche a porta quando sair da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I heard someone knock on the front door.",
+          "translation": "Ouvi alguém bater na porta da frente.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "She left her keys near the door yesterday.",
+          "translation": "Ela deixou as chaves perto da porta ontem.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We always lock the door before going to bed.",
+          "translation": "Sempre trancamos a porta antes de ir para a cama.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "never",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "I never drink coffee after eight in the evening.",
+          "translation": "Eu nunca tomo café depois das oito da noite.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "She never forgets to lock the front door.",
+          "translation": "Ela nunca esquece de trancar a porta da frente.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "We never take the bus on Sunday mornings.",
+          "translation": "Nós nunca pegamos ônibus nas manhãs de domingo.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "He has never cooked dinner for his family.",
+          "translation": "Ele nunca cozinhou o jantar para a família dele.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "teacher",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My teacher explained the homework again after class.",
+          "translation": "Meu professor explicou a lição de casa novamente depois da aula.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "Our teacher sent a message about the test tomorrow.",
+          "translation": "Nosso professor enviou uma mensagem sobre a prova de amanhã.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "The teacher asked us to work in pairs.",
+          "translation": "O professor pediu para trabalharmos em duplas.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "I thanked my teacher for the extra help today.",
+          "translation": "Agradeci ao meu professor pela ajuda extra hoje.",
+          "domain": "education",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "dog",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My neighbor's dog barks every morning at seven.",
+          "translation": "O cachorro do meu vizinho late todas as manhãs às sete horas.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "We take our dog to the park after dinner.",
+          "translation": "Levamos nosso cachorro ao parque depois do jantar.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "She walks her small dog before going to work.",
+          "translation": "Ela passeia com seu cachorro pequeno antes de ir para o trabalho.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "The children love to play with the friendly dog.",
+          "translation": "As crianças adoram brincar com o cachorro amigável.",
+          "domain": "social",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "sometimes",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "I sometimes take the bus to work.",
+          "translation": "Às vezes eu pego o ônibus para o trabalho.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "On weekends we sometimes have lunch in the park.",
+          "translation": "Nos fins de semana, às vezes almoçamos no parque.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "After work she sometimes studies at the café.",
+          "translation": "Depois do trabalho, às vezes ela estuda na cafeteria.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "My friends cook dinner at my place sometimes.",
+          "translation": "Às vezes meus amigos cozinham o jantar na minha casa.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "speak",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "Can we speak after the meeting tomorrow morning?",
+          "translation": "Podemos conversar depois da reunião amanhã de manhã?",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "I need to speak with my teacher about the homework.",
+          "translation": "Preciso falar com meu professor sobre a lição de casa.",
+          "domain": "education",
+          "cefr": "A2"
+        },
+        {
+          "text": "Please speak slowly because I am still learning English.",
+          "translation": "Por favor, fale devagar porque ainda estou aprendendo inglês.",
+          "domain": "communication",
+          "cefr": "A1"
+        },
+        {
+          "text": "Let's speak on the phone after dinner tonight.",
+          "translation": "Vamos falar ao telefone depois do jantar hoje à noite.",
+          "domain": "home",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "tomorrow",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "We will visit my parents tomorrow after lunch.",
+          "translation": "Vamos visitar meus pais amanhã depois do almoço.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "She will send the report tomorrow before noon.",
+          "translation": "Ela vai enviar o relatório amanhã antes do meio-dia.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "Will you buy fresh vegetables at the market tomorrow?",
+          "translation": "Você vai comprar legumes frescos no mercado amanhã?",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "They will meet us for dinner at home tomorrow.",
+          "translation": "Eles vão nos encontrar para jantar em casa amanhã.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "cat",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "My cat sleeps on the sofa all afternoon.",
+          "translation": "Meu gato dorme no sofá a tarde toda.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I clean the litter box for my cat every morning.",
+          "translation": "Eu limpo a caixa de areia do meu gato toda manhã.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "The cat watches birds from the kitchen window.",
+          "translation": "O gato observa os pássaros da janela da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We bought a new toy for our cat yesterday.",
+          "translation": "Compramos um brinquedo novo para o nosso gato ontem.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "quickly",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "She quickly finished breakfast and left for work.",
+          "translation": "Ela terminou o café da manhã rapidamente e saiu para o trabalho.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "I cleaned the kitchen quickly after lunch today.",
+          "translation": "Eu limpei a cozinha rapidamente depois do almoço hoje.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "He walked quickly to the bus stop this morning.",
+          "translation": "Ele caminhou rapidamente até o ponto de ônibus esta manhã.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "We prepared dinner quickly before our friends arrived.",
+          "translation": "Nós preparamos o jantar rapidamente antes de nossos amigos chegarem.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "yesterday",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "I sent the final report to my manager yesterday afternoon.",
+          "translation": "Enviei o relatório final para o meu gerente ontem à tarde.",
+          "domain": "work",
+          "cefr": "B1"
+        },
+        {
+          "text": "We cleaned the whole apartment together yesterday.",
+          "translation": "Limpamos o apartamento todo juntos ontem.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "She missed the last bus yesterday evening and walked home.",
+          "translation": "Ela perdeu o último ônibus ontem à noite e voltou para casa a pé.",
+          "domain": "transport",
+          "cefr": "B1"
+        },
+        {
+          "text": "I bought fresh fruit and bread at the market yesterday.",
+          "translation": "Comprei frutas frescas e pão no mercado ontem.",
+          "domain": "shopping",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "young",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "My nephew is too young to stay home alone.",
+          "translation": "Meu sobrinho é muito jovem para ficar sozinho em casa.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "A young cashier helped me at the supermarket today.",
+          "translation": "Uma caixa jovem me ajudou no supermercado hoje.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "A young family moved into the apartment next door.",
+          "translation": "Uma família jovem se mudou para o apartamento ao lado.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "She teaches young children at the community center on Saturdays.",
+          "translation": "Ela ensina crianças pequenas no centro comunitário aos sábados.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "hear",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I can hear the rain on the roof tonight.",
+          "translation": "Consigo ouvir a chuva no telhado hoje à noite.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Can you hear the baby crying upstairs?",
+          "translation": "Você consegue ouvir o bebê chorando no andar de cima?",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I could not hear you from the kitchen earlier.",
+          "translation": "Não consegui ouvir você da cozinha mais cedo.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "We often hear music from our neighbors on weekends.",
+          "translation": "Costumamos ouvir música dos nossos vizinhos nos fins de semana.",
+          "domain": "home",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "table",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I put your keys on the small table.",
+          "translation": "Coloquei suas chaves na mesa pequena.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We bought a new table for the dining room.",
+          "translation": "Compramos uma mesa nova para a sala de jantar.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Please clean the table after dinner tonight.",
+          "translation": "Por favor, limpe a mesa depois do jantar hoje à noite.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "There are four chairs around the table.",
+          "translation": "Há quatro cadeiras ao redor da mesa.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "walk",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I walk to the bakery every morning before work.",
+          "translation": "Eu vou a pé à padaria toda manhã antes do trabalho.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "Let's walk home together after the English class.",
+          "translation": "Vamos a pé para casa juntos depois da aula de inglês.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "My friends and I walk in the park on Sundays.",
+          "translation": "Meus amigos e eu caminhamos no parque aos domingos.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "Do you want to walk to the café with me?",
+          "translation": "Você quer ir a pé até o café comigo?",
+          "domain": "social",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "run",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "I usually run in the park before breakfast.",
+          "translation": "Eu geralmente corro no parque antes do café da manhã.",
+          "domain": "health",
+          "cefr": "A2"
+        },
+        {
+          "text": "She will run with me around the lake tomorrow.",
+          "translation": "Ela vai correr comigo ao redor do lago amanhã.",
+          "domain": "health",
+          "cefr": "A2"
+        },
+        {
+          "text": "I need to run to the pharmacy before it closes.",
+          "translation": "Eu preciso correr até a farmácia antes que feche.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "He likes to run after work to relax.",
+          "translation": "Ele gosta de correr depois do trabalho para relaxar.",
+          "domain": "health",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "chair",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "Please bring an extra chair to the kitchen table.",
+          "translation": "Por favor, traga uma cadeira extra para a mesa da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "My son broke a chair while playing in the living room.",
+          "translation": "Meu filho quebrou uma cadeira enquanto brincava na sala de estar.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "She put her bag on the chair near the front door.",
+          "translation": "Ela colocou a bolsa na cadeira perto da porta da frente.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We need a new chair for the small balcony.",
+          "translation": "Precisamos de uma cadeira nova para a varanda pequena.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "sit",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "Please sit at the kitchen table for dinner.",
+          "translation": "Por favor, sente-se à mesa da cozinha para o jantar.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I usually sit near the window to read.",
+          "translation": "Eu geralmente me sento perto da janela para ler.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "You can sit on the balcony and enjoy the evening.",
+          "translation": "Você pode se sentar na varanda e aproveitar a noite.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "Let's sit outside and have coffee together.",
+          "translation": "Vamos nos sentar lá fora e tomar café juntos.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "stand",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "Please stand near the door while I clean the floor.",
+          "translation": "Por favor, fique em pé perto da porta enquanto eu limpo o chão.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We stand in line to buy bread every morning.",
+          "translation": "Ficamos na fila para comprar pão toda manhã.",
+          "domain": "shopping",
+          "cefr": "A1"
+        },
+        {
+          "text": "I usually stand on the bus because it is crowded.",
+          "translation": "Geralmente fico em pé no ônibus porque está lotado.",
+          "domain": "transport",
+          "cefr": "A2"
+        },
+        {
+          "text": "You can stand here and wait for your coffee.",
+          "translation": "Você pode ficar em pé aqui e esperar seu café.",
+          "domain": "services",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "window",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "Please open the window because the kitchen is very hot.",
+          "translation": "Por favor, abra a janela porque a cozinha está muito quente.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I closed the window when it started to rain.",
+          "translation": "Fechei a janela quando começou a chover.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "The cat sleeps near the window every morning.",
+          "translation": "O gato dorme perto da janela toda manhã.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "She cleaned the window before her friends arrived.",
+          "translation": "Ela limpou a janela antes dos amigos chegarem.",
+          "domain": "home",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "open",
+      "part_of_speech": "verb",
+      "sentences": [
+        {
+          "text": "Could you open the door for me, please?",
+          "translation": "Você pode abrir a porta para mim, por favor?",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I need to open the windows before cleaning the house.",
+          "translation": "Preciso abrir as janelas antes de limpar a casa.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "We will open the store at eight tomorrow morning.",
+          "translation": "Vamos abrir a loja às oito da manhã de amanhã.",
+          "domain": "services",
+          "cefr": "A1"
+        },
+        {
+          "text": "Don't forget to open the package when you get home.",
+          "translation": "Não se esqueça de abrir o pacote quando chegar em casa.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "apple",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I packed an apple for my lunch at work.",
+          "translation": "Coloquei uma maçã para o meu almoço no trabalho.",
+          "domain": "work",
+          "cefr": "A1"
+        },
+        {
+          "text": "There is an apple on the kitchen counter.",
+          "translation": "Há uma maçã em cima do balcão da cozinha.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Could you buy an apple on your way home?",
+          "translation": "Você poderia comprar uma maçã no caminho para casa?",
+          "domain": "shopping",
+          "cefr": "A2"
+        },
+        {
+          "text": "The apple in my bag is for my daughter.",
+          "translation": "A maçã na minha bolsa é para a minha filha.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "hot",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "The soup is too hot to eat right now.",
+          "translation": "A sopa está quente demais para comer agora.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "Be careful, the pan is still hot from the oven.",
+          "translation": "Cuidado, a panela ainda está quente do forno.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Yesterday was very hot, so we stayed inside.",
+          "translation": "Ontem estava muito quente, então ficamos em casa.",
+          "domain": "weather",
+          "cefr": "A1"
+        },
+        {
+          "text": "I need a hot shower after my evening run.",
+          "translation": "Preciso de um banho quente depois da minha corrida à noite.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "slowly",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "He closed the window slowly because it was stuck.",
+          "translation": "Ele fechou a janela devagar porque estava emperrada.",
+          "domain": "daily_life",
+          "cefr": "B1"
+        },
+        {
+          "text": "The old elevator moves slowly in the morning.",
+          "translation": "O elevador antigo se move devagar de manhã.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "She poured the juice slowly into the glass.",
+          "translation": "Ela despejou o suco devagar no copo.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "I woke up slowly after a long night.",
+          "translation": "Acordei devagar depois de uma noite longa.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "banana",
+      "part_of_speech": "noun",
+      "sentences": [
+        {
+          "text": "I put a banana in my lunchbox this morning.",
+          "translation": "Coloquei uma banana na minha lancheira hoje de manhã.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "She sliced a banana for the fruit salad.",
+          "translation": "Ela fatiou uma banana para a salada de frutas.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "This banana is too green to eat now.",
+          "translation": "Esta banana está verde demais para comer agora.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "My son eats a banana every day after school.",
+          "translation": "Meu filho come uma banana todos os dias depois da escola.",
+          "domain": "food",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "carefully",
+      "part_of_speech": "adverb",
+      "sentences": [
+        {
+          "text": "She carefully packed the glasses for the move tomorrow.",
+          "translation": "Ela embalou os copos cuidadosamente para a mudança de amanhã.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "Please read the instructions carefully before starting the washing machine.",
+          "translation": "Por favor, leia as instruções cuidadosamente antes de ligar a máquina de lavar.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "He drives carefully on rainy days with heavy traffic.",
+          "translation": "Ele dirige cuidadosamente em dias chuvosos com trânsito intenso.",
+          "domain": "transport",
+          "cefr": "B1"
+        },
+        {
+          "text": "I checked my shopping list carefully at the supermarket.",
+          "translation": "Conferi minha lista de compras cuidadosamente no supermercado.",
+          "domain": "shopping",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "cold",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "The cold wind made our walk difficult today.",
+          "translation": "O vento frio dificultou nossa caminhada hoje.",
+          "domain": "weather",
+          "cefr": "A2"
+        },
+        {
+          "text": "We stayed home because the morning was cold and rainy.",
+          "translation": "Ficamos em casa porque a manhã estava fria e chuvosa.",
+          "domain": "weather",
+          "cefr": "A2"
+        },
+        {
+          "text": "I need a warm jacket for cold winter evenings.",
+          "translation": "Preciso de uma jaqueta quente para as noites frias de inverno.",
+          "domain": "weather",
+          "cefr": "A2"
+        },
+        {
+          "text": "The night air is cold, so please close the window.",
+          "translation": "O ar da noite está frio, então por favor feche a janela.",
+          "domain": "weather",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "happy",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "My sister felt happy after her morning walk with friends.",
+          "translation": "Minha irmã ficou feliz depois da caminhada matinal com os amigos.",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "We were happy to have dinner together at home.",
+          "translation": "Ficamos felizes por jantar juntos em casa.",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "The children looked happy playing in the park yesterday.",
+          "translation": "As crianças pareciam felizes brincando no parque ontem.",
+          "domain": "social",
+          "cefr": "A2"
+        },
+        {
+          "text": "She is happy with her new schedule at work.",
+          "translation": "Ela está feliz com o novo horário no trabalho.",
+          "domain": "social",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "sad",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "My brother felt sad when his friend moved away.",
+          "translation": "Meu irmão ficou triste quando o amigo dele se mudou.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "She was sad because nobody came to her party.",
+          "translation": "Ela ficou triste porque ninguém veio à festa dela.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "The children were sad to leave the park in the evening.",
+          "translation": "As crianças ficaram tristes ao sair do parque à noite.",
+          "domain": "social",
+          "cefr": "A1"
+        },
+        {
+          "text": "He looked sad after saying goodbye to his grandparents.",
+          "translation": "Ele pareceu triste depois de se despedir dos avós.",
+          "domain": "social",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "easy",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "This English exercise is easy for beginners.",
+          "translation": "Este exercício de inglês é fácil para iniciantes.",
+          "domain": "education",
+          "cefr": "A1"
+        },
+        {
+          "text": "The new bus app is easy to use every day.",
+          "translation": "O novo aplicativo de ônibus é fácil de usar todos os dias.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "I found an easy recipe for chicken soup online.",
+          "translation": "Encontrei uma receita fácil de sopa de frango na internet.",
+          "domain": "food",
+          "cefr": "A1"
+        },
+        {
+          "text": "It is easy to walk to the supermarket from here.",
+          "translation": "É fácil ir a pé ao supermercado a partir daqui.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "hard",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "The old sofa in the living room is too hard.",
+          "translation": "O sofá velho da sala é duro demais.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "My new shoes are hard and hurt my feet.",
+          "translation": "Meus sapatos novos são duros e machucam meus pés.",
+          "domain": "shopping",
+          "cefr": "A2"
+        },
+        {
+          "text": "This bread became hard after two days on the counter.",
+          "translation": "Este pão ficou duro depois de dois dias na bancada.",
+          "domain": "food",
+          "cefr": "A2"
+        },
+        {
+          "text": "We had a hard English test last Friday.",
+          "translation": "Tivemos uma prova difícil de inglês na última sexta-feira.",
+          "domain": "education",
+          "cefr": "B1"
+        }
+      ]
+    },
+    {
+      "word": "clean",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "I put clean towels in the small bathroom.",
+          "translation": "Coloquei toalhas limpas no banheiro pequeno.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "This clean shirt is perfect for work tomorrow.",
+          "translation": "Esta camisa limpa é perfeita para o trabalho de amanhã.",
+          "domain": "work",
+          "cefr": "A2"
+        },
+        {
+          "text": "Please keep the kitchen table clean after dinner.",
+          "translation": "Por favor, mantenha a mesa da cozinha limpa depois do jantar.",
+          "domain": "home",
+          "cefr": "A2"
+        },
+        {
+          "text": "Her apartment is always clean and very bright.",
+          "translation": "O apartamento dela está sempre limpo e muito claro.",
+          "domain": "home",
+          "cefr": "A2"
+        }
+      ]
+    },
+    {
+      "word": "dirty",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "My shoes are dirty after walking in the garden.",
+          "translation": "Meus sapatos estão sujos depois de caminhar no jardim.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "The kitchen floor is dirty and needs cleaning today.",
+          "translation": "O chão da cozinha está sujo e precisa ser limpo hoje.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "Please don't put dirty clothes on the bed.",
+          "translation": "Por favor, não coloque roupas sujas na cama.",
+          "domain": "home",
+          "cefr": "A1"
+        },
+        {
+          "text": "I washed the dirty dishes after dinner with my sister.",
+          "translation": "Lavei a louça suja depois do jantar com minha irmã.",
+          "domain": "home",
+          "cefr": "A1"
+        }
+      ]
+    },
+    {
+      "word": "beautiful",
+      "part_of_speech": "adjective",
+      "sentences": [
+        {
+          "text": "We took a beautiful walk in the park this morning.",
+          "translation": "Fizemos uma linda caminhada no parque esta manhã.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "She has a beautiful garden behind her small house.",
+          "translation": "Ela tem um jardim lindo atrás da casa pequena.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        },
+        {
+          "text": "The sunset over the lake was beautiful and calm.",
+          "translation": "O pôr do sol sobre o lago estava lindo e calmo.",
+          "domain": "daily_life",
+          "cefr": "A2"
+        },
+        {
+          "text": "They chose beautiful flowers for the kitchen table.",
+          "translation": "Eles escolheram flores lindas para a mesa da cozinha.",
+          "domain": "daily_life",
+          "cefr": "A1"
+        }
+      ]
+    }
+  ]
+}

@@ -127,13 +127,14 @@ export class AudioService {
     }
   }
 
-  async playFromUrl(url: string): Promise<void> {
+  async playFromUrl(url: string, playbackRate: number = 1): Promise<void> {
     try {
       if (this.audioCache.has(url)) {
         const cachedAudio = this.audioCache.get(url)!;
         this.stopCurrentAudio();
         this.currentAudio = cachedAudio;
         cachedAudio.currentTime = 0;
+        cachedAudio.playbackRate = playbackRate;
         this.attachLifecycleListeners(cachedAudio);
         await cachedAudio.play();
         return;
@@ -143,6 +144,7 @@ export class AudioService {
 
       const resolved = resolveBrowserUrl(url);
       const audio = new Audio(resolved);
+      audio.playbackRate = playbackRate;
       this.attachLifecycleListeners(audio);
       this.currentAudio = audio;
 
@@ -169,7 +171,8 @@ export class AudioService {
   async playFromUrlAndWaitEnded(
     url: string,
     timeoutMs: number = 60000,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    playbackRate: number = 1,
   ): Promise<void> {
     if (signal?.aborted) {
       return;
@@ -180,6 +183,7 @@ export class AudioService {
     const cachedAudio = this.audioCache.get(url);
     const audio = cachedAudio ?? new Audio(resolveBrowserUrl(url));
     audio.currentTime = 0;
+    audio.playbackRate = playbackRate;
     this.attachLifecycleListeners(audio);
     this.currentAudio = audio;
 

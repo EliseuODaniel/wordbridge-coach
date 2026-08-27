@@ -191,7 +191,8 @@ class CardSelectionService:
         user_id: str,
         word: Word,
         sentence: Optional[Sentence],
-        is_new: bool
+        is_new: bool,
+        scheduler_card=None,
     ) -> Dict[str, Any]:
         """Build card context dictionary for API response
 
@@ -210,6 +211,7 @@ class CardSelectionService:
             word=word,
             sentence=sentence,
             is_new=is_new,
+            scheduler_card=scheduler_card,
         )
 
     def _get_user_mode(self, user_id: str) -> str:

@@ -244,7 +244,7 @@ class OpenCodeLLMProvider(LLMProvider):
             ):
                 yield token
 
-    async def _request_structured_output(
+    async def request_structured_output(
         self,
         *,
         messages: list[dict[str, str]],
@@ -307,7 +307,7 @@ class OpenCodeLLMProvider(LLMProvider):
         student_profile: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            payload = await self._request_structured_output(
+            payload = await self.request_structured_output(
                 messages=build_micro_eval_messages(
                     context=context,
                     lesson_frame=lesson_frame,
@@ -333,7 +333,7 @@ class OpenCodeLLMProvider(LLMProvider):
         student_profile: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            return await self._request_structured_output(
+            return await self.request_structured_output(
                 messages=build_autocomplete_messages(
                     context=context,
                     lesson_frame=lesson_frame,
@@ -358,7 +358,7 @@ class OpenCodeLLMProvider(LLMProvider):
         student_profile: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            return await self._request_structured_output(
+            return await self.request_structured_output(
                 messages=build_teacher_analysis_messages(
                     user_message=user_message,
                     context=context,

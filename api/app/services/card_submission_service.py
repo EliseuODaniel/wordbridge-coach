@@ -1,5 +1,7 @@
 """Orchestration for card answer submission."""
 
+from types import SimpleNamespace
+
 from fastapi import HTTPException, status
 
 from app.schemas.card import AnswerRequest, AnswerResponse
@@ -59,6 +61,36 @@ def get_validated_card_or_404(db, card_id: str):
     return card
 
 
+def resolve_presented_card(db, scheduler_card, sentence_id):
+    """Bind a displayed variant to the same word without changing scheduler identity."""
+    if sentence_id is None or str(sentence_id) == str(scheduler_card.sentence.id):
+        return scheduler_card
+
+    from app.models import Sentence
+
+    sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
+    if not sentence or sentence.word_id != scheduler_card.sentence.word_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "Sentence variant does not belong to the scheduled word",
+                "message": "Reload the practice item before submitting again",
+            },
+        )
+
+    content_validation = validate_cloze_content(sentence, sentence.word)
+    if not content_validation.valid:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "Content failed pedagogical validation",
+                "issues": list(content_validation.issues),
+            },
+        )
+
+    return SimpleNamespace(id=scheduler_card.id, sentence=sentence)
+
+
 def evaluate_answer_submission(card, answer_data: AnswerRequest) -> dict:
     """Validate the answer and compute the SM-2 quality payload."""
     correct_answer = card.sentence.word.text
@@ -113,8 +145,9 @@ def calculate_sm2_submission(user_card_state, quality: int) -> dict:
 
 def submit_card_answer(db, *, card_id: str, answer_data: AnswerRequest, user_id=None) -> AnswerResponse:
     """Run the full answer submission workflow and return the stable API response."""
-    card = get_validated_card_or_404(db, card_id)
-    evaluation = evaluate_answer_submission(card, answer_data)
+    scheduler_card = get_validated_card_or_404(db, card_id)
+    presented_card = resolve_presented_card(db, scheduler_card, answer_data.sentence_id)
+    evaluation = evaluate_answer_submission(presented_card, answer_data)
     resolved_user_id = resolve_request_user_id(db, user_id)
     user_card_state = get_or_create_user_card_state(db, resolved_user_id, card_id)
     sm2_payload = calculate_sm2_submission(user_card_state, evaluation["quality"])
@@ -142,7 +175,7 @@ def submit_card_answer(db, *, card_id: str, answer_data: AnswerRequest, user_id=
     record_card_observation(
         db,
         user_id=resolved_user_id,
-        card=card,
+        card=presented_card,
         answer_data=answer_data,
         was_correct=evaluation["is_correct"],
     )
@@ -156,7 +189,7 @@ def submit_card_answer(db, *, card_id: str, answer_data: AnswerRequest, user_id=
         db,
         user_id=resolved_user_id,
         card_id=card_id,
-        word_id=str(card.sentence.word_id),
+        word_id=str(presented_card.sentence.word_id),
         sentence_id=evaluation["sentence_id"],
         user_card_state=user_card_state,
         is_correct=evaluation["is_correct"],
@@ -174,7 +207,7 @@ def submit_card_answer(db, *, card_id: str, answer_data: AnswerRequest, user_id=
     competency = build_card_competency_context(
         db,
         user_id=resolved_user_id,
-        card=card,
+        card=presented_card,
     )
 
     return build_answer_response(

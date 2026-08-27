@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.production
+.env.bak
 
 # Audio cache (generated files)
 audio/
@@ -83,6 +84,9 @@ tts_models/
 llm_models/*.gguf
 llm_models/model.gguf
 !llm_models/.gitkeep
+
+# Local ASR models (downloaded by scripts/setup_whisper_model.sh)
+asr_models/
 
 # Frontend build
 frontend/dist/

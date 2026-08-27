@@ -6,8 +6,16 @@ from dataclasses import dataclass
 import re
 
 
-KNOWN_QUALITY_STATUSES = {"approved", "literary", "unreviewed", "needs_review", "rejected"}
-DELIVERABLE_QUALITY_STATUSES = {"approved", "literary"}
+KNOWN_QUALITY_STATUSES = {
+    "approved",
+    "validated",
+    "literary",
+    "unreviewed",
+    "needs_review",
+    "rejected",
+}
+DELIVERABLE_QUALITY_STATUSES = frozenset({"approved", "validated", "literary"})
+DELIVERABLE_QUALITY_STATUS_VALUES = tuple(sorted(DELIVERABLE_QUALITY_STATUSES))
 _WORD_RE = re.compile(r"[A-Za-zÀ-ÿ']+")
 
 

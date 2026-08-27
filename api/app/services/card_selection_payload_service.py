@@ -4,18 +4,37 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from app.models import Card, Deck
+from app.models import Card, Deck, Sentence
 from app.services.lingvist_payload_service import get_user_target_language_code
-from app.services.content_quality_service import cloze_gap_bounds
+from app.services.content_quality_service import (
+    DELIVERABLE_QUALITY_STATUS_VALUES,
+    cloze_gap_bounds,
+)
 
 
 def ensure_active_card_for_sentence(db, sentence, word):
-    """Load or create the active card backing a selected sentence."""
+    """Resolve one scheduler card per word while allowing sentence rotation."""
     card = db.query(Card).filter(
         Card.sentence_id == sentence.id,
         Card.is_active == True,
     ).first()
 
+    if card:
+        return card
+
+    # Scheduling belongs to the vocabulary item; the displayed sentence is a
+    # presentation variant tracked separately in ReviewEvent.sentence_id.
+    card = (
+        db.query(Card)
+        .join(Sentence, Card.sentence_id == Sentence.id)
+        .filter(
+            Sentence.word_id == word.id,
+            Sentence.quality_status.in_(DELIVERABLE_QUALITY_STATUS_VALUES),
+            Card.is_active == True,
+        )
+        .order_by(Card.created_at.asc(), Card.id.asc())
+        .first()
+    )
     if card:
         return card
 
@@ -52,9 +71,14 @@ def ensure_active_card_for_sentence(db, sentence, word):
     return card
 
 
-def build_card_context_payload(db, user_id: str, word, sentence, is_new: bool):
+def build_card_context_payload(db, user_id: str, word, sentence, is_new: bool, scheduler_card=None):
     """Build the stable card context dict used by selection flows."""
-    card = ensure_active_card_for_sentence(db, sentence, word)
+    if (
+        scheduler_card is not None
+        and scheduler_card.sentence.word_id != word.id
+    ):
+        raise ValueError("Scheduler card and presentation sentence must belong to the same word")
+    card = scheduler_card or ensure_active_card_for_sentence(db, sentence, word)
     gap_start, gap_end = cloze_gap_bounds(sentence)
     lang_code = get_user_target_language_code(db, user_id)
     audio_word_url, audio_sentence_url = build_audio_urls(card.id, word.text or "", sentence.text or "", lang_code)

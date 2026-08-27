@@ -1,5 +1,39 @@
 # Testing
 
+## Fala local (ASR + TTS)
+
+Contratos determinísticos da borda de upload, transporte e comparação honesta:
+
+```bash
+cd api
+PYTHONPATH=. .venv/bin/python -m pytest -q \
+  tests/test_speech_assessment_service.py \
+  tests/test_speech_endpoint.py
+```
+
+Validação de configuração e runtime opcional:
+
+```bash
+./scripts/setup_whisper_model.sh
+docker compose --profile speech config --quiet
+docker compose --profile speech up -d asr api
+curl -fsS http://localhost:8000/api/v1/speech/capabilities
+docker stats --no-stream wordbridge-coach-asr-1
+```
+
+O gate E2E usa `MediaRecorder` e respostas ASR simulados para provar consentimento,
+replay e feedback sem depender do microfone ou da acústica da máquina de CI:
+
+```bash
+cd tests/e2e
+CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test \
+  tests/speaking-lab.spec.ts --project=chromium
+```
+
+Uma aceitação real deve usar uma gravação consentida ou áudio-modelo temporário,
+confirmar `stored=false` e apagar a fixture depois. O resultado esperado é a
+transcrição e o alinhamento; não use este gate como validação fonética humana.
+
 ## Núcleo pedagógico e scheduler sombra
 
 Suíte focal:
@@ -16,6 +50,33 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -q \
   tests/test_lingvist_payload_service.py \
   tests/test_vocabulary_progression.py
 ```
+
+Validação focal do catálogo cotidiano e de sua ingestão:
+
+```bash
+cd api
+PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test \
+  .venv/bin/python -m pytest -q \
+  tests/test_everyday_content.py \
+  tests/test_curated_content_seed_service.py \
+  tests/test_content_quality_service.py \
+  tests/test_vocabulary_progression.py
+```
+
+Regenerar o artefato é uma operação editorial opt-in que envia apenas os termos e candidatos textuais ao OpenCode. Ela requer o provider e o segredo já configurados no container, usa checkpoints e sobrescreve o catálogo versionado; portanto, revise o diff completo antes de aceitar uma nova versão:
+
+```bash
+docker compose exec -T api python -u scripts/generate_everyday_content.py --batch-size 3
+docker compose exec -T api python scripts/seed_curated_content.py
+```
+
+Baseline validado para `everyday-en-v2` em 2026-08-24:
+
+- catálogo: 68 palavras, 272 frases, zero issues determinísticas e zero pares de moldes com similaridade Jaccard maior ou igual a 0,72
+- seed local: primeira execução criou 272 frases e 56 cards; segunda execução criou `0/0`; os 12 cards contemporâneos v1 completam um único scheduler card para cada uma das 68 palavras
+- backend completo: `311 passed`
+- frontend: lint e build passaram
+- Playwright focal `lingvist-session.spec.ts`: `3 passed`, incluindo `sentence_id` no submit da variante exibida
 
 Validação de migrations em banco descartável:
 

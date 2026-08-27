@@ -1,10 +1,12 @@
 # Project Status
 
-Data de referência: 2026-08-24
+Data de referência: 2026-08-27
 
 ## Resumo executivo
 
-Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. Após um acerto, a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
+Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. A pista visual segue a hierarquia do Lingvist: informação gramatical e um bloco de tradução ficam imediatamente abaixo da frase. Em `Aprendendo`/`Reaprendendo`, a tradução da palavra e da frase vem aberta e já conta como apoio; em `Revisando`/`Consolidando`, começa recolhida e só entra na telemetria quando exposta. Após um acerto, a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
+
+O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre os 68 termos ingleses locais com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição; em seguida, validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
 
 O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
 
@@ -14,6 +16,29 @@ e escrito de forma atômica e os headers distinguem corretamente `MISS` de `HIT`
 82M foi exercitado com o pacote oficial em CPU, mas não substituiu Piper porque elevou
 fortemente memória e latência no corpus curto multilíngue.
 
+Em 2026-08-27 foi entregue a primeira fatia do **Laboratório de fala**. O aluno
+pode ouvir uma frase cotidiana em velocidade normal ou reduzida, gravar, reproduzir
+e, por ação explícita, comparar o que disse com a transcrição do Whisper `base`
+multilíngue. O retorno se chama “clareza reconhecida” e mostra palavras reconhecidas,
+ausentes ou diferentes; não alega medir sotaque, fonemas, ritmo ou prosódia. O mesmo
+ASR oferece ditado revisável no Chat Coach, cujas respostas persistidas agora podem
+ser ouvidas pelo Piper no idioma-alvo.
+
+O perfil Compose `speech` é opcional e isolado: o contêiner não publica porta, não
+tem rede externa, roda sem privilégios e com filesystem somente leitura; somente o
+modelo verificado de ~148 MB é montado. A API limita cada gravação a 8 MiB/30 s,
+processa uma por vez e não persiste áudio nem transcrição. No hardware local, o ASR
+ocupou ~186 MiB em repouso. Uma prova real Piper → WAV → API → whisper.cpp reconheceu
+corretamente as 8 palavras de “I take the bus to work every morning.”
+
+A validação dessa fatia passou em `npm run check`, 8 testes backend focais e 2
+cenários Chromium novos (laboratório e ditado revisável). A conversão WebM real,
+enviada pelo Nginx final, também reconheceu corretamente as 6 palavras de “Could
+you open the window please?”. Navegação e Chat passaram com provider mock; na
+rodada externa, 3 cenários passaram e um contrato antigo de segunda sugestão
+fantasma falhou porque o OpenCode não a retornou em três tentativas, embora turno,
+resposta e análise tivessem sido entregues.
+
 Na validação externa de 2026-08-24, a chave autorizada listou os catálogos Zen/Go. O Muse gratuito passou geração, streaming e JSON Schema. Entre alternativas gratuitas, Ox respondeu bem e mais rápido no cenário curto, mas ignorou o schema; Nemotron foi lento, Hy3 consumiu saída em raciocínio, MiMo retornou `429` e o Muse Go retornou `403` por exigir opt-in do workspace. Como o Contributor Free permite uso de prompts e respostas no treinamento da Meta, o modo permanece explicitamente opt-in e não deve receber dados sensíveis; o modal mostra essa diferença de privacidade por modelo.
 
 Em 2026-08-14, o frontend também recebeu uma refatoração visual responsiva e compacta: shell único para os três modos, hierarquia tipográfica consistente, navegação por modo dentro da sessão, painéis de contexto condensados e explicações secundárias em tooltips acessíveis. No Chat Coach, a conversa passou a usar uma largura editorial controlada e o feedback mostra primeiro apenas a orientação acionável; correções completas, memória pedagógica, métricas e foco da aula ficam em seções recolhíveis. A entrada agora usa perfis progressivamente carregados e organiza modo, perfil e criação sem bloquear a primeira pintura pelas estatísticas.
@@ -22,7 +47,7 @@ Na mesma rodada, o runtime de LLM foi auditado e comparado no hardware real. Qwe
 
 O caminho crítico do Chat Coach preserva o aprendizado da telemetria que encontrou microavaliações de 10–14 segundos por tecla no runtime local. Com OpenCode, o Spark voltou à análise durante a digitação sem recriar a fila: o frontend aplica debounce e backpressure latest-only, a API cacheia o resultado multidimensional e o autocomplete reutiliza a sugestão da mesma chamada. Ao enviar, o frontend descarta timers pendentes e a API cancela qualquer análise de rascunho ainda em voo, dando prioridade ao turno do aluno. A API confirma a persistência com `user_message_accepted` antes do streaming, e o Spark também produz a análise rica pós-turno. LanguageTool ficou complementar e opt-in.
 
-A validação mais recente executou `303` testes backend. Lint e build do frontend passaram, assim como `docker compose config --quiet`, reconstrução do stack e os `31` cenários Playwright Chromium. O E2E cobre a pausa do avanço contextual, o catálogo Muse/Ox e exige mensagem persistida, resposta não vazia e `teacher_analysis` visível, evitando o falso positivo anterior que confundia texto do editor com mensagem entregue.
+A validação da fatia de variedade executou `311` testes backend; lint e build do frontend passaram, o seed foi idempotente no banco local e os `3` cenários Playwright focais da Prática contextual passaram, incluindo o vínculo explícito da frase exibida no submit. O baseline completo anterior de `31` cenários Chromium continua válido, mas não foi integralmente repetido nesta fatia proporcional. O E2E cobre a pausa do avanço contextual, o catálogo Muse/Ox e exige mensagem persistida, resposta não vazia e `teacher_analysis` visível, evitando o falso positivo anterior que confundia texto do editor com mensagem entregue.
 
 Em 2026-08-14, a aplicação recebeu um núcleo de aprendizagem baseado em evidência sem remover os módulos existentes. Spec4 e Lingvist agora compartilham competência explícita, contexto de conteúdo e observações normalizadas; Chat Coach mantém a memória longitudinal e deixou de apresentar uma estimativa de nível derivada apenas de rank como certificação. SM-2 segue produtivo e FSRS 6 opera em sombra até existir calibração longitudinal real.
 

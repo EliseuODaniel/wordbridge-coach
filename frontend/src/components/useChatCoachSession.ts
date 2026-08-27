@@ -128,6 +128,7 @@ interface UseChatCoachSessionResult {
   handleJumpToLatest: () => void;
   handleKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   handleSendMessage: () => void;
+  handleTranscribedDraft: (transcript: string) => void;
   openSettings: () => void;
   openHistory: () => void;
   closeHistory: () => void;
@@ -471,15 +472,13 @@ export const useChatCoachSession = (
     await initNewConversation();
   }, [initNewConversation]);
 
-  const handleDraftChange = useCallback((event: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newText = event.target.value;
+  const updateDraft = useCallback((newText: string, cursorPosition: number) => {
     setDraftText(newText);
 
     if (isShowingLastFeedback && newText.length > 0) {
       clearLastFeedbackSnapshot();
     }
 
-    const cursorPosition = event.target.selectionStart;
     const scheduledEpoch = conversationEpochRef.current;
     const scheduledConversationId = activeConversationIdRef.current;
     const scheduledWs = chatWsRef.current;
@@ -516,6 +515,20 @@ export const useChatCoachSession = (
     clearLastFeedbackSnapshot,
     isShowingLastFeedback,
   ]);
+
+  const handleDraftChange = useCallback((event: React.ChangeEvent<HTMLTextAreaElement>) => {
+    updateDraft(event.target.value, event.target.selectionStart);
+  }, [updateDraft]);
+
+  const handleTranscribedDraft = useCallback((transcript: string) => {
+    const cleanTranscript = transcript.trim();
+    if (!cleanTranscript) return;
+    const newText = draftText.trimEnd()
+      ? `${draftText.trimEnd()} ${cleanTranscript}`
+      : cleanTranscript;
+    updateDraft(newText, newText.length);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [draftText, updateDraft]);
 
   const handleSendMessage = useCallback(() => {
     const trimmedText = draftText.trim();
@@ -623,6 +636,7 @@ export const useChatCoachSession = (
     handleJumpToLatest,
     handleKeyDown,
     handleSendMessage,
+    handleTranscribedDraft,
     openSettings: () => setIsSettingsOpen(true),
     openHistory: () => setIsHistoryOpen(true),
     closeHistory: () => setIsHistoryOpen(false),

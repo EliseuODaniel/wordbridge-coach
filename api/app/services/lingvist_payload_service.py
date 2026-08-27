@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from types import SimpleNamespace
 from typing import Optional
 from urllib.parse import quote
 
@@ -174,7 +175,11 @@ def build_lingvist_card_response(
     lang_code = get_user_target_language_code(db, user_id)
     audio_word_url, audio_sentence_url = build_relative_audio_urls(card, word, sentence, lang_code)
     learning_context = load_cross_mode_learning_context(db, user_id, mode="lingvist")
-    competency = build_card_competency_context(db, user_id=user_id, card=card)
+    competency = build_card_competency_context(
+        db,
+        user_id=user_id,
+        card=SimpleNamespace(id=card.id, sentence=sentence),
+    )
     validation = validate_cloze_content(sentence, word)
     gap_start, gap_end = cloze_gap_bounds(sentence)
     item_content_context = {

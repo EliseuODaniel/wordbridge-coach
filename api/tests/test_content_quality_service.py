@@ -30,3 +30,17 @@ def test_unreviewed_content_and_stale_gap_offsets_are_not_deliverable():
     assert result.valid is False
     assert "content_not_reviewed" in result.issues
     assert "gap_offsets_mismatch" in result.issues
+
+
+def test_ai_authored_content_requires_validated_status_before_delivery():
+    result = validate_cloze_content(
+        SimpleNamespace(
+            text="I left my ___ on the kitchen table.",
+            quality_status="validated",
+            gap_start=10,
+            gap_end=13,
+        ),
+        SimpleNamespace(text="phone"),
+    )
+
+    assert result.valid is True

@@ -4,15 +4,11 @@ import React from 'react';
 
 interface HintPanelProps {
   correctAnswer: string;
-  wordTranslationPt?: string | null;
-  sentenceTranslationPt?: string | null;
   hintLevel: number; // 0-6 based on mistakes/time
 }
 
 const HintPanel: React.FC<HintPanelProps> = ({
   correctAnswer,
-  wordTranslationPt,
-  sentenceTranslationPt,
   hintLevel,
 }) => {
   if (hintLevel === 0) {
@@ -45,16 +41,10 @@ const HintPanel: React.FC<HintPanelProps> = ({
     .join(' ');
   const showRevealedLetters = shouldShow(3);
 
-  // Level 4: Word Translation (or "Tradução indisponível")
-  const showWordTranslation = shouldShow(4);
-
-  // Level 5: Sentence Translation (or "Tradução indisponível")
-  const showSentenceTranslation = shouldShow(5);
-
   // Level 6: Complete Answer (final hint)
   const showCompleteAnswer = shouldShow(6);
 
-  if (!showLengthMask && !showFirstLetter && !showRevealedLetters && !showWordTranslation && !showSentenceTranslation && !showCompleteAnswer) {
+  if (!showLengthMask && !showFirstLetter && !showRevealedLetters && !showCompleteAnswer) {
     return null;
   }
 
@@ -86,20 +76,6 @@ const HintPanel: React.FC<HintPanelProps> = ({
         <div className="rounded-xl border border-violet-400/15 bg-violet-400/[0.06] px-3 py-2">
           <div className="text-[10px] text-violet-200/70">Revelação</div>
           <div className="font-mono text-xs tracking-widest text-gray-200">{revealedLetters}</div>
-        </div>
-      )}
-
-      {showWordTranslation && (
-        <div className="max-w-48 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.06] px-3 py-2">
-          <div className="text-[10px] text-cyan-200/70">Palavra em português</div>
-          <div className="line-clamp-2 break-words text-xs leading-5 text-gray-200">{wordTranslationPt || <span className="italic text-gray-500">Indisponível</span>}</div>
-        </div>
-      )}
-
-      {showSentenceTranslation && (
-        <div className="max-w-72 rounded-xl border border-orange-400/15 bg-orange-400/[0.06] px-3 py-2">
-          <div className="text-[10px] text-orange-200/70">Frase em português</div>
-          <div className="line-clamp-2 break-words text-xs leading-5 text-gray-200">{sentenceTranslationPt || <span className="italic text-gray-500">Indisponível</span>}</div>
         </div>
       )}
 

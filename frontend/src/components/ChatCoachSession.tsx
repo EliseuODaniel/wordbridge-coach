@@ -30,6 +30,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
     handleJumpToLatest,
     handleKeyDown,
     handleSendMessage,
+    handleTranscribedDraft,
     intent,
     isLoading,
     isSettingsOpen,
@@ -125,6 +126,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
               showJumpToLatest={showJumpToLatest}
               messageListRef={messageListRef}
               onJumpToLatest={handleJumpToLatest}
+              language={typeof studentProfile?.target_language_code === 'string' ? studentProfile.target_language_code : 'en'}
             />
 
             <details className="mx-3 mb-2 rounded-xl border border-white/[0.07] bg-gray-800/80 lg:hidden" open={issues.length > 0 || Boolean(teacherAnalysis)}>
@@ -150,6 +152,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
               onDraftChange={handleDraftChange}
               onKeyDown={handleKeyDown}
               onSendMessage={handleSendMessage}
+              onVoiceTranscript={handleTranscribedDraft}
             />
           </div>
 

@@ -2483,3 +2483,103 @@ frases curtas do produto antes de aumentar a imagem e o consumo local.
   ~`142 MiB`; no Compose, supervisor, watcher e voz somaram ~`160–180 MiB`
 - o browser Chromium reproduziu o WAV real pelo proxy até `ended` (`2,15 s` de
   duração no cenário); nenhum texto é enviado à rede
+
+## 2026-08-24 - Gerar variedade cotidiana offline e servir somente o catálogo validado
+
+Status: aceito
+
+### Contexto
+
+O banco local continha 300 frases legadas `needs_review`, mas elas eram variações de poucos moldes: `I like this ___.` e `My ___ is new.`, por exemplo, apareciam 33 vezes cada. Como o runtime entrega somente conteúdo revisado, apenas 12 termos tinham uma frase elegível. Trocar essas frases uma única vez atrasaria a memorização do cartão, mas não resolveria a falta de variedade ao longo das revisões.
+
+### Decisão
+
+- manter a geração fora da sessão e persistir o resultado em um artefato versionado
+- gerar quatro frases por cada um dos 68 termos ingleses locais com Muse Spark 1.2 Contributor Free
+- fazer uma chamada de autoria e outra de edição independente por lote, com saída estruturada e retries limitados
+- exigir localmente cobertura exata, classe gramatical, uma ocorrência do alvo, 5–16 palavras, tradução pt-BR, pontuação e moldes únicos
+- marcar o resultado como `validated` e `generated`, distinguindo validação automatizada de aprovação humana
+- reutilizar a seleção existente por frases não vistas/menos recentemente usadas; não fazer chamadas de LLM durante a prática
+- manter um único card de scheduler por palavra e transportar a variante exibida em `sentence_id`, validando no submit que ambos pertencem ao mesmo termo
+- restringir o payload remoto a metadados dos termos e candidatos textuais, sem dados do aluno, ferramentas, anexos, caminhos ou arquivos
+
+### Evidência e impacto
+
+- o catálogo `everyday-en-v2` contém 272 frases distintas e quatro contextos por termo
+- o seed é idempotente, cria no máximo um card de scheduler por termo e mantém as demais frases como variantes, preservando o progresso SRS ao trocar o contexto
+- a sessão ganha variedade sem latência de inferência, sem falha remota e sem transformar o tutor em agente com acesso ao computador
+- uma futura revisão humana pode promover itens específicos para `approved`; até lá, a UI os identifica honestamente como validados automaticamente
+
+## 2026-08-25 - Usar a tradução como pista contextual sob a frase
+
+Status: aceito
+
+### Contexto
+
+O Lingvist apresenta uma frase cloze, informação gramatical e a tradução que orienta
+qual sentido deve ser produzido. No WordBridge, as traduções estavam isoladas na
+barra lateral, longe do input, e a hierarquia visual não deixava claro que elas eram
+apoio ao significado da resposta.
+
+### Decisão
+
+- colocar a informação gramatical e um bloco expansível de traduções imediatamente abaixo da frase
+- abrir palavra e frase automaticamente em `Aprendendo` e `Reaprendendo`
+- manter o bloco recolhido em `Revisando` e `Consolidando`, abrindo-o por ação explícita ou pela progressão de pistas
+- registrar `word_translation` e `sentence_translation` sempre que o conteúdo for exposto, preservando a distinção entre prática apoiada e recuperação independente
+- manter os detalhes de competência e conteúdo na barra lateral, sem duplicar as traduções em dois lugares
+
+### Evidência e impacto
+
+- o guia oficial do Lingvist descreve a tarefa como traduzir a palavra mostrada abaixo do cartão para completar a frase; o fluxo oficial também documenta pistas e informação gramatical contextual
+- o padrão aproxima o significado da ação sem copiar a identidade visual do produto de referência
+- o comportamento adaptativo do WordBridge permanece mais conservador nas fases de revisão e continua auditável pelo scheduler
+
+## 2026-08-27 - Introduzir fala local como transcrição honesta, não como nota de pronúncia
+
+Status: aceito
+
+### Contexto
+
+A prática anterior gravava e reproduzia a voz somente no navegador. Isso protegia
+a privacidade, mas não ajudava o aluno a perceber quais trechos ficaram inteligíveis
+nem permitia conversar por voz. O relatório SOTA também pedia progresso multimodal
+real em escuta e fala. Ao mesmo tempo, ASR geral e avaliação de pronúncia não são o
+mesmo instrumento: uma transcrição correta não prova fonemas, tonicidade, ritmo ou
+prosódia corretos.
+
+Foram comparados `whisper.cpp`, `faster-whisper`, alinhamento forçado e serviços
+especializados. `whisper.cpp` foi escolhido para a primeira fatia por ter servidor
+HTTP e imagem oficiais, operar offline em CPU e exigir apenas um modelo pequeno. O
+modelo `base` multilíngue atende os quatro idiomas já expostos pela aplicação. Azure
+Pronunciation Assessment e Speechace oferecem granularidade fonética/prosódica, mas
+introduzem nuvem, custo e uma política de dados separada; Montreal Forced Aligner é
+útil para alinhamento de corpus, não substitui um avaliador interativo calibrado.
+
+### Decisão
+
+- criar um Laboratório de fala com escuta normal/lenta, shadowing, gravação, replay e comparação de transcrição
+- reutilizar frases cotidianas aprovadas sem registrar uma revisão SRS apenas por exibi-las no laboratório
+- executar `whisper.cpp` no perfil opcional `speech`, sem porta pública nem rede externa, sem privilégios e com somente o modelo montado como leitura
+- aceitar áudio apenas após ação explícita, limitar MIME, 8 MiB, 30 segundos, timeout e uma inferência concorrente; não persistir áudio ou transcrição
+- chamar o retorno de `recognition_clarity` e expor palavras reconhecidas, diferentes e ausentes, sem pontuação numérica de pronúncia
+- permitir ditado no Chat Coach, mas inserir a transcrição no rascunho para revisão humana antes do envio
+- permitir reprodução das respostas persistidas do coach pelo Piper no idioma-alvo
+- manter o perfil `speech` desligado em qualquer implantação não local até existir autenticação e autorização por usuário
+
+### Evidência e impacto
+
+- o modelo baixado tem checksum fixo e ~148 MB; o contêiner ocupou ~186 MiB em repouso no hardware de referência
+- a prova Piper → WAV → API → `whisper.cpp` reconheceu as oito palavras de “I take the bus to work every morning.” e retornou `stored=false`
+- a fronteira antiga “sem upload” passa a ser “sem nuvem e sem retenção”: os bytes saem da memória do browser apenas para a API/ASR locais, por consentimento explícito
+- a UI continua útil sem o perfil `speech`: escuta, gravação e replay permanecem disponíveis; somente comparação e ditado ficam indisponíveis
+- avaliação fonética/prosódica fica condicionada a dataset consentido, rubrica humana, calibração e provider opt-in próprio
+
+### Fontes primárias consultadas
+
+- [whisper.cpp: servidor HTTP, Docker e formatos](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server)
+- [faster-whisper: execução CPU INT8 e timestamps](https://github.com/SYSTRAN/faster-whisper)
+- [Azure Pronunciation Assessment](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-pronunciation-assessment)
+- [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io/en/latest/user_guide/index.html)
+- [ACL 2024: fine-grained automatic pronunciation assessment](https://aclanthology.org/2024.acl-long.95/)
+- [ELSA: feedback especializado de sons, tonicidade e entonação](https://elsaspeak.com/en/faqs/how-does-elsas-pronunciation-feedback-work)

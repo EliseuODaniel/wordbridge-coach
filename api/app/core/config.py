@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     TTS_SERVICE_URL: str = "http://localhost:8001"
     AUDIO_CACHE_PATH: str = "./audio"
 
+    # Local speech-to-text (optional Docker profile)
+    SPEECH_ASR_URL: str = "http://asr:8080"
+    SPEECH_ASR_TIMEOUT_S: int = Field(default=45, gt=0, le=120)
+    SPEECH_ASR_HEALTH_TIMEOUT_S: float = Field(default=1.5, gt=0, le=10)
+    SPEECH_ASR_MAX_BYTES: int = Field(default=8_388_608, ge=1024, le=25_165_824)
+    SPEECH_ASR_MAX_DURATION_S: int = Field(default=30, ge=5, le=120)
+    SPEECH_ASR_MAX_CONCURRENT: int = Field(default=1, ge=1, le=4)
+
     # Chat Coach providers and transport
     CHAT_LLM_PROVIDER: str = "mock"
     CHAT_LLM_BASE_URL: str | None = None

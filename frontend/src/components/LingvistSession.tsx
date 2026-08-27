@@ -5,7 +5,6 @@ import { strings } from '../content/strings';
 import InlineGapInput from './InlineGapInput';
 import HintPanel from './HintPanel';
 import LearningContextPanel from './LearningContextPanel';
-import { isTranslationAvailable } from './lingvistSessionHelpers';
 import { useLingvistSession } from './useLingvistSession';
 import SpeakingPractice from './SpeakingPractice';
 import CompetencyPanel from './CompetencyPanel';
@@ -13,6 +12,8 @@ import ContentContextBadges from './ContentContextBadges';
 import InsightsSection from './InsightsSection';
 import SessionHeader from './SessionHeader';
 import InfoTooltip from './InfoTooltip';
+import GrammarBadge from './GrammarBadge';
+import PracticeTranslationCue from './PracticeTranslationCue';
 import type { TrainingMode } from './trainingModes';
 
 
@@ -24,7 +25,7 @@ interface LingvistSessionProps {
 
 
 const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onModeChange }) => {
-  const [expandedSupportCardId, setExpandedSupportCardId] = React.useState<string | null>(null);
+  const [supportPanelState, setSupportPanelState] = React.useState<{ cardId: string; expanded: boolean } | null>(null);
   const {
     autoAdvanceSeconds,
     attempts,
@@ -33,7 +34,6 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     errorMessage,
     feedback,
     hintLevel,
-    helpKinds,
     isPlayingAudio,
     isRoundComplete,
     isInputLocked,
@@ -43,8 +43,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     handlePlayWordAudio,
     handleNextCard,
     handleToggleAutoAdvance,
-    handleRevealSentenceTranslation,
-    handleRevealWordTranslation,
+    handleRevealTranslations,
     handleRetryLoad,
     handleSkipAudio,
     handleSubmit,
@@ -58,9 +57,21 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     consolidating: 'Consolidando',
   } as const;
   const guidedPhase = currentCard?.learning_phase === 'learning' || currentCard?.learning_phase === 'relearning';
-  const supportControlsVisible = guidedPhase || expandedSupportCardId === currentCard?.card_id;
-  const wordTranslationVisible = helpKinds.includes('word_translation') || hintLevel >= 4;
-  const sentenceTranslationVisible = helpKinds.includes('sentence_translation') || hintLevel >= 5;
+  const explicitSupportState = currentCard && supportPanelState?.cardId === currentCard.card_id
+    ? supportPanelState.expanded
+    : null;
+  const supportPanelExpanded = currentCard
+    ? explicitSupportState ?? (guidedPhase || hintLevel >= 4)
+    : false;
+  const sentenceTranslationVisible = supportPanelExpanded
+    && (explicitSupportState === true || guidedPhase || hintLevel >= 5);
+
+  const handleToggleSupportPanel = () => {
+    if (!currentCard) return;
+    const nextExpanded = !supportPanelExpanded;
+    setSupportPanelState({ cardId: currentCard.card_id, expanded: nextExpanded });
+    if (nextExpanded) handleRevealTranslations();
+  };
 
   return (
     <div className="relative min-h-screen" data-testid="study-container">
@@ -101,9 +112,6 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
               <section className="space-y-4">
                 <article className="surface-panel p-4 sm:p-5">
                   <header className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] pb-3">
-                    <span className="status-pill border-teal-400/20 bg-teal-400/10 text-teal-200">
-                      {currentCard.grammar_tag_pt !== 'UNK' ? currentCard.grammar_tag_pt : 'palavra'}
-                    </span>
                     <span className="status-pill border-emerald-400/20 bg-emerald-400/10 text-emerald-200">
                       {phaseLabels[currentCard.learning_phase]}
                     </span>
@@ -122,22 +130,27 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                       isCorrect={feedback?.correct === true}
                       isIncorrect={feedback?.correct === false}
                     />
+                    <div className="mt-5 flex justify-center sm:justify-start" aria-label={strings.session.practice.grammarLabel}>
+                      <GrammarBadge
+                        grammarHint={currentCard.grammar_tag_pt !== 'UNK' ? currentCard.grammar_tag_pt : 'palavra'}
+                        className="rounded-xl border-white/10 bg-white/[0.045] px-3 py-2 text-gray-300"
+                      />
+                    </div>
+
+                    <PracticeTranslationCue
+                      wordTranslation={currentCard.word_translation_pt}
+                      sentenceTranslation={currentCard.sentence_translation_pt}
+                      expanded={supportPanelExpanded}
+                      showSentenceTranslation={sentenceTranslationVisible}
+                      onToggle={handleToggleSupportPanel}
+                    />
                   </div>
 
                   <footer className="flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-3">
                     <p className="min-w-0 flex-1 text-xs text-gray-500">
                       {guidedPhase ? 'Apoios disponíveis; cada uso é considerado no agendamento.' : 'Tente recuperar sem ajuda antes de abrir os apoios.'}
                     </p>
-                    {!supportControlsVisible && (
-                      <button
-                        type="button"
-                        onClick={() => setExpandedSupportCardId(currentCard.card_id)}
-                        className="btn btn-secondary min-h-10 px-3 text-xs"
-                      >
-                        Preciso de ajuda
-                      </button>
-                    )}
-                    {supportControlsVisible && (
+                    {supportPanelExpanded && (
                       <>
                         <button onClick={handlePlayWordAudio} className="btn btn-secondary min-h-10 px-3 text-xs" disabled={isPlayingAudio}>{strings.session.practice.audioWord}</button>
                         <button onClick={handlePlaySentenceAudio} className="btn btn-secondary min-h-10 px-3 text-xs" disabled={isPlayingAudio}>{strings.session.practice.audioSentence}</button>
@@ -148,8 +161,6 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
 
                 <HintPanel
                   correctAnswer={currentCard.correct_answer}
-                  wordTranslationPt={currentCard.word_translation_pt}
-                  sentenceTranslationPt={currentCard.sentence_translation_pt}
                   hintLevel={hintLevel}
                 />
 
@@ -221,39 +232,6 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                 <LearningContextPanel context={currentCard.learning_context} />
                 <CompetencyPanel competency={currentCard.competency} />
                 <ContentContextBadges context={currentCard.content_context} />
-
-                <section className="surface-soft p-3" aria-label="Traduções">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-500">Traduções</h2>
-                    <InfoTooltip label="Sobre as traduções">Use a tradução como apoio de significado, sem tentar reproduzir a estrutura palavra por palavra.</InfoTooltip>
-                  </div>
-                  {supportControlsVisible ? (
-                    <dl className="space-y-3 text-sm">
-                      <div className="space-y-1">
-                        <dt className="text-xs text-gray-500">Palavra</dt>
-                        <dd>
-                          {wordTranslationVisible ? (
-                            <span className="text-gray-200">{isTranslationAvailable(currentCard.word_translation_pt) ? currentCard.word_translation_pt : 'Indisponível'}</span>
-                          ) : (
-                            <button type="button" className="btn btn-secondary min-h-9 px-3 text-xs" onClick={handleRevealWordTranslation}>Mostrar tradução da palavra</button>
-                          )}
-                        </dd>
-                      </div>
-                      <div className="space-y-1">
-                        <dt className="text-xs text-gray-500">Frase</dt>
-                        <dd>
-                          {sentenceTranslationVisible ? (
-                            <span className="text-gray-300">{isTranslationAvailable(currentCard.sentence_translation_pt) ? currentCard.sentence_translation_pt : 'Indisponível'}</span>
-                          ) : (
-                            <button type="button" className="btn btn-secondary min-h-9 px-3 text-xs" onClick={handleRevealSentenceTranslation}>Mostrar tradução da frase</button>
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
-                  ) : (
-                    <p className="text-xs leading-5 text-gray-500">As traduções ficam ocultas nesta fase para medir sua recuperação independente.</p>
-                  )}
-                </section>
               </aside>
 
             </div>

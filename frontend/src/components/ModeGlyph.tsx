@@ -23,6 +23,14 @@ const ModeGlyph = ({ mode, className = 'size-5' }: ModeGlyphProps) => {
       </svg>
     );
   }
+  if (mode === 'speaking') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <rect x="8" y="3" width="8" height="12" rx="4" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <circle cx="12" cy="12" r="8.5" />
