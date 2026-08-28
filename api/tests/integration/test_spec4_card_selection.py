@@ -41,7 +41,7 @@ class TestSpec4CardSelection:
         assert response.status_code in [200, 404]
 
     def test_new_user_goal_100_respects_gating(
-        self, client: TestClient, db_session, sample_languages, sample_words_frequencies
+        self, client: TestClient, db_session, sample_languages, sample_words_frequencies, sample_cards
     ):
         """Test that user with goal=100 only gets words within rank 1-100 initially"""
         # Create user with goal=100
@@ -200,7 +200,7 @@ class TestSpec4CardSelection:
         assert updated_state.next_review_at > utc_now()
 
     def test_no_cards_available_handling(
-        self, client: TestClient, db_session, sample_languages
+        self, client: TestClient, db_session, sample_languages, sample_sentences
     ):
         """Test handling when no cards are available"""
         # Create user but no cards

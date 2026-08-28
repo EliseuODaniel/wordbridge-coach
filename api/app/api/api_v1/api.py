@@ -2,7 +2,16 @@
 
 from fastapi import APIRouter
 
-from app.api.api_v1.endpoints import cards, stats, settings, users, chat, llm_profiles, speech
+from app.api.api_v1.endpoints import (
+    cards,
+    chat,
+    course_capabilities,
+    llm_profiles,
+    settings,
+    speech,
+    stats,
+    users,
+)
 from app.api.api_v1.endpoints.analytics import insights
 
 api_router = APIRouter()
@@ -33,6 +42,12 @@ api_router.include_router(
     users.router,
     prefix="/users",
     tags=["users"]
+)
+
+api_router.include_router(
+    course_capabilities.router,
+    prefix="/course-capabilities",
+    tags=["course-capabilities"],
 )
 
 # Include insights endpoints

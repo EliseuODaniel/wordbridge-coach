@@ -88,16 +88,11 @@ Para carregar os catálogos contemporâneos versionados depois das migrations:
 docker compose exec -T api python scripts/seed_curated_content.py
 ```
 
-Se `5432` ja estiver ocupada no host, suba com outra porta para o Postgres local:
+PostgreSQL e os serviços opcionais ficam somente nas redes internas do Compose.
+API e frontend são publicados exclusivamente em `127.0.0.1`; suas portas podem
+ser alteradas quando houver colisão local:
 
 ```bash
-WORDBRIDGE_DB_PORT=55432 docker compose up -d --build db api frontend
-```
-
-As portas publicadas no host também podem ser alteradas por ambiente quando houver colisão local:
-
-```bash
-WORDBRIDGE_DB_PORT=55432 \
 WORDBRIDGE_API_PORT=18000 \
 WORDBRIDGE_FRONTEND_PORT=13007 \
 WORDBRIDGE_DOCKER_SUBNET=172.29.0.0/16 \
@@ -125,10 +120,10 @@ Os dumps ficam em `backups/`, ignorado pelo Git.
 Fluxo manual com áudio local:
 
 ```bash
-WORDBRIDGE_TTS_PORT=18101 docker compose --profile audio up -d --build tts
+docker compose --profile audio up -d --build tts
 docker compose --profile audio exec tts bash /app/scripts/download_piper_models.sh
 docker compose --profile audio restart tts
-curl -fsS http://localhost:18101/health
+docker compose --profile audio exec -T tts curl -fsS http://localhost:8001/health
 ```
 
 O download é necessário apenas na primeira vez; as quatro vozes ficam no volume
@@ -137,6 +132,10 @@ instalada, em vez de declarar o serviço pronto sem conseguir gerar áudio. A vo
 do idioma ativo permanece carregada para reduzir a latência das frases seguintes;
 por padrão, a troca de idioma libera a voz anterior para limitar memória. Os limites
 podem ser ajustados com `TTS_MAX_LOADED_VOICES` e `TTS_CPU_THREADS`.
+
+O catálogo de traduções é local por padrão. Autofill por rede fica desligado;
+habilitar um provedor externo exige alterar explicitamente as três opções
+`LINGVIST_TRANSLATIONS_*` e aceitar que o texto ausente será enviado ao provedor.
 
 Fluxo manual com stack padrão + áudio:
 
@@ -182,8 +181,6 @@ Fluxo legado com IA local:
 ```bash
 CHAT_LLM_PROVIDER=llamacpp \
 CHAT_LLM_STRICT=true \
-WORDBRIDGE_LLM_PORT=18180 \
-WORDBRIDGE_LANGUAGETOOL_PORT=18110 \
 docker compose --profile ai up -d --build
 docker compose --profile ai exec api alembic upgrade head
 docker compose --profile ai exec api python scripts/seed_data.py

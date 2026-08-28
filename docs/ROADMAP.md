@@ -293,7 +293,7 @@ Prioridade alta:
 - [x] mostrar erro visível no fluxo de criação de perfil quando a API falhar
 - [x] corrigir boot de volume novo do Postgres removendo índices prematuros de `scripts/init.sql`
 - [x] formalizar smoke local curto para `db/api/frontend`: health, listagem/criação de perfil e carregamento do frontend
-- [x] alinhar `quick_start.sh`, README e `docs/TESTING.md` com `WORDBRIDGE_DB_PORT` como variável principal
+- [x] manter Postgres interno e alinhar `quick_start.sh`, README e `docs/TESTING.md` ao contrato de loopback
 - [x] separar dependências pesadas de NLP/Torch/CUDA do runtime base da API ou documentar explicitamente esse custo
 - [x] revisar o custo de build do serviço `tts` e decidir se ele deve ser uma imagem separada, pré-buildada ou documentação de instalação sob demanda
 - [x] reduzir divergência entre Vite dev server e Nginx containerizado
@@ -345,6 +345,23 @@ Prioridade alta:
 - [x] separar na API/UI meta lexical, cobertura de conteúdo, recuperação independente e retenção demonstrada
 - [ ] expandir editorialmente o catálogo contemporâneo de 68 para 500, depois 1.500, 3.000 e 5.000 itens; cada pack exige geração, revisão independente, validação local, tradução e auditoria de licença
 - [ ] calibrar os limiares por modalidade com uso longitudinal real; os valores atuais são conservadores e cobertos por testes, não uma validação clínica ou certificadora
+
+## Fase 10: currículo validável, privacidade e arquitetura pedagógica
+
+Fundação imediata:
+
+- [x] desligar tradução por rede por padrão e manter conteúdo/traduções versionados como caminho normal
+- [x] publicar somente API/frontend em loopback; manter Postgres e serviços opcionais nas redes internas do Compose
+- [x] derivar idiomas e metas da cobertura entregável real e rejeitar perfis sem curso instalado
+- [x] executar toda a descoberta `pytest` no CI em vez de uma lista manual incompleta
+- [ ] modelar unidades lexicais com lema, sentido, classe, formas, chunks e conhecimento receptivo/produtivo
+- [ ] versionar o contrato de eventos pedagógicos e os JSONs persistidos de Chat/lesson frame
+- [ ] criar diagnóstico inicial multimodal e grafo hierárquico de competências/pré-requisitos
+- [ ] calibrar retenção atrasada, transferência, dependência de pistas e probabilidades de domínio com dados reais
+- [ ] evoluir fala para fonemas, tonicidade, ritmo e prosódia com avaliador especializado e explicação por LLM
+- [ ] adicionar escuta ativa, missões comunicativas e mediação sobre o mesmo núcleo pedagógico
+- [ ] decompor coordenação do Chat/frontend, gerar tipos de contratos e otimizar projeções/consultas
+- [ ] adicionar observabilidade local sem texto/áudio, testes de componentes, axe e regressão visual
 
 ## Critérios de sucesso
 

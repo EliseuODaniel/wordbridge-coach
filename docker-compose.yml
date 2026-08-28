@@ -16,7 +16,7 @@ x-llama-cuda-service: &llama-cuda-service
             capabilities: [gpu]
 
 services:
-  # PostgreSQL Database (Development)
+  # PostgreSQL stays inside the Compose network. Host-side tests use db_test.
   db:
     image: postgres:15-alpine
     environment:
@@ -24,8 +24,6 @@ services:
       POSTGRES_USER: ftw_user
       POSTGRES_PASSWORD: ftw_password
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
-    ports:
-      - "${WORDBRIDGE_DB_PORT:-${FTW_DB_PORT:-5432}}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -47,7 +45,7 @@ services:
       POSTGRES_PASSWORD: ftw_password
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
     ports:
-      - "${WORDBRIDGE_TEST_DB_PORT:-${FTW_TEST_DB_PORT:-5433}}:5432"  # Different port to avoid conflict
+      - "127.0.0.1:${WORDBRIDGE_TEST_DB_PORT:-${FTW_TEST_DB_PORT:-5433}}:5432"
     tmpfs:
       - /var/lib/postgresql/data  # In-memory for test isolation
     networks:
@@ -81,9 +79,9 @@ services:
       ENVIRONMENT: "${ENVIRONMENT:-development}"
       DEBUG: "${DEBUG:-true}"
       STRICT_CONFIG: "${STRICT_CONFIG:-false}"
-      LINGVIST_TRANSLATIONS_AUTOFILL: "${LINGVIST_TRANSLATIONS_AUTOFILL:-true}"
-      LINGVIST_TRANSLATIONS_PROVIDER: "${LINGVIST_TRANSLATIONS_PROVIDER:-google_http}"
-      LINGVIST_TRANSLATIONS_NETWORK_ENABLED: "${LINGVIST_TRANSLATIONS_NETWORK_ENABLED:-true}"
+      LINGVIST_TRANSLATIONS_AUTOFILL: "${LINGVIST_TRANSLATIONS_AUTOFILL:-false}"
+      LINGVIST_TRANSLATIONS_PROVIDER: "${LINGVIST_TRANSLATIONS_PROVIDER:-argos}"
+      LINGVIST_TRANSLATIONS_NETWORK_ENABLED: "${LINGVIST_TRANSLATIONS_NETWORK_ENABLED:-false}"
       LINGVIST_TRANSLATIONS_TARGET_LANG: "${LINGVIST_TRANSLATIONS_TARGET_LANG:-pt}"
       # Chat Coach LLM Configuration
       CHAT_LLM_PROVIDER: "${CHAT_LLM_PROVIDER:-mock}"
@@ -101,7 +99,7 @@ services:
       CHAT_DRAFT_SUGGESTIONS_MAX: "${CHAT_DRAFT_SUGGESTIONS_MAX:-8}"
       CHAT_MICRO_EVAL_MIN_INTERVAL_MS: "${CHAT_MICRO_EVAL_MIN_INTERVAL_MS:-250}"
     ports:
-      - "${WORDBRIDGE_API_PORT:-8000}:8000"
+      - "127.0.0.1:${WORDBRIDGE_API_PORT:-8000}:8000"
     volumes:
       - audio_cache:/audio
       - ./api:/app
@@ -135,8 +133,6 @@ services:
       CPU_THREADS: "${TTS_CPU_THREADS:-4}"
       OMP_NUM_THREADS: "${TTS_CPU_THREADS:-4}"
       OMP_WAIT_POLICY: PASSIVE
-    ports:
-      - "${WORDBRIDGE_TTS_PORT:-8001}:8001"
     volumes:
       - audio_cache:/audio
       - tts_models:/models
@@ -200,8 +196,8 @@ services:
   # LLM Service (llama.cpp with CUDA)
   llm:
     <<: *llama-cuda-service
-    ports:
-      - "${WORDBRIDGE_LLM_PORT:-8080}:8080"  # Internal service stays on 8080
+    expose:
+      - "8080"
     command: >
       -m /models/model.gguf
       -c 4096
@@ -222,8 +218,8 @@ services:
   # Optional legacy fast chat profile (Phi-3 Mini 4K)
   llm_chat:
     <<: *llama-cuda-service
-    ports:
-      - "${WORDBRIDGE_LLM_CHAT_PORT:-8081}:8081"
+    expose:
+      - "8081"
     command: >
       -m /models/Phi-3-mini-4k-instruct-q4.gguf
       -c 4096
@@ -243,8 +239,8 @@ services:
   # Optional legacy teacher-analysis profile (Qwen 2.5 3B)
   llm_teacher:
     <<: *llama-cuda-service
-    ports:
-      - "${WORDBRIDGE_LLM_TEACHER_PORT:-8082}:8082"
+    expose:
+      - "8082"
     command: >
       -m /models/qwen2.5-3b-instruct-q4_k_m.gguf
       -c 2048
@@ -264,8 +260,8 @@ services:
   languagetool:
     image: erikvl87/languagetool:latest
     restart: unless-stopped
-    ports:
-      - "${WORDBRIDGE_LANGUAGETOOL_PORT:-8010}:8010"
+    expose:
+      - "8010"
     environment:
       - LANGUAGETOOL_PORT=8010
       - LANGUAGETOOL_LANGUAGE_TOOL__ANONYMIZED__TEXT__MIN_LENGTH=0
@@ -287,7 +283,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "${WORDBRIDGE_FRONTEND_PORT:-3007}:3000"
+      - "127.0.0.1:${WORDBRIDGE_FRONTEND_PORT:-3007}:3000"
     depends_on:
       api:
         condition: service_healthy

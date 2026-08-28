@@ -124,7 +124,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
   };
 
   const analyzeRecording = async () => {
-    if (!recording || !expectedText) return;
+    if (!recording || !expectedText || !card) return;
     if (!capabilities?.available) {
       setSpeechError(strings.session.speaking.asrUnavailable);
       return;

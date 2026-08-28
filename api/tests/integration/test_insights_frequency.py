@@ -159,7 +159,7 @@ class TestInsightsFrequency:
             assert 0 <= theme["accuracy"] <= 1
 
     def test_user_themes_new_user_returns_empty(
-        self, client: TestClient, db_session, sample_languages
+        self, client: TestClient, db_session, sample_languages, sample_sentences
     ):
         """Test that new user returns empty themes data"""
         # Create completely new user
@@ -280,7 +280,7 @@ class TestInsightsFrequency:
             assert len(data["coverage_description"]) > 0
 
     def test_insights_endpoints_handle_user_with_no_data(
-        self, client: TestClient, db_session, sample_languages
+        self, client: TestClient, db_session, sample_languages, sample_sentences
     ):
         """Test that insights endpoints gracefully handle users with no data"""
         # Create user with no activity

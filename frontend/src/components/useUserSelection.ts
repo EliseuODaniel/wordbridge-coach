@@ -1,11 +1,21 @@
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { getApiErrorMessage } from '../services/apiErrors';
 import { usersApi, type CreateUserRequest, type UpdateUserRequest } from '../services/apiUsers';
+import {
+  courseCapabilitiesApi,
+  type CourseLanguageCapability,
+} from '../services/apiCourseCapabilities';
 import { statsService } from '../services/stats';
 import type { Profile, ProfileStats } from './ProfileCard';
-import { buildProfileStats } from './userSelectionConfig';
+import {
+  buildProfileStats,
+  buildTargetLanguageOptions,
+  buildVocabularyGoalOptions,
+  type TargetLanguageOption,
+  type VocabularyGoalOption,
+} from './userSelectionConfig';
 import type { TrainingMode } from './trainingModes';
 
 interface UseUserSelectionResult {
@@ -15,6 +25,7 @@ interface UseUserSelectionResult {
   editTargetLanguage: string;
   editUsername: string;
   editWordGoalRank: number;
+  editVocabularyGoals: VocabularyGoalOption[];
   errorMessage: string | null;
   editingUser: string | null;
   focusedIndex: number | null;
@@ -23,9 +34,11 @@ interface UseUserSelectionResult {
   nativeLanguage: string;
   newUsername: string;
   targetLanguage: string;
+  targetLanguages: TargetLanguageOption[];
   userToDelete?: Profile;
   users: Profile[];
   wordGoalRank: number;
+  vocabularyGoals: VocabularyGoalOption[];
   handleConfirmDelete: (userId: string) => Promise<void>;
   handleCreateUser: (event: React.FormEvent) => Promise<void>;
   handleDeleteProfile: (userId: string) => void;
@@ -68,6 +81,7 @@ export const useUserSelection = (
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [courseLanguages, setCourseLanguages] = useState<CourseLanguageCapability[]>([]);
   const prioritizePreferredUser = useCallback((profiles: Profile[]) => {
     if (!preferredUserId) return profiles;
     const preferredIndex = profiles.findIndex((profile) => profile.id === preferredUserId);
@@ -79,7 +93,20 @@ export const useUserSelection = (
     setProfilesLoading(true);
     try {
       setErrorMessage(null);
-      const usersFromApi = await usersApi.listUsers();
+      const [usersFromApi, capabilities] = await Promise.all([
+        usersApi.listUsers(),
+        courseCapabilitiesApi.get(),
+      ]);
+      const availableLanguages = capabilities.languages.filter((language) => language.course_available);
+      if (availableLanguages.length === 0) {
+        throw new Error('Nenhum curso local está disponível. Execute a carga de conteúdo antes de criar um perfil.');
+      }
+      setCourseLanguages(capabilities.languages);
+      setTargetLanguage((current) => (
+        availableLanguages.some((language) => language.code === current)
+          ? current
+          : availableLanguages[0].code
+      ));
       setUsers(prioritizePreferredUser(usersFromApi.map((user) => ({
         ...user,
         stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
@@ -113,6 +140,23 @@ export const useUserSelection = (
   useEffect(() => {
     loadUsers();
   }, [loadUsers]);
+
+  const targetLanguages = useMemo(
+    () => buildTargetLanguageOptions(courseLanguages),
+    [courseLanguages],
+  );
+  const vocabularyGoals = useMemo(
+    () => buildVocabularyGoalOptions(
+      courseLanguages.find((language) => language.code === targetLanguage),
+    ),
+    [courseLanguages, targetLanguage],
+  );
+  const editVocabularyGoals = useMemo(
+    () => buildVocabularyGoalOptions(
+      courseLanguages.find((language) => language.code === editTargetLanguage),
+    ),
+    [courseLanguages, editTargetLanguage],
+  );
 
   const handleCreateUser = useCallback(async (event: React.FormEvent) => {
     event.preventDefault();
@@ -258,6 +302,7 @@ export const useUserSelection = (
     editTargetLanguage,
     editUsername,
     editWordGoalRank,
+    editVocabularyGoals,
     errorMessage,
     editingUser,
     focusedIndex,
@@ -266,9 +311,11 @@ export const useUserSelection = (
     nativeLanguage,
     newUsername,
     targetLanguage,
+    targetLanguages,
     userToDelete: users.find((user) => user.id === deleteConfirm),
     users,
     wordGoalRank,
+    vocabularyGoals,
     handleConfirmDelete,
     handleCreateUser,
     handleDeleteProfile,

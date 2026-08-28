@@ -27,13 +27,13 @@ Para cada perfil usado na calibração:
 Comando recomendado no stack local:
 
 ```bash
-WORDBRIDGE_DB_PORT=55432 docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo
+docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo
 ```
 
 Para salvar um snapshot local:
 
 ```bash
-WORDBRIDGE_DB_PORT=55432 docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo --output /tmp/demo-calibration.json
+docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo --output /tmp/demo-calibration.json
 ```
 
 ## Critérios para mudar limiares

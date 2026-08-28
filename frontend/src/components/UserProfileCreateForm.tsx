@@ -1,6 +1,10 @@
 import React from 'react';
 
-import { NATIVE_LANGUAGES, TARGET_LANGUAGES, VOCABULARY_GOALS } from './userSelectionConfig';
+import {
+  NATIVE_LANGUAGES,
+  type TargetLanguageOption,
+  type VocabularyGoalOption,
+} from './userSelectionConfig';
 
 interface UserProfileCreateFormProps {
   loading: boolean;
@@ -8,6 +12,8 @@ interface UserProfileCreateFormProps {
   newUsername: string;
   targetLanguage: string;
   wordGoalRank: number;
+  targetLanguages: TargetLanguageOption[];
+  vocabularyGoals: VocabularyGoalOption[];
   onNativeLanguageChange: (value: string) => void;
   onSubmit: (event: React.FormEvent) => Promise<void>;
   onTargetLanguageChange: (value: string) => void;
@@ -21,6 +27,8 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
   newUsername,
   targetLanguage,
   wordGoalRank,
+  targetLanguages,
+  vocabularyGoals,
   onNativeLanguageChange,
   onSubmit,
   onTargetLanguageChange,
@@ -69,7 +77,7 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
           Idioma que quero aprender
         </label>
         <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/[0.07] bg-gray-950/35 p-1.5">
-          {TARGET_LANGUAGES.map((lang) => (
+          {targetLanguages.map((lang) => (
             <button
               key={lang.code}
               type="button"
@@ -96,7 +104,7 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
         </label>
         <div className="rounded-2xl border border-white/[0.07] bg-gray-950/35 p-3" data-testid="profile-goal-options">
           <div className="grid grid-cols-3 gap-2">
-            {VOCABULARY_GOALS.map((goal) => (
+          {vocabularyGoals.map((goal) => (
               <button
                 key={goal.rank}
                 type="button"
@@ -115,7 +123,7 @@ const UserProfileCreateForm: React.FC<UserProfileCreateFormProps> = ({
             ))}
           </div>
           <div className="mt-3 min-h-5 text-center text-xs text-gray-400" data-testid="profile-goal-description">
-            {VOCABULARY_GOALS.find((goal) => goal.rank === wordGoalRank)?.description}
+            {vocabularyGoals.find((goal) => goal.rank === wordGoalRank)?.description}
           </div>
         </div>
       </div>

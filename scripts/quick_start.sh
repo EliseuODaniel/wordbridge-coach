@@ -7,8 +7,6 @@ SERVICES=(db api frontend)
 WITH_AI=0
 WITH_AUDIO=0
 WITH_SPEECH=0
-DB_PORT="${WORDBRIDGE_DB_PORT:-${FTW_DB_PORT:-5432}}"
-export WORDBRIDGE_DB_PORT="$DB_PORT"
 
 wait_for_http_health() {
     local service="$1"
@@ -41,7 +39,6 @@ while [[ $# -gt 0 ]]; do
         *)
             echo "Unknown option: $1"
             echo "Usage: ./scripts/quick_start.sh [--with-ai] [--with-audio] [--with-speech]"
-            echo "Tip: set WORDBRIDGE_DB_PORT instead of FTW_DB_PORT to avoid legacy naming."
             exit 1
             ;;
     esac

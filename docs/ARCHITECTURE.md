@@ -217,13 +217,14 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - `chat_lesson_history` guarda snapshots desse frame para analytics e replay pedagógico
 - `learning_context` é a projeção compacta desse estado para modos de card (`Spec4` e `Lingvist`), incluindo sinais de retenção, pressão de review, pacing e melhor próximo modo
 - `adaptive_learning_service.py` produz uma política por atividade (`practice`, `speaking`, `chat`) e uma leitura honesta do currículo, separando meta de rank, lexicon disponível, conteúdo validado, recuperação independente e retenção
+- `course_capability_service.py` é o contrato de disponibilidade do curso: onboarding e API só aceitam idiomas com conteúdo local entregável, e cada meta mostra separadamente lista de frequência, exercícios locais e lacuna editorial
 - a análise do Chat é persistida como sinal formativo de baixa confiança e nunca atualiza `learner_skill_state`; prática objetiva e reconhecimento local de fala continuam sendo as fontes de evidência de domínio
 - a progressão lexical percorre a sequência ordenada de ranks com conteúdo entregável; ranks brutos sem exercício não bloqueiam a janela, mas permanecem visíveis como lacuna editorial
 - `build_pedagogical_analytics_projection()` é a projeção read-side atual para analytics pedagógico; endpoint ou tabela dedicada ficam adiados até existir necessidade de consulta longitudinal mais pesada
 
 ## Pontos de acoplamento
 
-- `docker-compose.yml` concentra muita responsabilidade operacional
+- `docker-compose.yml` concentra muita responsabilidade operacional, mas publica apenas API/frontend em `127.0.0.1`; banco, TTS, ASR, LLM e LanguageTool permanecem nas redes internas
 - Chat Coach depende de múltiplos serviços e configurações
 - frontend mantém três experiências complementares: recuperação contextual, escuta/repetição guiada e produção livre no chat
 - parte das features de analytics e progressão atravessa vários modelos e serviços

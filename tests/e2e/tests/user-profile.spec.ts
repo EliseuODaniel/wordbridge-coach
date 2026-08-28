@@ -56,31 +56,9 @@ test.describe('User Profile Management', () => {
     await expect(page.locator('[data-testid="profile-create-name"]')).not.toBeVisible();
   });
 
-  test('creates profile with French target language', async ({ page }) => {
-    const uniqueName = e2eUsername('FrenchLearner');
-    await page.fill('[data-testid="profile-create-name"]', uniqueName);
-
-    // Change target language to French
-    await page.click('[data-testid="profile-target-fr"]');
-
-    // Submit form
-    await page.click('[data-testid="profile-create-start"]');
-
-    // Wait for profile creation to complete and navigation to study session
-    try {
-      await page.waitForSelector('[data-testid="study-container"]', { timeout: 10000 });
-    } catch (e) {
-      try {
-        await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 5000 });
-      } catch (e2) {
-        try {
-          await page.waitForSelector('text=No cards available', { timeout: 3000 });
-        } catch (e3) {
-          // If none of the expected states appear, just wait a bit and continue
-          await page.waitForTimeout(2000);
-        }
-      }
-    }
+  test('only offers target languages with deliverable local course content', async ({ page }) => {
+    await expect(page.locator('[data-testid="profile-target-en"]')).toBeVisible();
+    await expect(page.locator('[data-testid="profile-target-fr"]')).toHaveCount(0);
   });
 
   test('validates profile creation inputs', async ({ page }) => {
@@ -100,15 +78,15 @@ test.describe('User Profile Management', () => {
     const description = page.locator('[data-testid="profile-goal-description"]');
 
     await expect(goal100).toHaveAttribute('aria-pressed', 'true');
-    await expect(description).toContainText('Primeiro marco com palavras de alta frequência');
+    await expect(description).toContainText('palavras têm exercícios locais hoje');
 
     await goal500.click();
     await expect(goal500).toHaveAttribute('aria-pressed', 'true');
-    await expect(description).toContainText('Base prática para situações cotidianas');
+    await expect(description).toContainText('Meta de expansão por frequência');
 
     await goal1500.click();
     await expect(goal1500).toHaveAttribute('aria-pressed', 'true');
-    await expect(description).toContainText('Expansão do vocabulário de uso diário');
+    await expect(description).toContainText('Meta de expansão por frequência');
   });
 
   test('native language dropdown works', async ({ page }) => {
@@ -236,8 +214,8 @@ test.describe('User Profile Management', () => {
     await expect(page.locator('[data-testid="profile-create-name"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-create-start"]')).toBeVisible();
 
-    await expect(page.locator('[data-testid="profile-goal-description"]')).toContainText('Primeiro marco com palavras de alta frequência');
+    await expect(page.locator('[data-testid="profile-goal-description"]')).toContainText('palavras têm exercícios locais hoje');
     await page.click('[data-testid="profile-goal-5000"]');
-    await expect(page.locator('[data-testid="profile-goal-description"]')).toContainText('Vocabulário avançado e mais expressivo');
+    await expect(page.locator('[data-testid="profile-goal-description"]')).toContainText('Meta de expansão por frequência');
   });
 });

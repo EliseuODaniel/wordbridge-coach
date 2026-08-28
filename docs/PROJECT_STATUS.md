@@ -8,6 +8,10 @@ Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: 
 
 O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre 68 termos ingleses com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1; o dicionário local versionado também cobre esses 68 termos, evitando pistas de palavra vazias sem depender de tradução online. Separadamente, a lista licenciada de frequência agora é carregada e validada de forma idempotente: há 10.000 ranks e 9.984 tokens ingleses utilizáveis, incluindo as metas de 3.000 e 5.000. Isso ainda não equivale a 5.000 palavras ensináveis: somente 68 possuem exercícios contemporâneos validados. A UI e a API distinguem meta, cobertura local, recuperação independente e retenção para não apresentar a preferência de 5.000 como aprendizado concluído. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição no catálogo atual; validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
 
+O onboarding agora consulta `GET /api/v1/course-capabilities`: somente idiomas com conteúdo local entregável podem criar ou receber perfis, e cada meta mostra quantos itens da faixa já possuem exercícios. Francês permanece configurado no banco, mas não é anunciado como curso enquanto não houver conteúdo aprovado. Tradução por rede ficou desligada por padrão. O Compose publica apenas frontend/API em `127.0.0.1`; Postgres, TTS, ASR, LLM e LanguageTool permanecem internos.
+
+A validação dessa fronteira em 2026-08-28 executou a suíte backend completa (`331 passed`), `frontend_tooling.sh check`, configuração Compose padrão e com perfis, runtime recriado e `user-profile.spec.ts` integral (`10 passed`). O banco principal manteve seu único perfil e o read model vivo reportou inglês disponível com 68 palavras/284 frases entregáveis; espanhol, francês e português permaneceram indisponíveis como curso.
+
 O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
 
 O áudio local permanece privado e baseado em Piper, agora na API Python em processo:
@@ -420,7 +424,7 @@ Serviços hoje definidos:
 
 1. O produto prometido em docs antigas não batia mais com o código.
 2. Há acoplamento considerável entre modos de estudo, analytics e integrações de IA local.
-3. A superfície do `docker-compose.yml` cresceu e precisa ser revisada com foco em simplicidade, embora a porta do Postgres local agora possa ser parametrizada por `WORDBRIDGE_DB_PORT`.
+3. A superfície do `docker-compose.yml` ainda é ampla, mas Postgres e serviços auxiliares agora ficam internos; somente API/frontend são publicados em loopback.
 4. O runtime local precisa continuar validando o contrato padrão `db/api/frontend` separado dos perfis opcionais `audio` e `ai`.
 5. O stack opcional de IA local ainda precisa de validação separada de VRAM antes de ser recomendado no onboarding principal; o perfil de áudio já tem custo e limites medidos.
 

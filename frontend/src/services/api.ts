@@ -24,6 +24,13 @@ export type {
 export { usersApi } from './apiUsers';
 export type { CreateUserRequest, UpdateUserRequest, User } from './apiUsers';
 
+export { courseCapabilitiesApi } from './apiCourseCapabilities';
+export type {
+  CourseCapabilities,
+  CourseGoalCapability,
+  CourseLanguageCapability,
+} from './apiCourseCapabilities';
+
 export { insightsApi } from './apiInsights';
 export type {
   DailyStatsResponse,

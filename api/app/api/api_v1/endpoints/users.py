@@ -30,9 +30,54 @@ from app.models import (
     UserWordStats,
     Word,
 )
+from app.services.course_capability_service import (
+    VOCABULARY_GOAL_RANKS,
+    get_course_language,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+ALLOWED_MODES = {"spec4", "lingvist"}
+
+
+def _validate_profile_choices(*, word_goal_rank: int, mode: str) -> None:
+    if word_goal_rank not in VOCABULARY_GOAL_RANKS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": "Invalid word_goal_rank",
+                "message": f"word_goal_rank must be one of: {list(VOCABULARY_GOAL_RANKS)}",
+            },
+        )
+    if mode not in ALLOWED_MODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": "Invalid mode",
+                "message": f"mode must be one of: {sorted(ALLOWED_MODES)}",
+            },
+        )
+
+
+def _require_available_course(db: Session, language_code: str) -> Language:
+    language, capability = get_course_language(db, language_code)
+    if language is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": "Target language not configured",
+                "message": f"Target language '{language_code}' is not configured",
+            },
+        )
+    if capability is None or not capability.course_available:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "Course content unavailable",
+                "message": f"Target language '{language_code}' does not have local deliverable course content yet",
+            },
+        )
+    return language
 
 
 class UserResponse(BaseModel):
@@ -69,8 +114,8 @@ class CreateUserRequest(BaseModel):
     """Request model for creating a user"""
     username: str
     language_preference: str = "pt"  # Native/interface language
-    target_language: str = "en"    # Target language for learning (en or fr)
-    word_goal_rank: int = 1000     # Goal: 100, 500, 1500, 3000, 5000, 10000
+    target_language: str = "en"    # Must have locally deliverable course content
+    word_goal_rank: int = 100      # Frequency-rank target, not a proficiency claim
     mode: str = "spec4"           # Learning mode: "spec4" | "lingvist"
 
 
@@ -78,8 +123,8 @@ class UpdateUserRequest(BaseModel):
     """Request model for updating a user"""
     username: Optional[str] = None
     language_preference: Optional[str] = None  # Native/interface language
-    target_language: Optional[str] = None     # Target language for learning (en or fr)
-    word_goal_rank: Optional[int] = None      # Spec4: Vocabulary goal {100, 500, 1500, 3000, 5000, 10000}
+    target_language: Optional[str] = None     # Must have locally deliverable course content
+    word_goal_rank: Optional[int] = None      # Frequency-rank target
     mode: Optional[str] = None                # Learning mode: "spec4" | "lingvist"
 
 
@@ -107,6 +152,10 @@ async def create_user(
     Create a new user
     """
     try:
+        _validate_profile_choices(
+            word_goal_rank=user_data.word_goal_rank,
+            mode=user_data.mode,
+        )
         # Check if username already exists
         existing_user = db.query(User).filter(User.username == user_data.username).first()
         if existing_user:
@@ -115,15 +164,7 @@ async def create_user(
                 detail={"error": "Username already taken", "message": f"Username '{user_data.username}' is already taken"}
             )
 
-        # Get target language (learning target: en or fr)
-        target_lang = db.query(Language).filter(Language.code == user_data.target_language).first()
-        if not target_lang:
-            target_lang = db.query(Language).filter(Language.code == "en").first()
-            if not target_lang:
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail={"error": "Target language not found", "message": f"Target language '{user_data.target_language}' not configured"}
-                )
+        target_lang = _require_available_course(db, user_data.target_language)
 
         # Get native language (interface language: pt, es, fr, en)
         native_lang = db.query(Language).filter(Language.code == user_data.language_preference).first()
@@ -310,15 +351,7 @@ async def update_user(
             user.native_language_id = native_lang.id
 
         if user_data.target_language is not None:
-            # Validate and set target language
-            target_lang = db.query(Language).filter(Language.code == user_data.target_language).first()
-            if not target_lang:
-                target_lang = db.query(Language).filter(Language.code == "en").first()
-                if not target_lang:
-                    raise HTTPException(
-                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail={"error": "Target language not found", "message": f"Target language '{user_data.target_language}' not configured"}
-                    )
+            target_lang = _require_available_course(db, user_data.target_language)
 
             # Check if target language is actually changing
             if user.target_language_id != target_lang.id:
@@ -329,13 +362,12 @@ async def update_user(
         # Spec4: Update word_goal_rank if provided
         if user_data.word_goal_rank is not None:
             # Validate against allowed values
-            ALLOWED_GOALS = {100, 500, 1500, 3000, 5000, 10000}
-            if user_data.word_goal_rank not in ALLOWED_GOALS:
+            if user_data.word_goal_rank not in VOCABULARY_GOAL_RANKS:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={
                         "error": "Invalid word_goal_rank",
-                        "message": f"word_goal_rank must be one of: {sorted(ALLOWED_GOALS)}"
+                        "message": f"word_goal_rank must be one of: {list(VOCABULARY_GOAL_RANKS)}"
                     }
                 )
 
@@ -365,7 +397,6 @@ async def update_user(
         # Adaptive Scheduler: Update mode if provided
         if user_data.mode is not None:
             # Validate against allowed values
-            ALLOWED_MODES = {"spec4", "lingvist"}
             if user_data.mode not in ALLOWED_MODES:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,

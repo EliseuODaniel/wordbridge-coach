@@ -1,10 +1,22 @@
 import { statsService } from '../services/stats';
+import type { CourseGoalCapability, CourseLanguageCapability } from '../services/apiCourseCapabilities';
 import type { ProfileStats } from './ProfileCard';
 
-export const TARGET_LANGUAGES = [
-  { code: 'en', name: 'Inglês', flag: 'EN' },
-  { code: 'fr', name: 'Francês', flag: 'FR' },
-];
+export interface TargetLanguageOption {
+  code: string;
+  name: string;
+  flag: string;
+}
+
+export interface VocabularyGoalOption extends CourseGoalCapability {
+  label: string;
+  description: string;
+}
+
+const TARGET_LANGUAGE_LABELS: Record<string, Omit<TargetLanguageOption, 'code'>> = {
+  en: { name: 'Inglês', flag: 'EN' },
+  fr: { name: 'Francês', flag: 'FR' },
+};
 
 export const NATIVE_LANGUAGES = [
   { code: 'pt', name: 'Português', flag: 'PT' },
@@ -13,14 +25,29 @@ export const NATIVE_LANGUAGES = [
   { code: 'en', name: 'Inglês', flag: 'EN' },
 ];
 
-export const VOCABULARY_GOALS = [
-  { rank: 100, label: '100', description: 'Primeiro marco com palavras de alta frequência' },
-  { rank: 500, label: '500', description: 'Base prática para situações cotidianas' },
-  { rank: 1500, label: '1.500', description: 'Expansão do vocabulário de uso diário' },
-  { rank: 3000, label: '3.000', description: 'Cobertura ampla para leitura e conversação' },
-  { rank: 5000, label: '5.000', description: 'Vocabulário avançado e mais expressivo' },
-  { rank: 10000, label: '10.000', description: 'Meta de longo prazo para alta cobertura lexical' },
-];
+export function buildTargetLanguageOptions(
+  capabilities: CourseLanguageCapability[]
+): TargetLanguageOption[] {
+  return capabilities
+    .filter((capability) => capability.course_available)
+    .map((capability) => ({
+      code: capability.code,
+      name: TARGET_LANGUAGE_LABELS[capability.code]?.name ?? capability.name,
+      flag: TARGET_LANGUAGE_LABELS[capability.code]?.flag ?? capability.code.toUpperCase(),
+    }));
+}
+
+export function buildVocabularyGoalOptions(
+  capability: CourseLanguageCapability | undefined
+): VocabularyGoalOption[] {
+  return (capability?.goals ?? []).map((goal) => ({
+    ...goal,
+    label: new Intl.NumberFormat('pt-BR').format(goal.rank),
+    description: goal.content_status === 'ready'
+      ? `${goal.deliverable_word_count} palavras com exercícios locais nesta faixa.`
+      : `Meta de expansão por frequência; ${goal.deliverable_word_count} palavras têm exercícios locais hoje.`,
+  }));
+}
 
 export function buildProfileStats(
   stats: Awaited<ReturnType<typeof statsService.getBasicStats>>

@@ -27,6 +27,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     editTargetLanguage,
     editUsername,
     editWordGoalRank,
+    editVocabularyGoals,
     errorMessage,
     editingUser,
     focusedIndex,
@@ -35,9 +36,11 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     nativeLanguage,
     newUsername,
     targetLanguage,
+    targetLanguages,
     userToDelete,
     users,
     wordGoalRank,
+    vocabularyGoals,
     handleCancelEdit,
     handleConfirmDelete,
     handleCreateUser,
@@ -137,7 +140,9 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
                 nativeLanguage={nativeLanguage}
                 newUsername={newUsername}
                 targetLanguage={targetLanguage}
+                targetLanguages={targetLanguages}
                 wordGoalRank={wordGoalRank}
+                vocabularyGoals={vocabularyGoals}
                 onNativeLanguageChange={setNativeLanguage}
                 onSubmit={handleCreateUser}
                 onTargetLanguageChange={setTargetLanguage}
@@ -159,6 +164,8 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
           editUsername={editUsername}
           editWordGoalRank={editWordGoalRank}
           isOpen={editingUser !== null}
+          targetLanguages={targetLanguages}
+          vocabularyGoals={editVocabularyGoals}
           onCancel={handleCancelEdit}
           onNativeLanguageChange={setEditNativeLanguage}
           onSave={() => editingUser ? handleSaveEdit(editingUser) : Promise.resolve()}

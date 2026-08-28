@@ -3,7 +3,6 @@
 set -euo pipefail
 
 PROJECT_NAME="${WORDBRIDGE_SMOKE_PROJECT:-wordbridge-smoke}"
-DB_PORT="${WORDBRIDGE_DB_PORT:-55433}"
 API_PORT="${WORDBRIDGE_API_PORT:-18000}"
 FRONTEND_PORT="${WORDBRIDGE_FRONTEND_PORT:-13007}"
 DOCKER_SUBNET="${WORDBRIDGE_DOCKER_SUBNET:-172.29.0.0/16}"
@@ -17,7 +16,6 @@ usage() {
     echo
     echo "Environment overrides:"
     echo "  WORDBRIDGE_SMOKE_PROJECT  Compose project name (default: wordbridge-smoke)"
-    echo "  WORDBRIDGE_DB_PORT        Host Postgres port (default: 55433)"
     echo "  WORDBRIDGE_API_PORT       Host API port (default: 18000)"
     echo "  WORDBRIDGE_FRONTEND_PORT  Host frontend port (default: 13007)"
     echo "  WORDBRIDGE_DOCKER_SUBNET  Compose network subnet (default: 172.29.0.0/16)"
@@ -47,7 +45,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-export WORDBRIDGE_DB_PORT="$DB_PORT"
 export WORDBRIDGE_API_PORT="$API_PORT"
 export WORDBRIDGE_FRONTEND_PORT="$FRONTEND_PORT"
 export WORDBRIDGE_DOCKER_SUBNET="$DOCKER_SUBNET"
@@ -115,7 +112,7 @@ fi
 echo "Preparing clean smoke stack: ${PROJECT_NAME}"
 "${COMPOSE_CMD[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 
-echo "Starting default stack on ports db=${DB_PORT}, api=${API_PORT}, frontend=${FRONTEND_PORT} and subnet ${DOCKER_SUBNET}"
+echo "Starting default stack on loopback ports api=${API_PORT}, frontend=${FRONTEND_PORT} and subnet ${DOCKER_SUBNET}"
 if [[ "$SKIP_BUILD" -eq 1 ]]; then
     "${COMPOSE_CMD[@]}" up -d db api frontend
 else

@@ -2676,3 +2676,33 @@ módulo responsável pela sua intervenção pedagógica.
 - [ACL 2024 — Revita](https://aclanthology.org/2024.sigturk-1.9/)
 - [ACL 2024 — BIPED](https://aclanthology.org/2024.acl-long.186/)
 - [EMNLP 2024 — Remediating Learner Errors](https://aclanthology.org/2024.emnlp-main.478/)
+
+## 2026-08-28 - Tornar curso local e fronteira de rede honestos por padrão
+
+Status: aceito
+
+### Contexto
+
+Francês aparecia no onboarding sem frases entregáveis, metas lexicais podiam soar
+como catálogo pronto e o Compose publicava banco e serviços auxiliares em todas as
+interfaces. Além disso, o runtime ativava tradução Google HTTP por padrão, embora
+o produto se apresente como local.
+
+Foram comparados flags estáticos no frontend, um manifesto manual duplicado e um
+read model derivado do conteúdo instalado. Foi escolhido o read model, porque o
+banco é a fonte real de disponibilidade e a mesma regra precisa proteger a API.
+
+### Decisão
+
+- criar o contrato versionado `course-capabilities-v1`
+- considerar um curso disponível somente quando houver frase cloze entregável
+- rejeitar criação/troca de perfil para idioma sem curso, sem fallback silencioso
+- apresentar metas como ranks de expansão e mostrar a cobertura local atual
+- desativar tradução por rede por padrão
+- publicar somente API/frontend em `127.0.0.1`; manter serviços internos sem porta host
+- executar a descoberta pytest completa no CI
+
+### Fontes primárias consultadas
+
+- [Docker Compose — ports](https://docs.docker.com/reference/compose-file/services/#ports)
+- [FastAPI — Security](https://fastapi.tiangolo.com/tutorial/security/)

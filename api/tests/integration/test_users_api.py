@@ -12,10 +12,10 @@ class TestUsersAPI:
     def test_list_users_empty(self, client: TestClient):
         """Test listing users when database is empty"""
         response = client.get("/api/v1/users/")
-        assert response.status_code == 200
+        assert response.status_code == 200, response.text
         assert response.json() == []
 
-    def test_create_user_basic(self, client: TestClient, sample_languages):
+    def test_create_user_basic(self, client: TestClient, sample_languages, sample_sentences):
         """Test creating a basic user"""
         user_data = {
             "username": "newuser",
@@ -26,14 +26,14 @@ class TestUsersAPI:
 
         response = client.post("/api/v1/users/", json=user_data)
 
-        assert response.status_code == 200
+        assert response.status_code == 200, response.text
         data = response.json()
         assert data["username"] == "newuser"
         assert data["language_preference"] == "pt"
         assert "id" in data
         assert "created_at" in data
 
-    def test_create_user_with_goal_100(self, client: TestClient, sample_languages):
+    def test_create_user_with_goal_100(self, client: TestClient, sample_languages, sample_sentences):
         """Test creating user with specific word goal rank"""
         user_data = {
             "username": "goal100user",
@@ -48,22 +48,21 @@ class TestUsersAPI:
         data = response.json()
         assert data["username"] == "goal100user"
 
-    def test_create_user_french_target(self, client: TestClient, sample_languages):
-        """Test creating user with French as target language"""
+    def test_create_user_rejects_target_without_deliverable_course(self, client: TestClient, sample_languages):
+        """Configured language is not selectable until it has deliverable content."""
         user_data = {
             "username": "frenchlearner",
             "language_preference": "pt",
             "target_language": "fr",
-            "word_goal_rank": 150
+            "word_goal_rank": 100
         }
 
         response = client.post("/api/v1/users/", json=user_data)
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["username"] == "frenchlearner"
+        assert response.status_code == 422
+        assert response.json()["detail"]["error"] == "Course content unavailable"
 
-    def test_create_user_duplicate_username(self, client: TestClient, sample_languages):
+    def test_create_user_duplicate_username(self, client: TestClient, sample_languages, sample_sentences):
         """Test creating user with duplicate username fails"""
         user_data = {
             "username": "duplicate",

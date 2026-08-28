@@ -10,7 +10,7 @@ Use este checklist antes de tirar um PR de release local do modo draft.
 
 ## Runtime padrão
 
-- [ ] `WORDBRIDGE_DB_PORT=55432 docker compose config --quiet`
+- [ ] `docker compose config --quiet`
 - [ ] `./scripts/smoke_local.sh`
 - [ ] `curl -fsS http://127.0.0.1:8000/health`
 - [ ] `curl -fsS http://127.0.0.1:3007 >/dev/null`
@@ -33,11 +33,11 @@ Use este checklist antes de tirar um PR de release local do modo draft.
 
 ## Perfis opcionais
 
-- [ ] `WORDBRIDGE_DB_PORT=55432 docker compose --profile audio config --quiet`
-- [ ] `WORDBRIDGE_DB_PORT=55432 docker compose --profile ai config --quiet`
+- [ ] `docker compose --profile audio config --quiet`
+- [ ] `docker compose --profile ai config --quiet`
 - [ ] `docker run --rm wordbridge-coach-tts piper --help >/dev/null`
-- [ ] Validar runtime completo de `audio`, usando `WORDBRIDGE_TTS_PORT` se `8001` estiver ocupada.
-- [ ] Validar runtime completo de `ai`, usando `WORDBRIDGE_LLM_PORT`, `WORDBRIDGE_LLM_CHAT_PORT`, `WORDBRIDGE_LLM_TEACHER_PORT` e `WORDBRIDGE_LANGUAGETOOL_PORT` quando as portas padrão estiverem ocupadas.
+- [ ] Validar runtime completo de `audio` pelo proxy do frontend ou com `docker compose exec tts`.
+- [ ] Validar runtime completo de `ai` pela API; LLM e LanguageTool não publicam portas no host.
 - [ ] Registrar VRAM livre antes de iniciar LLM local.
 
 ## Calibração
@@ -45,7 +45,7 @@ Use este checklist antes de tirar um PR de release local do modo draft.
 - [ ] Exportar sinais pedagógicos depois de uma sessão real:
 
 ```bash
-WORDBRIDGE_DB_PORT=55432 docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo
+docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo
 ```
 
 - [ ] Registrar se os sinais batem com a experiência real da sessão.
@@ -57,4 +57,4 @@ WORDBRIDGE_DB_PORT=55432 docker compose exec -T api python scripts/export_pedago
 - [ ] Atualizar `docs/ROADMAP.md` se algum item da fase mudou de status.
 - [ ] Pushar branch e atualizar PR.
 
-Nota: `./scripts/smoke_local.sh` usa portas/subnet próprios por padrão (`55433`, `18000`, `13007`, `172.29.0.0/16`) para não colidir com a stack principal deixada ativa para teste manual.
+Nota: `./scripts/smoke_local.sh` usa portas/subnet próprios por padrão (`18000`, `13007`, `172.29.0.0/16`) para não colidir com a stack principal deixada ativa para teste manual.

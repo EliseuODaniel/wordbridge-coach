@@ -324,30 +324,24 @@ Para validar integração local:
 ./scripts/smoke_local.sh
 ```
 
-Esse é o smoke recomendado para o stack padrão. Ele usa `wordbridge-smoke` como projeto Compose temporário, sobe `db/api/frontend`, aplica migrations, roda seed, valida `/health`, valida o frontend, cria um perfil via API e carrega a primeira atividade contextual. Por padrão ele usa portas e subnet próprios (`55433`, `18000`, `13007`, `172.29.0.0/16`) para poder rodar mesmo quando a stack principal está ativa em `55432`, `8000` e `3007`.
+Esse é o smoke recomendado para o stack padrão. Ele usa `wordbridge-smoke` como projeto Compose temporário, sobe `db/api/frontend`, aplica migrations, roda seed, valida `/health`, valida o frontend, cria um perfil via API e carrega a primeira atividade contextual. Por padrão ele usa portas e subnet próprios (`18000`, `13007`, `172.29.0.0/16`) para poder rodar mesmo quando a stack principal está ativa em `8000` e `3007`.
 
 Fluxo manual equivalente:
 
 ```bash
-WORDBRIDGE_DB_PORT=55432 docker compose up -d --build db api frontend
+docker compose up -d --build db api frontend
 docker compose exec -T api alembic upgrade head
 docker compose exec -T api python scripts/seed_data.py
 curl -fsS http://localhost:8000/health
 curl -fsS http://localhost:3007 >/dev/null
-WORDBRIDGE_DB_PORT=55432 docker compose down --remove-orphans
+docker compose down --remove-orphans
 ```
 
 Portas e subnet do compose podem ser sobrescritos por:
 
-- `WORDBRIDGE_DB_PORT`
 - `WORDBRIDGE_API_PORT`
 - `WORDBRIDGE_FRONTEND_PORT`
 - `WORDBRIDGE_DOCKER_SUBNET`
-- `WORDBRIDGE_TTS_PORT`
-- `WORDBRIDGE_LLM_PORT`
-- `WORDBRIDGE_LLM_CHAT_PORT`
-- `WORDBRIDGE_LLM_TEACHER_PORT`
-- `WORDBRIDGE_LANGUAGETOOL_PORT`
 
 Para validar o contrato OpenCode sem rede:
 
@@ -375,17 +369,18 @@ docker compose --profile ai ps
 ```
 
 O stack padrão usa `CHAT_LLM_PROVIDER=mock` para que o Chat Coach continue testável sem IA local. O perfil `ai` exige modelos GGUF em `llm_models/`, GPU NVIDIA/CUDA para os serviços `llama.cpp` configurados, `CHAT_LLM_PROVIDER=llamacpp` e portas livres para `8080`, `8081`, `8082` e `8010`. Se uma dessas precondições não estiver disponível, registre a limitação e valide pelo menos `CHAT_LLM_PROVIDER=llamacpp CHAT_LLM_STRICT=true docker compose --profile ai config --quiet`. Na estação usada em 2026-05-05, a porta `8080` estava ocupada por outro projeto, então o runtime completo do perfil não foi iniciado.
-Quando as portas padrão estiverem ocupadas, use `WORDBRIDGE_LLM_PORT`, `WORDBRIDGE_LLM_CHAT_PORT`, `WORDBRIDGE_LLM_TEACHER_PORT` e `WORDBRIDGE_LANGUAGETOOL_PORT` para validar os serviços em portas alternativas. Na estação usada em 2026-05-05, LanguageTool validou em `18110`; o LLM completo não foi iniciado porque havia apenas cerca de 3.3 GB de VRAM livre com outro LLM ativo.
+LLM e LanguageTool permanecem na rede interna. Valide seus healthchecks por
+`docker compose exec` ou pelo comportamento da API, sem publicar portas auxiliares.
 
 Para validar áudio local, o perfil `audio` usa Piper TTS e mantém modelos no volume `tts_models`:
 
 ```bash
 docker compose --profile audio build tts
 docker compose --profile audio run --rm --no-deps tts python -m unittest discover -s tests -v
-docker compose --profile audio up -d tts
+docker compose --profile audio up -d tts frontend
 docker run --rm wordbridge-coach-tts piper --help >/dev/null
 curl -D - -o /tmp/wordbridge-audio.wav \
-  'http://127.0.0.1:8001/api/tts/sentence/check?text=Practice%20makes%20progress.&lang=en'
+  'http://127.0.0.1:3007/api/tts/sentence/check?text=Practice%20makes%20progress.&lang=en'
 file /tmp/wordbridge-audio.wav
 ```
 
@@ -393,15 +388,16 @@ Repita o mesmo `curl`: a primeira resposta deve informar `X-Cache: MISS` e a seg
 `X-Cache: HIT`. O health expõe `available_languages` e `loaded_languages`; este último
 deve respeitar `TTS_MAX_LOADED_VOICES` (default `1`).
 
-O perfil `audio` publica `8001`; quando a porta já estiver ocupada por outro serviço local, prefira validar build/import/CLI da imagem e registrar a limitação antes de subir o serviço. Na estação usada em 2026-05-05, a porta `8001` estava ocupada por outro projeto, então a validação ficou em `docker compose --profile audio config --quiet` e `docker run --rm wordbridge-coach-tts piper --help >/dev/null`.
-Com `WORDBRIDGE_TTS_PORT`, o runtime completo pode ser validado sem liberar `8001`; na estação usada em 2026-05-05, `WORDBRIDGE_TTS_PORT=18101 docker compose --profile audio up -d tts` + `/health` passou.
+O perfil `audio` não publica `8001`; o navegador chega ao TTS exclusivamente pelo
+proxy do frontend. O health isolado pode ser validado com
+`docker compose --profile audio exec -T tts curl -fsS http://localhost:8001/health`.
 
 ## Calibração pedagógica
 
 Depois de uma sessão real, exporte os sinais atuais do usuário:
 
 ```bash
-WORDBRIDGE_DB_PORT=55432 docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo
+docker compose exec -T api python scripts/export_pedagogy_calibration.py --username demo
 ```
 
 Esse export deve ser comparado com a experiência observada antes de ajustar limiares pedagógicos. O protocolo completo fica em `docs/CALIBRATION.md`.
@@ -460,7 +456,7 @@ Existe um baseline inicial de quality gate em `.github/workflows/quality.yml` co
 
 - `frontend`: `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`
 - `compose`: `docker compose config --quiet`
-- `api`: trilhas críticas já validadas de draft/state/feedback/contexto/adapters/handlers/entrega/texto/rest/conversation/generation/runtime/websocket/orquestração/utilitários de chat, autofill Lingvist, fluxo legado `/cards/next`, WebSocket, progressão, Spec4 e avaliação determinística de sinais pedagógicos
+- `api`: descoberta pytest completa; todo novo teste passa a ser gate automaticamente
 - `e2e-chromium`: Playwright Chromium cobrindo a suíte completa de `tests/e2e/tests/*.spec.ts` contra o stack padrão `db/api/frontend`, sem IA local e sem TTS obrigatório
 
 ## Regra prática
@@ -470,5 +466,5 @@ Existe um baseline inicial de quality gate em `.github/workflows/quality.yml` co
 - mudanças de fluxo crítico: rode `npm run test:ci` em `tests/e2e/`; use `npm run test:smoke` apenas quando a intenção for um check curto de sanidade
 - mudanças amplas: valide também `docker compose`, `alembic upgrade head` e healthchecks
 - mudanças em `docker-compose.yml`, `frontend/nginx.conf`, startup da API ou scripts de setup precisam validar o runtime padrão `db/api/frontend`, não só `docker compose config`
-- se `5432` estiver ocupada no host, use `WORDBRIDGE_DB_PORT=55432` para o stack local sem afetar a rede interna do compose
-- use `INSTALL_ARGOS=true` apenas quando precisar validar tradução offline por Argos; a imagem base da API não instala essa dependência pesada por padrão
+- o Postgres padrão não publica porta no host; `db_test` usa somente `127.0.0.1:5433`
+- use `INSTALL_ARGOS=true` apenas para validar tradução offline por Argos; tradução por rede fica desligada por padrão

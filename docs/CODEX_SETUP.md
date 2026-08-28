@@ -85,9 +85,9 @@ Runtime local padrão:
 ./scripts/smoke_local.sh
 ```
 
-Use `WORDBRIDGE_DB_PORT=55432` quando a porta `5432` já estiver ocupada no host.
-
-Nota operacional: a imagem base da API não instala Argos Translate por padrão. Use `INSTALL_ARGOS=true` apenas quando precisar validar tradução offline por Argos; o caminho padrão usa o provider HTTP configurado no compose.
+O Postgres padrão não publica porta no host. A imagem base da API não instala
+Argos Translate; o curso versionado é o caminho padrão e qualquer tradução por
+rede exige opt-in explícito.
 
 Compose com áudio local opcional:
 

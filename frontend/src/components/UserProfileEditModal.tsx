@@ -1,6 +1,10 @@
 import React from 'react';
 
-import { NATIVE_LANGUAGES, TARGET_LANGUAGES, VOCABULARY_GOALS } from './userSelectionConfig';
+import {
+  NATIVE_LANGUAGES,
+  type TargetLanguageOption,
+  type VocabularyGoalOption,
+} from './userSelectionConfig';
 import Modal from './ui/Modal';
 
 interface UserProfileEditModalProps {
@@ -10,6 +14,8 @@ interface UserProfileEditModalProps {
   editUsername: string;
   editWordGoalRank: number;
   isOpen: boolean;
+  targetLanguages: TargetLanguageOption[];
+  vocabularyGoals: VocabularyGoalOption[];
   onCancel: () => void;
   onNativeLanguageChange: (value: string) => void;
   onSave: () => Promise<void>;
@@ -25,6 +31,8 @@ const UserProfileEditModal: React.FC<UserProfileEditModalProps> = ({
   editUsername,
   editWordGoalRank,
   isOpen,
+  targetLanguages,
+  vocabularyGoals,
   onCancel,
   onNativeLanguageChange,
   onSave,
@@ -51,7 +59,7 @@ const UserProfileEditModal: React.FC<UserProfileEditModalProps> = ({
       <div>
         <span className="mb-2 block text-sm font-medium text-gray-300">Idioma de estudo</span>
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Idioma de estudo">
-          {TARGET_LANGUAGES.map((lang) => (
+          {targetLanguages.map((lang) => (
             <button
               key={lang.code}
               type="button"
@@ -93,7 +101,7 @@ const UserProfileEditModal: React.FC<UserProfileEditModalProps> = ({
         <span className="mb-2 block text-sm font-medium text-gray-300">Meta de vocabulário</span>
         <div className="rounded-2xl border border-white/[0.07] bg-gray-950/35 p-3">
           <div className="grid grid-cols-3 gap-2" role="group" aria-label="Meta de vocabulário">
-            {VOCABULARY_GOALS.map((goal) => (
+            {vocabularyGoals.map((goal) => (
               <button
                 key={goal.rank}
                 type="button"
@@ -111,7 +119,7 @@ const UserProfileEditModal: React.FC<UserProfileEditModalProps> = ({
             ))}
           </div>
           <div className="mt-3 text-center text-xs text-gray-400">
-            {VOCABULARY_GOALS.find((goal) => goal.rank === editWordGoalRank)?.description}
+            {vocabularyGoals.find((goal) => goal.rank === editWordGoalRank)?.description}
           </div>
         </div>
       </div>
