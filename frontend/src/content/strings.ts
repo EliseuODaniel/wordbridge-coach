@@ -126,6 +126,7 @@ export const strings = {
       listeningResponse: 'Ouvindo…',
       listenResponseAria: 'Ouvir resposta do coach',
       listenResponseError: 'Não foi possível reproduzir esta resposta. Verifique o perfil de áudio local.',
+      autoListen: 'Ouvir novas respostas automaticamente',
       voice: {
         transcribing: 'Transcrevendo no seu computador…',
         noSpeech: 'Não consegui reconhecer fala nesta gravação. Tente mais perto do microfone.',

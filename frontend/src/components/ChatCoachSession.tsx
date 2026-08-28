@@ -124,6 +124,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
         >
           <div className="relative flex min-h-0 min-w-0 flex-col" data-testid="chat-coach-conversation">
             <ChatCoachMessagePane
+              conversationId={conversationId}
               messages={messages}
               isStreaming={isStreaming}
               currentAssistantResponse={currentAssistantResponse}

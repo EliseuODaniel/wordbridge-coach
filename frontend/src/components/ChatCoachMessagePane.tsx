@@ -5,6 +5,7 @@ import { audioService } from '../services/audio';
 import { strings } from '../content/strings';
 
 interface ChatCoachMessagePaneProps {
+  conversationId: string | null;
   messages: MessageDisplay[];
   isStreaming: boolean;
   currentAssistantResponse: string;
@@ -15,6 +16,7 @@ interface ChatCoachMessagePaneProps {
 }
 
 const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
+  conversationId,
   messages,
   isStreaming,
   currentAssistantResponse,
@@ -25,8 +27,14 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
 }) => {
   const [speakingMessageId, setSpeakingMessageId] = React.useState<string | null>(null);
   const [audioError, setAudioError] = React.useState<string | null>(null);
+  const [autoListen, setAutoListen] = React.useState(
+    () => window.localStorage.getItem('wordbridge-chat-auto-listen') === 'true',
+  );
+  const lastSeenAssistantRef = React.useRef<string | null>(null);
+  const messagesRef = React.useRef(messages);
+  messagesRef.current = messages;
 
-  const speakMessage = async (message: MessageDisplay) => {
+  const speakMessage = React.useCallback(async (message: MessageDisplay) => {
     setAudioError(null);
     setSpeakingMessageId(message.id);
     try {
@@ -36,11 +44,46 @@ const ChatCoachMessagePane: React.FC<ChatCoachMessagePaneProps> = ({
     } finally {
       setSpeakingMessageId(null);
     }
+  }, [language]);
+
+  React.useEffect(() => {
+    const latestAssistant = [...messagesRef.current].reverse().find((message) => message.role === 'assistant');
+    lastSeenAssistantRef.current = latestAssistant?.id ?? null;
+    setAudioError(null);
+    audioService.stopCurrentAudio();
+  }, [conversationId]);
+
+  React.useEffect(() => {
+    const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
+    if (!latestAssistant || latestAssistant.id === lastSeenAssistantRef.current) return;
+    lastSeenAssistantRef.current = latestAssistant.id;
+    if (autoListen && !isStreaming) void speakMessage(latestAssistant);
+  }, [autoListen, isStreaming, messages, speakMessage]);
+
+  React.useEffect(() => () => audioService.stopCurrentAudio(), []);
+
+  const toggleAutoListen = (enabled: boolean) => {
+    setAutoListen(enabled);
+    window.localStorage.setItem('wordbridge-chat-auto-listen', String(enabled));
+    const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
+    lastSeenAssistantRef.current = latestAssistant?.id ?? null;
+    if (!enabled) audioService.stopCurrentAudio();
   };
 
   return (
     <>
       <div className="mx-auto min-h-0 w-full max-w-[50rem] flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5 min-[1800px]:max-w-[64rem]" ref={messageListRef as React.RefObject<HTMLDivElement>}>
+        <div className="flex justify-end">
+          <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border border-white/[0.07] bg-gray-900/80 px-3 text-xs text-gray-300">
+            <input
+              type="checkbox"
+              checked={autoListen}
+              onChange={(event) => toggleAutoListen(event.target.checked)}
+              className="accent-primary-400"
+            />
+            {strings.session.chat.autoListen}
+          </label>
+        </div>
         {messages.length === 0 ? (
           <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center py-8 text-center">
             <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl bg-violet-400/10 text-violet-200">
