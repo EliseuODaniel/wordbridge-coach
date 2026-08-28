@@ -2455,6 +2455,11 @@
             ],
             "title": "Mode"
           },
+          "reset_learning_history": {
+            "default": false,
+            "title": "Reset Learning History",
+            "type": "boolean"
+          },
           "target_language": {
             "anyOf": [
               {

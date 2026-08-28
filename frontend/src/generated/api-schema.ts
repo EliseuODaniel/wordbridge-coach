@@ -2089,6 +2089,11 @@ export interface components {
             language_preference?: string | null;
             /** Mode */
             mode?: string | null;
+            /**
+             * Reset Learning History
+             * @default false
+             */
+            reset_learning_history?: boolean;
             /** Target Language */
             target_language?: string | null;
             /** Username */

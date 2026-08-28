@@ -150,6 +150,45 @@ class TestUsersAPI:
         # New cards should exist for the new language
         assert final_states > 0
 
+    def test_target_language_change_requires_explicit_history_reset(
+        self,
+        client: TestClient,
+        test_user,
+        user_card_states,
+        db_session,
+    ):
+        db_session.add(ReviewEvent(
+            user_id=test_user.id,
+            card_id=user_card_states[0].card_id,
+            quality=5,
+            response_time_ms=400,
+            user_answer="book",
+            correct_answer="book",
+            was_correct=True,
+            created_at=utc_now(),
+        ))
+        db_session.commit()
+
+        refused = client.patch(
+            f"/api/v1/users/{test_user.id}",
+            json={"target_language": "fr"},
+        )
+
+        assert refused.status_code == 409
+        assert refused.json()["detail"]["error"] == "Learning history reset required"
+        db_session.refresh(test_user)
+        assert test_user.target_language_obj.code == "en"
+        assert db_session.query(ReviewEvent).filter(ReviewEvent.user_id == test_user.id).count() == 1
+
+        accepted = client.patch(
+            f"/api/v1/users/{test_user.id}",
+            json={"target_language": "fr", "reset_learning_history": True},
+        )
+
+        assert accepted.status_code == 200
+        assert accepted.json()["target_language"] == "fr"
+        assert db_session.query(ReviewEvent).filter(ReviewEvent.user_id == test_user.id).count() == 0
+
     def test_update_user_native_language(self, client: TestClient, test_user):
         """Test updating user native language"""
         update_data = {

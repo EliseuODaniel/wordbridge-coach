@@ -10,25 +10,12 @@ from app.core.database import get_db
 from app.core.time import utc_now
 from app.models import (
     Card,
-    ChatConversation,
-    ChatLessonHistory,
-    ChatMessage,
     Language,
-    LearnerSkillState,
     MemoryStage,
-    PedagogicalObservation,
-    PlacementAssessment,
-    ReviewEvent,
     Sentence,
     User,
     UserCardState,
-    UserDailyStats,
     UserFrequencyProgress,
-    UserLLMPreferences,
-    UserLexicalState,
-    UserSessionStats,
-    UserThemeStats,
-    UserWordStats,
     Word,
 )
 from app.services.course_capability_service import (
@@ -42,6 +29,10 @@ from app.schemas.user import (
     UserResponse,
 )
 from app.services.user_profile_read_service import list_profile_summaries, serialize_user
+from app.services.learner_data_service import (
+    delete_learner_owned_data,
+    user_has_learning_history,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -292,8 +283,6 @@ async def update_user(
 
         # Track if target_language is being changed
         target_language_changed = False
-        old_target_language_id = user.target_language_id
-
         # Update fields if provided
         if user_data.username is not None:
             # Check if username already exists (excluding current user)
@@ -326,8 +315,21 @@ async def update_user(
 
             # Check if target language is actually changing
             if user.target_language_id != target_lang.id:
+                if (
+                    user_has_learning_history(db, user_id=user.id)
+                    and not user_data.reset_learning_history
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail={
+                            "error": "Learning history reset required",
+                            "message": (
+                                "Changing target language removes language-bound progress, "
+                                "placement and conversations. Retry with reset_learning_history=true."
+                            ),
+                        },
+                    )
                 target_language_changed = True
-                old_target_language_id = user.target_language_id
                 user.target_language_id = target_lang.id
 
         # Spec4: Update word_goal_rank if provided
@@ -381,18 +383,17 @@ async def update_user(
             user.mode = user_data.mode
             logger.debug("Updated mode for user %s to %s", user_id, user_data.mode)
 
+        if target_language_changed:
+            delete_learner_owned_data(
+                db,
+                user_id=user.id,
+                include_model_preferences=False,
+            )
+
         db.commit()
         db.refresh(user)
 
-        # If target language changed, reset user progress for new language
         if target_language_changed:
-            print(f"Target language changed for user {user_id}, resetting progress for new language")
-            # Remove existing UserCardState records for old language
-            db.query(UserCardState).filter(UserCardState.user_id == user_id).delete()
-            # Remove existing UserWordStats records for old language
-            db.query(UserWordStats).filter(UserWordStats.user_id == user_id).delete()
-            db.commit()
-            # Initialize new cards for the new target language
             initialize_user_card_states(db, user_id, user.target_language_id)
 
         return _serialize_user_response(user)
@@ -423,42 +424,11 @@ async def delete_user(
                 detail={"error": "User not found", "message": f"User with ID {user_id} not found"}
             )
 
-        # Delete every direct and transitive learner-owned row explicitly. The
-        # schema contains historical foreign keys without ON DELETE CASCADE, so
-        # relying on a subset here makes profile cleanup fail as features grow.
-        conversation_ids = db.query(ChatConversation.id).filter(
-            ChatConversation.user_id == user_id,
+        deleted_records = delete_learner_owned_data(
+            db,
+            user_id=user.id,
+            include_model_preferences=True,
         )
-        deleted_chat_messages = db.query(ChatMessage).filter(
-            ChatMessage.conversation_id.in_(conversation_ids),
-        ).delete(synchronize_session=False)
-        deleted_lesson_history = db.query(ChatLessonHistory).filter(
-            ChatLessonHistory.conversation_id.in_(conversation_ids),
-        ).delete(synchronize_session=False)
-        deleted_conversations = db.query(ChatConversation).filter(
-            ChatConversation.user_id == user_id,
-        ).delete(synchronize_session=False)
-
-        owned_models = (
-            ("pedagogical_observations", PedagogicalObservation),
-            ("placement_assessments", PlacementAssessment),
-            ("learner_skill_states", LearnerSkillState),
-            ("llm_preferences", UserLLMPreferences),
-            ("lexical_states", UserLexicalState),
-            ("frequency_progress", UserFrequencyProgress),
-            ("daily_stats", UserDailyStats),
-            ("session_stats", UserSessionStats),
-            ("theme_stats", UserThemeStats),
-            ("card_states", UserCardState),
-            ("word_stats", UserWordStats),
-            ("review_events", ReviewEvent),
-        )
-        deleted_records = {
-            label: db.query(model).filter(model.user_id == user_id).delete(
-                synchronize_session=False,
-            )
-            for label, model in owned_models
-        }
 
         # Finally delete the user
         db.delete(user)
@@ -469,9 +439,6 @@ async def delete_user(
             "deleted_records": {
                 "user": 1,
                 **deleted_records,
-                "chat_messages": deleted_chat_messages,
-                "chat_lesson_history": deleted_lesson_history,
-                "chat_conversations": deleted_conversations,
             }
         }
 

@@ -31,6 +31,7 @@ class UpdateUserRequest(BaseModel):
     target_language: Optional[str] = None
     word_goal_rank: Optional[int] = None
     mode: Optional[str] = None
+    reset_learning_history: bool = False
 
 
 class UserProfileStatsResponse(BaseModel):
