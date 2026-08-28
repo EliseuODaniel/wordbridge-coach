@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "api:types": "openapi-typescript ../api/openapi.json -o src/generated/api-schema.ts --alphabetize --default-non-nullable false",
+    "api:types:check": "npm run api:types -- --check",
     "typecheck": "tsc -b",
     "build": "vite build",
-    "check": "npm run lint && npm run typecheck && npm run build",
+    "check": "npm run api:types:check && npm run lint && npm run typecheck && npm run build",
     "test": "vitest run",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -28,6 +30,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "openapi-typescript": "^7.12.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.9.3",

@@ -1,50 +1,22 @@
 import api from './apiClient';
 import { buildApiUrl } from './transportUrls';
 import type { LearningContext } from './apiCards';
+import type { components } from '../generated/api-schema';
 
-export interface SpeechCapabilities {
-  available: boolean;
-  provider: 'whisper.cpp';
-  model: string;
-  local_processing: true;
-  stored: false;
-  max_duration_seconds: number;
-  max_upload_bytes: number;
-  assessment_kind: 'recognition_clarity';
-  phoneme_scoring: false;
-  prosody_scoring: false;
-  pronunciation_claim: string;
-  notice: string;
-}
+type Schemas = components['schemas'];
 
-export interface SpeechTranscription {
-  transcript: string;
-  language: string;
-  provider: 'whisper.cpp';
-  local_processing: true;
-  stored: false;
-  notice: string;
-}
+export type SpeechCapabilities = Schemas['SpeechCapabilitiesResponse'];
 
-export interface SpeechWordFeedback {
-  expected: string;
-  status: 'matched' | 'missing' | 'different';
-  heard: string | null;
-}
+export type SpeechTranscription = Schemas['SpeechTranscriptionResponse'];
 
-export interface SpeechAssessment extends SpeechTranscription {
-  expected_text: string;
-  clarity: 'clear' | 'mostly_clear' | 'try_again';
-  matched_words: number;
-  expected_words: number;
-  words: SpeechWordFeedback[];
-  extra_words: string[];
-  limitation: string;
-  adaptive_action: 'advance' | 'retry_same' | 'review_later';
+export type SpeechWordFeedback = Schemas['SpeechWordFeedback'];
+
+type GeneratedSpeechAssessment = Schemas['SpeechAssessmentResponse'];
+
+export type SpeechAssessment = Omit<GeneratedSpeechAssessment, 'focus_words' | 'learning_context'> & {
   focus_words: string[];
-  attempt_number: number;
   learning_context: LearningContext | null;
-}
+};
 
 const speechForm = (audio: Blob, language: string): FormData => {
   const form = new FormData();

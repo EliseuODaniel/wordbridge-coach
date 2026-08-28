@@ -1,40 +1,16 @@
 import api from './apiClient';
 import type { JsonObject } from './apiErrors';
-import type { PlacementResponse } from './apiLearning';
+import type { components } from '../generated/api-schema';
 
-export interface User {
-  id: string;
-  username: string;
-  language_preference: string;
-  target_language: string;
-  word_goal_rank: number;
-  mode: string;
-  created_at: string;
-}
+type Schemas = components['schemas'];
 
-export interface CreateUserRequest {
-  username: string;
-  language_preference?: string;
-  target_language?: string;
-  word_goal_rank?: number;
-  mode?: string;
-}
+export type User = Schemas['UserResponse'];
 
-export interface UpdateUserRequest {
-  username?: string;
-  language_preference?: string;
-  target_language?: string;
-  word_goal_rank?: number;
-  mode?: string;
-}
+export type CreateUserRequest = Schemas['CreateUserRequest'];
 
-export interface UserProfileSummary extends User {
-  stats: {
-    mastered_words: number;
-    accuracy: number;
-  };
-  placement: PlacementResponse | null;
-}
+export type UpdateUserRequest = Schemas['UpdateUserRequest'];
+
+export type UserProfileSummary = Schemas['UserProfileSummaryResponse'];
 
 export const usersApi = {
   listUsers: async (): Promise<User[]> => {

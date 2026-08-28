@@ -1,42 +1,15 @@
 import api from './apiClient';
+import type { components } from '../generated/api-schema';
 
-export type PlacementModality = 'reading' | 'listening' | 'writing' | 'speaking';
+type Schemas = components['schemas'];
 
-export interface PlacementResponse {
-  id: string;
-  user_id: string;
-  assessment_version: string;
-  status: 'completed';
-  self_report: Record<PlacementModality, number>;
-  modality_scores: Record<PlacementModality, number>;
-  provisional_cefr: string;
-  confidence: number;
-  objective_evidence_count: number;
-  evidence_basis: string;
-  certification_claim: false;
-  completed_at: string;
-}
+export type PlacementModality = keyof Schemas['PlacementSelfReport'];
 
-export interface CommunicationMission {
-  id: string;
-  title: string;
-  scenario: string;
-  learner_role: string;
-  coach_role: string;
-  mission_type: 'interaction' | 'mediation';
-  cefr_level: string;
-  target_skill_code: string;
-  can_do: string;
-  learning_goal: string;
-  expected_intent: string;
-  success_criteria: string[];
-  opening: string;
-}
+export type PlacementResponse = Schemas['PlacementResponse'];
 
-export interface CommunicationMissionCatalog {
-  catalog_version: string;
-  missions: CommunicationMission[];
-}
+export type CommunicationMission = Schemas['CommunicationMissionResponse'];
+
+export type CommunicationMissionCatalog = Schemas['CommunicationMissionCatalogResponse'];
 
 export const learningApi = {
   listMissions: async (signal?: AbortSignal): Promise<CommunicationMissionCatalog> => {

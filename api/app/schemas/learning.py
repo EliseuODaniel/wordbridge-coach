@@ -21,13 +21,22 @@ class PlacementRequest(BaseModel):
     self_report: PlacementSelfReport
 
 
+class PlacementModalityScores(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reading: float = Field(..., ge=0, le=100)
+    listening: float = Field(..., ge=0, le=100)
+    writing: float = Field(..., ge=0, le=100)
+    speaking: float = Field(..., ge=0, le=100)
+
+
 class PlacementResponse(BaseModel):
     id: str
     user_id: str
     assessment_version: str
     status: Literal["completed"]
-    self_report: dict[str, int]
-    modality_scores: dict[str, float]
+    self_report: PlacementSelfReport
+    modality_scores: PlacementModalityScores
     provisional_cefr: str
     confidence: float
     objective_evidence_count: int
