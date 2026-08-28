@@ -104,6 +104,70 @@ def test_chat_stream_does_not_mix_mock_after_a_partial_remote_response():
     assert asyncio.run(run()) == ["Partial"]
 
 
+def test_chat_stream_retries_once_when_transport_fails_before_output():
+    call_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return httpx.Response(503, request=request)
+        return _sse_response(
+            {"type": "response.output_text.delta", "delta": "Recovered"},
+            {"type": "response.completed"},
+        )
+
+    async def run():
+        provider = OpenCodeLLMProvider(
+            "test-key",
+            transport=httpx.MockTransport(handler),
+            fallback_to_mock=False,
+        )
+        try:
+            return "".join([
+                token
+                async for token in provider.chat_stream(
+                    [{"role": "user", "content": "Hello"}],
+                    "",
+                    {},
+                )
+            ])
+        finally:
+            await provider.close()
+
+    assert asyncio.run(run()) == "Recovered"
+    assert call_count == 2
+
+
+def test_chat_stream_does_not_retry_non_retryable_http_error():
+    call_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        return httpx.Response(400, request=request)
+
+    async def run():
+        provider = OpenCodeLLMProvider(
+            "test-key",
+            transport=httpx.MockTransport(handler),
+            fallback_to_mock=False,
+        )
+        try:
+            with pytest.raises(httpx.HTTPStatusError):
+                async for _token in provider.chat_stream(
+                    [{"role": "user", "content": "Hello"}],
+                    "",
+                    {},
+                ):
+                    pass
+        finally:
+            await provider.close()
+
+    asyncio.run(run())
+    assert call_count == 1
+
+
 def test_chat_stream_rejects_non_text_message_content():
     async def run():
         provider = OpenCodeLLMProvider("test-key", fallback_to_mock=False)

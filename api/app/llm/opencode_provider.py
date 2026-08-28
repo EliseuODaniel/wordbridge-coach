@@ -57,6 +57,11 @@ _MIN_CHAT_OUTPUT_TOKENS = 4_096
 _MIN_STRUCTURED_OUTPUT_TOKENS = 4_096
 _MAX_OUTPUT_TOKENS = 4_096
 _STRUCTURED_MAX_ATTEMPTS = 2
+_STREAM_MAX_ATTEMPTS = 2
+_DEFAULT_RETRY_DELAY_S = 0.25
+_MAX_RETRY_DELAY_S = 5.0
+_MAX_CONNECT_TIMEOUT_S = 10.0
+_MAX_POOL_TIMEOUT_S = 5.0
 
 
 class OpenCodeLLMProvider(LLMProvider):
@@ -99,8 +104,13 @@ class OpenCodeLLMProvider(LLMProvider):
         self.supports_structured = bool(contract["supports_structured"])
         self.responses_url = str(contract["url"])
         self.fallback_to_mock = fallback_to_mock
+        request_timeout = float(timeout)
         self.client = httpx.AsyncClient(
-            timeout=httpx.Timeout(timeout),
+            timeout=httpx.Timeout(
+                request_timeout,
+                connect=min(request_timeout, _MAX_CONNECT_TIMEOUT_S),
+                pool=min(request_timeout, _MAX_POOL_TIMEOUT_S),
+            ),
             headers={
                 "Authorization": f"Bearer {cleaned_key}",
                 "Content-Type": "application/json",
@@ -109,6 +119,34 @@ class OpenCodeLLMProvider(LLMProvider):
         )
         self._mock = MockLLMProvider()
         self._has_fallen_back = False
+
+    @staticmethod
+    def _is_retryable_error(error: Exception) -> bool:
+        if isinstance(error, httpx.HTTPStatusError):
+            status = error.response.status_code
+            return status in {408, 429} or status >= 500
+        return isinstance(
+            error,
+            (
+                httpx.TimeoutException,
+                httpx.NetworkError,
+                json.JSONDecodeError,
+                ValidationError,
+                RuntimeError,
+            ),
+        )
+
+    @staticmethod
+    def _retry_delay(error: Exception, attempt: int) -> float:
+        """Honor short Retry-After hints while keeping interactive waits bounded."""
+        if isinstance(error, httpx.HTTPStatusError):
+            retry_after = error.response.headers.get("retry-after")
+            if retry_after:
+                try:
+                    return min(max(float(retry_after), 0.0), _MAX_RETRY_DELAY_S)
+                except ValueError:
+                    pass
+        return min(_DEFAULT_RETRY_DELAY_S * (2**attempt), _MAX_RETRY_DELAY_S)
 
     @staticmethod
     def _text_input(messages: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -236,26 +274,47 @@ class OpenCodeLLMProvider(LLMProvider):
             _MIN_CHAT_OUTPUT_TOKENS,
         )
         emitted = False
-        try:
-            async for token in self._stream_response(request_messages, max_output_tokens):
-                emitted = True
-                yield token
-        except Exception as error:
-            if emitted or not self.fallback_to_mock:
-                logger.warning("OpenCode chat stream failed without fallback: %s", type(error).__name__)
-                raise
-            if not self._has_fallen_back:
+        last_error: Exception | None = None
+        for attempt in range(_STREAM_MAX_ATTEMPTS):
+            try:
+                async for token in self._stream_response(request_messages, max_output_tokens):
+                    emitted = True
+                    yield token
+                return
+            except Exception as error:
+                last_error = error
+                can_retry = (
+                    not emitted
+                    and attempt + 1 < _STREAM_MAX_ATTEMPTS
+                    and self._is_retryable_error(error)
+                )
+                if not can_retry:
+                    break
                 logger.warning(
-                    "OpenCode chat stream failed; falling back to mock: %s",
+                    "OpenCode chat stream failed with %s before output; retrying once",
                     type(error).__name__,
                 )
-                self._has_fallen_back = True
-            async for token in self._mock.chat_stream(
-                messages,
-                system_prompt,
-                generation_config,
-            ):
-                yield token
+                await asyncio.sleep(self._retry_delay(error, attempt))
+
+        assert last_error is not None
+        if emitted or not self.fallback_to_mock:
+            logger.warning(
+                "OpenCode chat stream failed without fallback: %s",
+                type(last_error).__name__,
+            )
+            raise last_error
+        if not self._has_fallen_back:
+            logger.warning(
+                "OpenCode chat stream failed; falling back to mock: %s",
+                type(last_error).__name__,
+            )
+            self._has_fallen_back = True
+        async for token in self._mock.chat_stream(
+            messages,
+            system_prompt,
+            generation_config,
+        ):
+            yield token
 
     async def request_structured_output(
         self,
@@ -282,6 +341,7 @@ class OpenCodeLLMProvider(LLMProvider):
         for attempt in range(_STRUCTURED_MAX_ATTEMPTS):
             attempt_started = perf_counter()
             attempt_outcome = "failure"
+            retry_delay = _DEFAULT_RETRY_DELAY_S
             try:
                 response = await self.client.post(self.responses_url, json=payload)
                 response.raise_for_status()
@@ -289,29 +349,17 @@ class OpenCodeLLMProvider(LLMProvider):
                 result = response_model.model_validate(json.loads(content)).model_dump()
                 attempt_outcome = "success"
                 return result
-            except httpx.HTTPStatusError as error:
-                status = error.response.status_code
-                retryable = status in {408, 429} or status >= 500
-                if not retryable or attempt + 1 >= _STRUCTURED_MAX_ATTEMPTS:
-                    raise
-                logger.warning(
-                    "OpenCode structured request returned HTTP %s; retrying once",
-                    status,
-                )
-            except (
-                httpx.TimeoutException,
-                httpx.NetworkError,
-                json.JSONDecodeError,
-                ValidationError,
-                RuntimeError,
-                ValueError,
-            ) as error:
-                if attempt + 1 >= _STRUCTURED_MAX_ATTEMPTS:
+            except Exception as error:
+                if (
+                    attempt + 1 >= _STRUCTURED_MAX_ATTEMPTS
+                    or not self._is_retryable_error(error)
+                ):
                     raise
                 logger.warning(
                     "OpenCode structured request failed with %s; retrying once",
                     type(error).__name__,
                 )
+                retry_delay = self._retry_delay(error, attempt)
             finally:
                 runtime_metrics.observe_external(
                     provider="opencode",
@@ -319,7 +367,7 @@ class OpenCodeLLMProvider(LLMProvider):
                     outcome=attempt_outcome,
                     duration_ms=(perf_counter() - attempt_started) * 1000,
                 )
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(retry_delay)
 
         raise RuntimeError("OpenCode structured request exhausted its retry budget")
 
