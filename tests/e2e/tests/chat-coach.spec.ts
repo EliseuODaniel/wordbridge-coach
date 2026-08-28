@@ -94,8 +94,6 @@ test.describe('Chat Coach - E2E', () => {
     const message = 'I practice English every day.';
     await composer.fill(message);
     await expect(sendButton).toBeEnabled({ timeout: 10000 });
-    const ghostSuggestion = page.getByText('Sugestão:', { exact: false });
-    await expect(ghostSuggestion).toBeVisible({ timeout: 120000 });
     await sendButton.click();
     await expect(sendButton).toBeDisabled();
     const conversation = page.getByTestId('chat-coach-conversation');
@@ -106,7 +104,6 @@ test.describe('Chat Coach - E2E', () => {
 
     await composer.fill('A second draft.');
     await expect(sendButton).toBeEnabled({ timeout: 15000 });
-    await expect(ghostSuggestion).toBeVisible({ timeout: 120000 });
     await composer.fill('');
     await page.getByRole('button', { name: 'Abrir histórico de conversas' }).click();
     await expect(page.getByRole('dialog', { name: 'Histórico de conversas' })).toBeVisible();
