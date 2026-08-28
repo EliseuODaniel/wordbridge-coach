@@ -18,6 +18,8 @@ def test_runtime_metrics_expose_only_bounded_aggregates():
         "status_class": "2xx",
         "count": 2,
         "average_ms": 20.0,
+        "p50_ms_upper_bound": 50.0,
+        "p95_ms_upper_bound": 50.0,
         "max_ms": 30.0,
     }]
     assert snapshot["external"][0]["provider"] == "opencode"
@@ -25,3 +27,20 @@ def test_runtime_metrics_expose_only_bounded_aggregates():
     serialized = str(snapshot).casefold()
     assert "answer=" not in serialized
     assert "user_id" not in serialized
+
+
+def test_runtime_metrics_keep_bounded_latency_percentiles_without_raw_samples():
+    metrics = RuntimeMetrics()
+    for duration in (20, 80, 220, 900, 12_000, 180_000):
+        metrics.observe_external(
+            provider="opencode",
+            operation="structured_attempt",
+            outcome="success",
+            duration_ms=duration,
+        )
+
+    row = metrics.snapshot()["external"][0]
+
+    assert row["p50_ms_upper_bound"] == 250.0
+    assert row["p95_ms_upper_bound"] == 180_000.0
+    assert "latency_buckets" not in row
