@@ -1,6 +1,6 @@
 # Architecture
 
-Data de referência: 2026-08-27
+Data de referência: 2026-08-28
 
 ## Visão geral
 
@@ -94,7 +94,9 @@ uma transcrição por vez por padrão.
 
 O ASR é um instrumento de transcrição. A comparação determinística palavra a
 palavra se chama `recognition_clarity` e nunca é convertida em nota de pronúncia,
-fonema, sotaque ou prosódia.
+fonema ou sotaque. O navegador calcula também um perfil acústico local de ritmo,
+pausas, proporção de voz e variação de pitch; essas medidas são orientação
+descritiva e continuam sem alegar diagnóstico fonético ou prosódico calibrado.
 
 ### Infra local
 
@@ -224,14 +226,14 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - itens cloze precisam ter exatamente uma lacuna, offsets coerentes, contexto mínimo, palavra-alvo e status `approved`, `validated` ou `literary` antes de entrar na sessão
 - placeholders gerados automaticamente deixaram de ser criados; ausência de corpus válido resulta em ausência de card, não em frase inventada
 - o pacote `contemporary-en-v1` é autoral, idempotente, versionado e inclui domínio, faixa instrucional, licença e competência
-- o catálogo retomável `everyday-en-v3` preserva quatro contextos cotidianos dos 68 termos anteriores e contém hoje 69 palavras/276 frases; expansão só entra por checkpoint integralmente validado, sem colocar a LLM no caminho crítico da sessão
+- o catálogo retomável `everyday-en-v3` preserva quatro contextos cotidianos dos 68 termos anteriores e cobre os ranks NGSL 1–500; os 24 itens legados fora dessa faixa permanecem para não remover conteúdo já entregue, totalizando 524 palavras/2.096 frases. Expansão só entra por checkpoint integralmente validado, sem colocar a LLM no caminho crítico da sessão
 - o `card_id` continua sendo a identidade estável do scheduler por palavra, enquanto `sentence_id` identifica a variante exibida e registrada no evento; trocar o contexto não cria quatro agendas concorrentes para o mesmo vocabulário
-- `generate_everyday_content.py` envia ao OpenCode somente palavra, classe gramatical e candidatos textuais; não envia dados do aluno, ferramentas, anexos, caminhos ou conteúdo de arquivos. A geração é opt-in, tem retries limitados e checkpoints atômicos
+- `generate_everyday_content.py` envia ao OpenCode somente palavra, classe gramatical e candidatos textuais; não envia dados do aluno, ferramentas, anexos, caminhos ou conteúdo de arquivos. A geração é opt-in, tem retries limitados, concorrência limitada, lock exclusivo e checkpoints atômicos
 - `validated` identifica conteúdo de autoria automatizada que passou pela segunda edição do modelo e pelos invariantes locais; não é apresentado como revisão humana
 - literatura em domínio público continua disponível, marcada separadamente de inglês contemporâneo
 - a prática de fala usa `MediaRecorder`, permite replay e revoga a URL em memória ao sair; upload existe somente para o ASR local após ação explícita, com limites de tipo/tamanho/duração/concorrência e retenção zero
 - a fala persiste somente evidência pedagógica derivada (score, tentativa, uso do áudio-modelo e palavras esperadas a retomar); áudio e transcrição continuam descartados, e implantações não locais devem manter `speech` desligado até adicionar autenticação e autorização por usuário
-- avaliação fonética real permanece uma integração futura: requer modelo especializado e calibração, pois ASR geral não sustenta alegações sobre fonemas, tonicidade, ritmo ou prosódia
+- avaliação fonética real permanece uma integração futura: requer modelo especializado e calibração, pois ASR e medidas acústicas gerais não sustentam alegações sobre fonemas, tonicidade ou qualidade de pronúncia
 
 - `pedagogical_observation` usa `pedagogy-event-v2`, declara a origem da evidência e pode apontar para o sentido lexical observado
 - `student_profile_json` usa `student-profile-v2` e guarda sinais longitudinais, idioma de feedback, scaffolding, `pedagogical_state` e `pedagogical_metrics`
@@ -239,12 +241,14 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - `chat_lesson_history` guarda snapshots desse frame para analytics e replay pedagógico
 - `learning_context` é a projeção compacta desse estado para modos de card (`Spec4` e `Lingvist`), incluindo sinais de retenção, pressão de review, pacing e melhor próximo modo
 - `adaptive_learning_service.py` produz uma política por atividade (`practice`, `listening`, `speaking`, `chat`) e uma leitura honesta do currículo, separando meta de rank, lexicon disponível, conteúdo validado, recuperação independente e retenção
-- `GET /api/v1/runtime/metrics` expõe agregados process-local de HTTP, OpenCode e WebSocket sem conteúdo ou identificadores; reiniciar a API zera os contadores
+- `GET /api/v1/runtime/metrics` expõe contagem, média, máximo e percentis aproximados p50/p95 em buckets fixos para HTTP, OpenCode e WebSocket, sem conteúdo ou identificadores; reiniciar a API zera os contadores
 - `SpeechCapabilitiesResponse` declara `phoneme_scoring=false` e `prosody_scoring=false`; forced alignment/ASR geral não é tratado como avaliação especializada de pronúncia
 - `course_capability_service.py` é o contrato de disponibilidade do curso: onboarding e API só aceitam idiomas com conteúdo local entregável, e cada meta mostra separadamente lista de frequência, exercícios locais e lacuna editorial
 - a análise do Chat é persistida como sinal formativo de baixa confiança e nunca atualiza `learner_skill_state`; prática objetiva e reconhecimento local de fala continuam sendo as fontes de evidência de domínio
 - a progressão lexical percorre a sequência ordenada de ranks com conteúdo entregável; ranks brutos sem exercício não bloqueiam a janela, mas permanecem visíveis como lacuna editorial
 - `build_pedagogical_analytics_projection()` é a projeção read-side atual para analytics pedagógico; endpoint ou tabela dedicada ficam adiados até existir necessidade de consulta longitudinal mais pesada
+- `GET /api/v1/users/summaries` é o read model agregado do onboarding: número de perfis não altera o total fixo de quatro consultas SQL
+- `api/openapi.json` é o contrato versionado da API; `frontend/src/generated/api-schema.ts` é gerado por `openapi-typescript`, e gates backend/frontend recusam drift silencioso
 
 ## Pontos de acoplamento
 
@@ -262,5 +266,6 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 2. Reduzir acoplamento entre modos de treino.
 3. Tornar regras de domínio mais explícitas.
 4. Separar melhor código de produto, código experimental e snapshots históricos.
-5. Expandir smoke automatizado para cobrir troca de modo e Chat Coach quando o custo de runtime estiver menor.
+5. Manter contratos de componente, acessibilidade e regressão visual nos dois viewports físicos usados pelo produto.
 6. Transformar sinais pedagógicos em métricas avaliáveis cada vez mais próximas de dados reais, mantendo datasets pequenos e estáveis para regressão.
+7. Isolar futuramente a execução E2E em banco efêmero por padrão; a limpeza prefixada antes/depois protege o banco local atual, mas isolamento elimina resíduos mesmo sob encerramento abrupto do runner.

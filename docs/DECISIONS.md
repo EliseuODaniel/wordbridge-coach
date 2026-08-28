@@ -2769,3 +2769,73 @@ contrato os havia produzido.
 
 - [W3C OntoLex-Lemon — core model](https://www.w3.org/community/ontolex/wiki/OntoLex_Core_Model)
 - [Council of Europe — CEFR Companion Volume](https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions)
+
+## 2026-08-28 - Endurecer contratos, leituras agregadas e operações editoriais
+
+Status: aceito
+
+### Contexto
+
+O onboarding carregava estatísticas em chamadas proporcionais ao número de
+perfis, os tipos TypeScript duplicavam manualmente contratos FastAPI e a expansão
+editorial podia ficar longa demais para uma única chamada sem checkpoint. Trocar
+o idioma de um perfil também apagava apenas parte da evidência pedagógica, o que
+permitia estado cruzado entre cursos.
+
+### Decisão
+
+- expor um read model de resumo de perfis com quatro consultas SQL fixas e
+  preservar perfis criados enquanto a leitura estiver em voo
+- versionar `api/openapi.json`, gerar os tipos frontend e bloquear drift nos gates
+  de ambos os lados
+- separar limites do Chat em tempo real dos limites maiores do workflow editorial;
+  o OpenCode faz no máximo um retry transitório e nunca repete após emitir token
+- tornar a geração de conteúdo retomável, com lock exclusivo, concorrência
+  limitada, divisão de lotes e publicação atômica somente após validação
+- materializar palavras-alvo de todos os packs antes de persistir frases/cards,
+  tornando o primeiro seed completo e independente da ordem dos packs
+- exigir confirmação explícita para trocar idioma quando já existe evidência e,
+  quando autorizado, remover toda a história ligada ao idioma por um único serviço
+- calcular percentis operacionais por buckets fixos, sem armazenar amostras,
+  prompts, respostas, áudio ou identificadores
+
+### Impacto
+
+O custo do onboarding deixa de crescer como `1 + 2N`, alterações de API passam a
+falhar cedo quando o frontend estiver desatualizado e o workflow Muse pode ser
+retomado sem aceitar catálogo parcial. Preferências de modelo sobrevivem a um
+reset pedagógico explícito; revisões, placement, conversas e observações antigas
+não vazam para o novo idioma.
+
+## 2026-08-28 - Separar feedback acústico de avaliação de pronúncia
+
+Status: aceito
+
+### Contexto
+
+Whisper mede reconhecimento de fala, não qualidade fonética. Forced alignment
+localiza segmentos esperados, mas também não produz por si só uma nota calibrada.
+Providers cloud especializados exigem envio do áudio, credencial e consentimento,
+o que muda a fronteira de privacidade do produto local.
+
+### Decisão
+
+- manter transcrição e comparação lexical no ASR local, com retenção zero
+- calcular no navegador duração, ritmo, pausas, proporção de voz e variação de
+  pitch, exibindo-os como perfil acústico descritivo
+- não produzir score de fonema, sotaque, tonicidade ou pronúncia a partir dessas
+  medidas
+- adiar um provider especializado até haver adapter opt-in separado, consentimento,
+  rubrica humana e conjunto de calibração por idioma
+
+### Impacto
+
+O Laboratório de fala oferece orientação prática adicional sem transformar uma
+heurística em diagnóstico. Uma experiência comparável a ELSA no nível fonético
+continua um programa de produto e validação, não um rótulo sobre ASR genérico.
+
+### Fontes primárias consultadas
+
+- [Azure Speech — Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment)
+- [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io/)
+- [Parselmouth](https://parselmouth.readthedocs.io/)

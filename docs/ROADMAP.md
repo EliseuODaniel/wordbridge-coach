@@ -3,6 +3,55 @@
 Data de início desta nova fase: 2026-03-23
 Atualização mais recente: 2026-08-28
 
+## Fase 14: Evidência real, escala curricular e isolamento operacional
+
+Status: planejado; estes são os gaps residuais depois da fundação multimodal
+
+### P0 antes de expor fora da máquina local
+
+- [ ] adicionar autenticação, autorização por perfil, proteção CSRF/origem e
+  rate limits antes de publicar API, WebSocket, áudio ou métricas fora de loopback
+- [ ] executar E2E por padrão em banco/Compose efêmero, para que encerramento
+  abrupto do runner nunca deixe perfis descartáveis no banco pessoal
+- [ ] formalizar threat model dos providers cloud e consentimento por finalidade;
+  Chat textual não autoriza upload futuro de áudio
+
+### P1 pedagógico
+
+- [ ] coletar sessões consentidas e calibrar placement, suporte, reaprendizagem,
+  transferência entre modalidades e FSRS com recordação atrasada real
+- [ ] expandir o catálogo validado para 1.500, 3.000 e 5.000 ranks com revisão
+  humana amostral, auditoria de sentido/função e métricas de diversidade
+- [ ] avaliar pronúncia especializada por fonema/tonicidade/prosódia em provider
+  opt-in separado, contra rubrica de professores e diferentes sotaques
+- [ ] adicionar conversação oral mãos livres e tarefas de transferência (ouvir,
+  negociar sentido, narrar, resumir e mediar), com interrupção e controle do aluno
+- [ ] medir resultados por `can-do` e retenção, não por tempo de tela, streak ou
+  autoavaliação isolada; publicar os limites de confiança de cada estimativa
+
+### P1 arquitetural
+
+- [ ] substituir o artefato monolítico de conteúdo por packs versionados e
+  manifestos assinados antes de crescer para 5.000 itens, mantendo ingestão
+  transacional e rollback
+- [ ] decompor o coordenador de Chat em máquina de estados/efeitos testável e
+  consolidar cancelamento, reconexão, idempotência e fallback do provider
+- [ ] persistir ou exportar métricas operacionais agregadas somente se houver uma
+  pergunta real de suporte; manter retenção e cardinalidade limitadas
+- [ ] oferecer exportação/exclusão verificável de progresso, conversas e eventos,
+  além do backup técnico do PostgreSQL
+
+### P2 produto e qualidade
+
+- [ ] testar onboarding e sessões com leitores de tela, teclado, baixa visão e
+  usuários nos dois ambientes físicos, além de axe e snapshots automatizados
+- [ ] adicionar um painel simples de “por que este exercício agora?” e controles
+  para intensidade, áudio, pistas e recomendações adaptativas
+- [ ] ampliar cursos somente quando cada idioma tiver conteúdo, voz, ASR,
+  segmentação lexical e rubricas próprias; não clonar heurísticas do inglês
+- [ ] manter avaliação humana periódica das respostas do tutor por assunto,
+  nível, segurança pedagógica, factualidade e latência
+
 ## Fase 13: Laboratório de fala local e progressão oral
 
 Status: primeira fatia implementada; avaliação fonética e conversação mãos livres permanecem planejadas
@@ -14,6 +63,7 @@ Status: primeira fatia implementada; avaliação fonética e conversação mãos
 - [x] apresentar somente “clareza reconhecida”, sem transformar ASR geral em nota falsa de pronúncia
 - [x] permitir ditado local no Chat Coach, com revisão textual antes do envio
 - [x] permitir ouvir respostas persistidas do coach pelo Piper no idioma-alvo
+- [x] medir localmente ritmo, pausas, proporção de voz e variação de pitch sem apresentar isso como nota de pronúncia
 - [ ] criar um pequeno conjunto consentido de gravações de referência e medir WER por idioma/nível/ruído antes de trocar o modelo `base`
 - [ ] avaliar um adapter de pronúncia especializado (fonema, tonicidade, ritmo e prosódia) com rubrica humana e calibração; cloud somente como provider opt-in separado
 - [ ] adicionar turno oral mãos livres opcional (VAD → ASR → tutor → TTS), com cancelamento, interrupção e limite de sessão
@@ -343,7 +393,7 @@ Prioridade alta:
 - [x] transformar correções recorrentes do Chat em modelagem natural no turno seguinte sem tratar avaliação de LLM como domínio objetivo
 - [x] carregar e validar os 10.000 ranks licenciados, cobrindo estruturalmente metas de 3.000/5.000
 - [x] separar na API/UI meta lexical, cobertura de conteúdo, recuperação independente e retenção demonstrada
-- [ ] expandir editorialmente o catálogo contemporâneo de 69 para 500, depois 1.500, 3.000 e 5.000 itens; cada pack exige geração, revisão independente, validação local, tradução e auditoria de licença
+- [~] expandir editorialmente o catálogo contemporâneo para 500, depois 1.500, 3.000 e 5.000 ranks; a faixa NGSL 1–500 está coberta e preserva 24 itens legados adicionais, enquanto as próximas faixas permanecem pendentes; cada pack exige geração, revisão independente, validação local, tradução e auditoria de licença
 - [ ] calibrar os limiares por modalidade com uso longitudinal real; os valores atuais são conservadores e cobertos por testes, não uma validação clínica ou certificadora
 
 ## Fase 10: currículo validável, privacidade e arquitetura pedagógica
@@ -360,8 +410,8 @@ Fundação imediata:
 - [~] calibrar retenção atrasada, transferência, dependência de pistas e probabilidades de domínio com dados reais; relatório e mínimos implementados, coleta longitudinal pendente
 - [ ] evoluir fala para fonemas, tonicidade, ritmo e prosódia com avaliador especializado e explicação por LLM
 - [x] adicionar escuta ativa, missões comunicativas e mediação sobre o mesmo núcleo pedagógico
-- [~] decompor coordenação do Chat/frontend, validar contratos externos em runtime e otimizar projeções/consultas; geração automática integral de tipos ainda pendente
-- [~] adicionar observabilidade local sem texto/áudio, testes de componentes, axe e regressão visual; agregados, Vitest, axe e contratos responsivos implementados, snapshots visuais versionados ainda pendentes
+- [~] decompor coordenação do Chat/frontend, validar contratos externos em runtime e otimizar projeções/consultas; tipos frontend agora são gerados do OpenAPI e o onboarding usa read model de quatro consultas, restando decomposição adicional do coordenador de Chat
+- [x] adicionar observabilidade local sem texto/áudio, testes de componentes, axe e regressão visual; percentis agregados, Vitest, axe, contratos responsivos e snapshots dos dois viewports reais estão versionados
 
 ## Critérios de sucesso
 

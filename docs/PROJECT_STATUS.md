@@ -22,32 +22,42 @@ longitudinal pode mudar o apoio, mas não troca silenciosamente a missão escolh
 A lista de frequência inglesa agora compõe os 2.809 lemas oficiais do NGSL 1.2
 com um suplemento OpenSubtitles limpo até 10.000 ranks; origem, versão e licença
 ficam persistidas por rank. O catálogo editorial `everyday-en-v3` é retomável e
-tem hoje 69 palavras/276 frases validadas: preserva as 68 palavras do pack anterior
-e acrescenta apenas o lote Muse que concluiu antes de a API gratuita falhar. Isso
-é reportado como checkpoint parcial, não como promessa de 500 palavras prontas.
+cobre integralmente os ranks NGSL 1–500, preservando ainda 24 itens legados fora
+da faixa: são 524 palavras e 2.096 frases validadas, todas com tradução pt-BR. A
+expansão usa autoria e edição Muse, checkpoints atômicos e validação local; a LLM
+nunca entra na sessão do aluno.
 
-O runtime agora expõe somente métricas agregadas em memória — rota/status/latência,
-chamadas externas por operação e WebSockets ativos — sem IDs, query strings,
-prompts, respostas, áudio ou texto do aluno. A fronteira WebSocket do frontend
-valida eventos em runtime; Vitest entrou no CI e Playwright ganhou axe e um fluxo
-áudio-primeiro. O ASR declara no contrato e na UI que não mede fonemas ou prosódia.
+O runtime agora expõe somente métricas agregadas em memória — rota/status,
+média/máximo, percentis aproximados p50/p95, chamadas externas por operação e
+WebSockets ativos — sem IDs, query strings, prompts, respostas, áudio ou texto do
+aluno. A fronteira WebSocket valida eventos em runtime; o contrato OpenAPI gera os
+tipos TypeScript e gates recusam drift. Vitest cobre serviços e primitivos de UI;
+Playwright cobre axe, áudio-primeiro, responsividade e snapshots dos dois viewports
+reais. O ASR declara no contrato e na UI que não mede fonemas ou pronúncia.
 
 Por fim, foi removida a origem dos perfis demonstrativos recorrentes: endpoints de
 card exigem `user_id` e nunca criam `demo`; `seed_data.py` só cria esse perfil com
 `--with-demo-user`. O banco principal permanece com um único perfil real.
 
-A validação integrada final executou `346` testes backend, `3` testes Vitest,
+A validação integrada final executou `358` testes backend, `10` testes Vitest,
 lint, typecheck e build do frontend, auditorias npm sem vulnerabilidades e os
-`38` cenários Playwright Chromium contra a imagem final. A rodada E2E também
+`41` cenários Playwright Chromium contra a imagem final. A rodada E2E também
 expôs e fechou uma corrida no onboarding: estatísticas carregadas em segundo
 plano não podem mais sobrescrever um perfil criado enquanto a carga estava em
 voo. O teardown removeu os 30 perfis `E2E_` e o banco terminou somente com
 `eliseu`; Compose padrão e perfis opcionais validaram, e Alembic está em
 `20260828000500 (head)`.
 
+O seed limpo em banco descartável criou todo o curso na primeira execução e a
+seguinte produziu `0 frases / 0 cards`. Essa aceitação encontrou e corrigiu uma
+dependência de ordem entre packs: palavras-alvo agora são materializadas antes de
+qualquer frase, além de eliminar consultas repetidas por item. No banco principal,
+o endpoint de capacidades confirma 524 palavras entregáveis, 2.116 frases totais
+e cobertura `ready` para as metas 100 e 500.
+
 Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. A pista visual segue a hierarquia do Lingvist: informação gramatical e um bloco de tradução ficam imediatamente abaixo da frase. Em `Aprendendo`/`Reaprendendo`, a tradução da palavra e da frase vem aberta e já conta como apoio; em `Revisando`/`Consolidando`, começa recolhida e só entra na telemetria quando exposta. Após um acerto, uma barra contínua mostra o tempo restante e a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
 
-O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre 68 termos ingleses com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1; o dicionário local versionado também cobre esses 68 termos, evitando pistas de palavra vazias sem depender de tradução online. Separadamente, a lista licenciada de frequência agora é carregada e validada de forma idempotente: há 10.000 ranks e 9.984 tokens ingleses utilizáveis, incluindo as metas de 3.000 e 5.000. Isso ainda não equivale a 5.000 palavras ensináveis: o pack ativo v3 possui 69 palavras com exercícios contemporâneos validados. A UI e a API distinguem meta, cobertura local, recuperação independente e retenção para não apresentar a preferência de 5.000 como aprendizado concluído. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição no catálogo atual; validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
+O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v3` cobre os primeiros 500 ranks NGSL e preserva 24 itens legados adicionais, com quatro frases contemporâneas e cotidianas por item (2.096 no total), tradução pt-BR, domínio e faixa instrucional. Separadamente, a lista licenciada de frequência é carregada e validada de forma idempotente: há 10.000 ranks e 9.984 tokens ingleses utilizáveis, incluindo as metas de 3.000 e 5.000. Isso ainda não equivale a 5.000 palavras ensináveis: somente a primeira faixa de 500 está editorialmente coberta. A UI e a API distinguem meta, cobertura local, recuperação independente e retenção para não apresentar a preferência de 5.000 como aprendizado concluído. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição; validadores locais exigem cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
 
 O onboarding agora consulta `GET /api/v1/course-capabilities`: somente idiomas com conteúdo local entregável podem criar ou receber perfis, e cada meta mostra quantos itens da faixa já possuem exercícios. Francês permanece configurado no banco, mas não é anunciado como curso enquanto não houver conteúdo aprovado. Tradução por rede ficou desligada por padrão. O Compose publica apenas frontend/API em `127.0.0.1`; Postgres, TTS, ASR, LLM e LanguageTool permanecem internos.
 
@@ -78,9 +88,19 @@ Em 2026-08-27 foi entregue a primeira fatia do **Laboratório de fala**. O aluno
 pode ouvir uma frase cotidiana em velocidade normal ou reduzida, gravar, reproduzir
 e, por ação explícita, comparar o que disse com a transcrição do Whisper `base`
 multilíngue. O retorno se chama “clareza reconhecida” e mostra palavras reconhecidas,
-ausentes ou diferentes; não alega medir sotaque, fonemas, ritmo ou prosódia. O mesmo
-ASR oferece ditado revisável no Chat Coach, cujas respostas persistidas agora podem
-ser ouvidas pelo Piper no idioma-alvo.
+ausentes ou diferentes. O navegador acrescenta um perfil acústico privado de
+ritmo, pausas, proporção de voz e variação de pitch; nenhum dos dois alega medir
+sotaque, fonemas ou pronúncia calibrada. O mesmo ASR oferece ditado revisável no
+Chat Coach. Respostas novas e persistidas do coach podem ser ouvidas pelo Piper,
+e a leitura automática é uma preferência local opt-in que nunca reproduz o
+histórico inteiro ao trocar de conversa.
+
+O onboarding passou a consumir um read model agregado: seus resumos mantêm quatro
+consultas SQL independentemente do número de perfis. Criar um perfil durante uma
+leitura em voo não o faz desaparecer da tela. A troca de idioma com histórico
+agora exige confirmação e usa um único serviço para remover revisões, estados,
+placement, observações e conversas do idioma anterior; preferências de modelo são
+preservadas. Exclusão de perfil usa a mesma fronteira completa.
 
 Na mesma data, Prática, Fala e Chat passaram a consumir `adaptive-policy-v2`. A
 Prática reduz dificuldade após uma sequência curta de erros e só aumenta o desafio

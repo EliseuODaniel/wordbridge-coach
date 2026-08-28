@@ -2,17 +2,19 @@
 
 ## Baseline integrado de 2026-08-28
 
-- backend completo: `346 passed`
-- frontend: `3` testes Vitest, lint, typecheck e build Vite aprovados
+- backend completo: `358 passed`
+- frontend: `10` testes Vitest em `6` arquivos, lint, typecheck e build Vite aprovados
 - supply chain: `npm audit` com `0 vulnerabilities` no frontend e no Playwright
 - Compose padrão e perfis `audio`, `speech` e `ai`: configuração válida
 - Alembic: `20260828000500 (head)` no banco principal e cadeia validada desde um schema vazio
-- Playwright Chromium contra `http://127.0.0.1:3007`: `38 passed`; teardown removeu todos os perfis `E2E_`
+- Playwright Chromium contra `http://127.0.0.1:3007`: `41 passed`; teardown removeu todos os perfis `E2E_`
 
-Essa rodada inclui o provider OpenCode real no turno do Chat Coach. Métricas
-agregadas observaram respostas de aproximadamente 14–30 s, sem registrar texto,
-áudio, identificadores ou query strings. O tempo externo não deve ser usado como
-expectativa determinística em CI; contratos internos continuam cobertos por mocks.
+Essa rodada inclui o provider OpenCode real no turno do Chat Coach. O smoke final
+observou streaming do Muse concluído em 12,5 s e análises estruturadas concluídas,
+sem registrar texto, áudio, identificadores ou query strings. O tempo externo não
+deve ser usado como expectativa determinística em CI; contratos internos continuam
+cobertos por mocks. Sugestão inline é semântica opcional para uma frase já correta;
+o E2E exige o contrato estável: persistência, resposta e `teacher_analysis`.
 
 ## Fala local (ASR + TTS)
 
@@ -100,9 +102,65 @@ continua medindo separadamente as palavras com frases entregáveis.
 Regenerar o artefato é uma operação editorial opt-in que envia apenas os termos e candidatos textuais ao OpenCode. Ela requer o provider e o segredo já configurados no container, usa checkpoints e sobrescreve o catálogo versionado; portanto, revise o diff completo antes de aceitar uma nova versão:
 
 ```bash
-docker compose exec -T api python -u scripts/generate_everyday_content.py --batch-size 3
+docker compose exec -T api python -u scripts/generate_everyday_content.py \
+  --batch-size 8 --concurrency 4 --target-count 500
 docker compose exec -T api python scripts/seed_curated_content.py
 ```
+
+O gerador mantém lock exclusivo por artefato, limita concorrência a quatro,
+divide lotes que falham, recomeça do último checkpoint válido e só publica grupos
+que passaram por autoria, edição e validação local. O alvo `500` significa cobrir
+os ranks NGSL 1–500; itens legados fora da faixa são preservados e, por isso, o
+total físico pode ser maior.
+
+## Contrato OpenAPI e frontend
+
+O schema OpenAPI versionado e os tipos consumidos pelo frontend devem mudar na
+mesma revisão:
+
+```bash
+cd api
+PYTHONPATH=. .venv/bin/python scripts/export_openapi.py --check
+PYTHONPATH=. .venv/bin/python -m pytest -q tests/test_openapi_contract.py
+
+cd ../frontend
+npm run api:types:check
+npm run check
+```
+
+Para regenerar deliberadamente depois de alterar um contrato:
+
+```bash
+cd api && PYTHONPATH=. .venv/bin/python scripts/export_openapi.py
+cd ../frontend && npm run api:types
+```
+
+## Componentes, acessibilidade e regressão visual
+
+```bash
+cd frontend
+npm test -- --run
+npm run check
+
+cd ../tests/e2e
+CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test \
+  tests/onboarding-visual.spec.ts --project=chromium
+```
+
+Os baselines representam os viewports CSS efetivos de `2560x1600 @ 175%`
+(`1463x780`) e `3840x2160 @ 150%` (`2560x1320`). Atualizá-los exige inspeção
+visual explícita; a execução normal nunca usa `--update-snapshots`.
+
+Baseline validado para `everyday-en-v3` em 2026-08-28:
+
+- catálogo: 524 palavras, 2.096 frases e cobertura completa dos ranks NGSL
+  1–500, preservando 24 itens legados fora da faixa
+- zero issues determinísticas, palavras/frases/moldes duplicados ou traduções
+  vazias; distribuição A1–B1 em 13 domínios cotidianos
+- endpoint instalado: 524 palavras e 2.116 frases entregáveis no conjunto dos
+  packs; metas 100 e 500 reportadas como `ready`
+- seed em banco descartável: primeira execução completa e execução seguinte com
+  `0 frases / 0 cards`
 
 Baseline validado para `everyday-en-v2` em 2026-08-24:
 
