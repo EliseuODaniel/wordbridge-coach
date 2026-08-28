@@ -1,6 +1,6 @@
 import { test, expect, type Route } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('Word Insights and Statistics', () => {
   test.beforeEach(async ({ page }) => {
@@ -12,6 +12,7 @@ test.describe('Word Insights and Statistics', () => {
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-goal-100"]');
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     // Wait for navigation with faster approach
     try {
@@ -366,6 +367,7 @@ test.describe('Word Insights and Statistics', () => {
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-goal-100"]');
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     // Wait for study session with faster approach
     try {

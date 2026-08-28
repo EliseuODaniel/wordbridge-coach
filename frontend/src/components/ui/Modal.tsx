@@ -189,10 +189,20 @@ const Modal: React.FC<ModalProps> = ({
         onKeyDown={handleTrapKeyDown}
         className="surface-panel max-h-[90vh] w-full max-w-lg overflow-y-auto p-0 outline-none"
       >
-        <div className="border-b border-white/[0.07] px-6 py-5">
+        <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-6 py-5">
           <h2 id={resolvedLabelId} className="text-lg font-semibold text-white">
             {title}
           </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-gray-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+            aria-label="Fechar"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path strokeLinecap="round" d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
         <div className="px-6 py-5">
           {children}

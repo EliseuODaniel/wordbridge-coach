@@ -1,9 +1,9 @@
 import { strings } from '../content/strings';
 
-export type TrainingMode = 'practice' | 'speaking' | 'chat';
+export type TrainingMode = 'practice' | 'listening' | 'speaking' | 'chat';
 
 export const normalizeTrainingMode = (value: string | null): TrainingMode | null => {
-  if (value === 'practice' || value === 'speaking' || value === 'chat') return value;
+  if (value === 'practice' || value === 'listening' || value === 'speaking' || value === 'chat') return value;
   if (value === 'spec4' || value === 'lingvist') return 'practice';
   return null;
 };
@@ -21,6 +21,11 @@ export const TRAINING_MODES: TrainingModeOption[] = [
     id: 'practice',
     ...strings.modes.practice,
     accent: 'from-teal-300 to-cyan-500',
+  },
+  {
+    id: 'listening',
+    ...strings.modes.listening,
+    accent: 'from-amber-300 to-orange-500',
   },
   {
     id: 'speaking',

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('Training mode switching - E2E', () => {
   test('switches between contextual practice and Chat Coach without leaving the session shell', async ({ page }) => {
@@ -10,6 +10,7 @@ test.describe('Training mode switching - E2E', () => {
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-goal-100"]');
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     await expect(page.locator('[data-testid="study-container"]')).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('heading', { name: 'Prática contextual' })).toBeVisible();

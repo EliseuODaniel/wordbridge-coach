@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import LingvistSession from './components/LingvistSession';
 import ChatCoachSession from './components/ChatCoachSession';
 import SpeakingLabSession from './components/SpeakingLabSession';
+import ListeningLabSession from './components/ListeningLabSession';
 import UserSelection from './components/UserSelection';
 import ConnectionBanner from './components/ConnectionBanner';
 import { normalizeTrainingMode, type TrainingMode } from './components/trainingModes';
@@ -73,6 +74,12 @@ function App() {
         />
       ) : trainingMode === 'chat' ? (
         <ChatCoachSession
+          userId={selectedUserId}
+          onExit={handleExit}
+          onModeChange={handleModeSelect}
+        />
+      ) : trainingMode === 'listening' ? (
+        <ListeningLabSession
           userId={selectedUserId}
           onExit={handleExit}
           onModeChange={handleModeSelect}

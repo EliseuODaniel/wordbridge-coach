@@ -22,6 +22,7 @@ import type {
   PongEvent,
   ErrorEvent,
 } from './apiChat';
+import { parseWebSocketServerEvent } from './apiChat';
 import { buildChatWebSocketUrl } from './transportUrls';
 
 export type { WebSocketServerEvent };
@@ -128,7 +129,8 @@ export class ChatWS {
    */
   private handleMessage(data: string): void {
     try {
-      const event: WebSocketServerEvent = JSON.parse(data);
+      const event = parseWebSocketServerEvent(JSON.parse(data));
+      if (!event) throw new Error('Invalid WebSocket server event');
 
       switch (event.type) {
         case 'draft_feedback':

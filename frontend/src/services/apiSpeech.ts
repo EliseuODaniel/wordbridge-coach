@@ -11,6 +11,9 @@ export interface SpeechCapabilities {
   max_duration_seconds: number;
   max_upload_bytes: number;
   assessment_kind: 'recognition_clarity';
+  phoneme_scoring: false;
+  prosody_scoring: false;
+  pronunciation_claim: string;
   notice: string;
 }
 

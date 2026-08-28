@@ -8,6 +8,7 @@ import {
   type CourseLanguageCapability,
 } from '../services/apiCourseCapabilities';
 import { statsService } from '../services/stats';
+import { learningApi, type PlacementResponse } from '../services/apiLearning';
 import type { Profile, ProfileStats } from './ProfileCard';
 import {
   buildProfileStats,
@@ -31,6 +32,7 @@ interface UseUserSelectionResult {
   focusedIndex: number | null;
   loading: boolean;
   profilesLoading: boolean;
+  placementUserId: string | null;
   nativeLanguage: string;
   newUsername: string;
   targetLanguage: string;
@@ -46,6 +48,9 @@ interface UseUserSelectionResult {
   handleKeyDown: (event: React.KeyboardEvent) => void;
   handleSaveEdit: (userId: string) => Promise<void>;
   handleStartLearning: (userId: string, mode: TrainingMode) => void;
+  handleOpenPlacement: (userId: string) => void;
+  handleClosePlacement: () => void;
+  handlePlacementComplete: (placement: PlacementResponse) => void;
   setDeleteConfirm: (userId: string | null) => void;
   setEditNativeLanguage: (value: string) => void;
   setEditTargetLanguage: (value: string) => void;
@@ -58,6 +63,22 @@ interface UseUserSelectionResult {
   setWordGoalRank: (value: number) => void;
   handleCancelEdit: () => void;
 }
+
+export const mergeProfileEnrichment = (
+  currentProfiles: Profile[],
+  enrichedProfiles: Profile[],
+): Profile[] => {
+  const enrichedById = new Map(enrichedProfiles.map((profile) => [profile.id, profile]));
+  return currentProfiles.map((profile) => {
+    const enriched = enrichedById.get(profile.id);
+    if (!enriched) return profile;
+    return {
+      ...profile,
+      stats: enriched.stats,
+      placement: enriched.placement,
+    };
+  });
+};
 
 export const useUserSelection = (
   selectedMode: TrainingMode,
@@ -81,6 +102,7 @@ export const useUserSelection = (
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [placementUserId, setPlacementUserId] = useState<string | null>(null);
   const [courseLanguages, setCourseLanguages] = useState<CourseLanguageCapability[]>([]);
   const prioritizePreferredUser = useCallback((profiles: Profile[]) => {
     if (!preferredUserId) return profiles;
@@ -110,26 +132,33 @@ export const useUserSelection = (
       setUsers(prioritizePreferredUser(usersFromApi.map((user) => ({
         ...user,
         stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
+        placement: null,
       }))));
       setProfilesLoading(false);
       const usersWithStats = await Promise.all(
         usersFromApi.map(async (user) => {
           try {
-            const stats = await statsService.getBasicStats(user.id);
+            const [stats, placement] = await Promise.all([
+              statsService.getBasicStats(user.id),
+              learningApi.getPlacement(user.id),
+            ]);
             return {
               ...user,
               stats: buildProfileStats(stats),
+              placement,
             } satisfies Profile;
           } catch {
             return {
               ...user,
               stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
+              placement: null,
             } satisfies Profile;
           }
         })
       );
-
-      setUsers(prioritizePreferredUser(usersWithStats));
+      setUsers((currentProfiles) => prioritizePreferredUser(
+        mergeProfileEnrichment(currentProfiles, usersWithStats),
+      ));
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Não foi possível carregar os perfis.'));
     } finally {
@@ -176,24 +205,43 @@ export const useUserSelection = (
       const userWithStats = {
         ...newUser,
         stats: { mastered_words: 0, accuracy: 0 } as ProfileStats,
+        placement: null,
       };
       setUsers((prev) => [...prev, userWithStats]);
       setNewUsername('');
 
-      localStorage.setItem('preferredTrainingMode', selectedMode);
-      onUserSelected(newUser.id);
+      setPlacementUserId(newUser.id);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Não foi possível criar o perfil.'));
     } finally {
       setLoading(false);
     }
-  }, [loading, nativeLanguage, newUsername, onUserSelected, selectedMode, targetLanguage, wordGoalRank]);
+  }, [loading, nativeLanguage, newUsername, targetLanguage, wordGoalRank]);
 
   const handleStartLearning = useCallback((userId: string, mode: TrainingMode) => {
+    const profile = users.find((entry) => entry.id === userId);
+    if (profile && !profile.placement) {
+      setPlacementUserId(userId);
+      return;
+    }
     localStorage.setItem('preferredTrainingMode', mode);
     onModeSelect(mode);
     onUserSelected(userId);
-  }, [onModeSelect, onUserSelected]);
+  }, [onModeSelect, onUserSelected, users]);
+
+  const handleOpenPlacement = useCallback((userId: string) => {
+    setPlacementUserId(userId);
+  }, []);
+
+  const handleClosePlacement = useCallback(() => {
+    setPlacementUserId(null);
+  }, []);
+
+  const handlePlacementComplete = useCallback((placement: PlacementResponse) => {
+    setUsers((current) => current.map((profile) => (
+      profile.id === placement.user_id ? { ...profile, placement } : profile
+    )));
+  }, []);
 
   const handleEditProfile = useCallback((userId: string) => {
     const user = users.find((entry) => entry.id === userId);
@@ -308,6 +356,7 @@ export const useUserSelection = (
     focusedIndex,
     loading,
     profilesLoading,
+    placementUserId,
     nativeLanguage,
     newUsername,
     targetLanguage,
@@ -323,6 +372,9 @@ export const useUserSelection = (
     handleKeyDown,
     handleSaveEdit,
     handleStartLearning,
+    handleOpenPlacement,
+    handleClosePlacement,
+    handlePlacementComplete,
     setDeleteConfirm,
     setEditNativeLanguage,
     setEditTargetLanguage,

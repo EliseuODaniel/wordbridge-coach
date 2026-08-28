@@ -1,4 +1,4 @@
-import { request } from '@playwright/test';
+import { expect, request, type Page } from '@playwright/test';
 
 export const E2E_USER_PREFIX = 'E2E_';
 
@@ -10,6 +10,20 @@ type UserSummary = {
 export function e2eUsername(label: string): string {
   const nonce = Math.random().toString(36).slice(2, 8);
   return `${E2E_USER_PREFIX}${label}_${Date.now()}_${nonce}`;
+}
+
+export async function completeInitialPlacement(
+  page: Page,
+  username: string,
+  mode: 'Prática' | 'Escuta' | 'Fala' | 'Conversa' = 'Prática',
+): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Diagnóstico inicial' })).toBeVisible();
+  await page.getByRole('button', { name: 'Salvar diagnóstico' }).click();
+  await expect(page.getByText('Faixa instrucional provisória')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  const profile = page.getByTestId('profile-card').filter({ hasText: username });
+  await expect(profile).toBeVisible();
+  await profile.getByRole('button', { name: `Abrir ${mode} para ${username}` }).click();
 }
 
 export function resolveApiURL(baseURL: string): string {

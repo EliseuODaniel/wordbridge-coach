@@ -134,6 +134,7 @@ interface UseChatCoachSessionResult {
   closeHistory: () => void;
   handleSwitchConversation: (conversationId: string) => Promise<void>;
   handleNewConversation: () => Promise<void>;
+  handleStartMission: (missionId: string) => Promise<void>;
   handleRetryConnection: () => void;
 }
 
@@ -378,11 +379,11 @@ export const useChatCoachSession = (
     return { epoch, requestAbort };
   }, [clearAutocompleteTimeout, clearDraftFeedbackTimeout, disconnectChatWs]);
 
-  const initNewConversation = useCallback(async () => {
+  const initNewConversation = useCallback(async (missionId?: string) => {
     const { epoch, requestAbort } = beginConversationTransition();
     setIsLoading(true);
     try {
-      const session = await bootstrapChatSession(userId, requestAbort.signal);
+      const session = await bootstrapChatSession(userId, requestAbort.signal, missionId);
       if (!mountedRef.current || conversationEpochRef.current !== epoch) return;
       setConversation(session.conversation);
       setMessages(session.messages);
@@ -470,6 +471,10 @@ export const useChatCoachSession = (
 
   const handleNewConversation = useCallback(async () => {
     await initNewConversation();
+  }, [initNewConversation]);
+
+  const handleStartMission = useCallback(async (missionId: string) => {
+    await initNewConversation(missionId);
   }, [initNewConversation]);
 
   const updateDraft = useCallback((newText: string, cursorPosition: number) => {
@@ -642,6 +647,7 @@ export const useChatCoachSession = (
     closeHistory: () => setIsHistoryOpen(false),
     handleSwitchConversation,
     handleNewConversation,
+    handleStartMission,
     handleRetryConnection,
   };
 };

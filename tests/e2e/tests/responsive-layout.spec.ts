@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 const VIEWPORTS = [
   { name: 'notebook 2560x1600 a 175%', width: 1463, height: 780, wide: false },
@@ -24,15 +25,16 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto('/');
 
-    const profile = page.getByTestId('profile-card').first();
-    await expect(profile).toBeVisible();
     const onboarding = await box(page, '[data-testid="profile-selection-layout"]');
     const onboardingPanel = await box(page, '[data-testid="profile-selection-panel"]');
     expect(onboarding.width).toBeGreaterThan(viewport.wide ? 1750 : 1250);
     expect(onboardingPanel.y + onboardingPanel.height).toBeLessThanOrEqual(viewport.height + 5);
     await expectNoHorizontalOverflow(page);
 
-    await profile.getByRole('button', { name: /^Abrir Prática para/ }).click();
+    const username = e2eUsername(viewport.wide ? 'ResponsiveWide' : 'ResponsiveNotebook');
+    await page.getByTestId('profile-create-name').fill(username);
+    await page.getByTestId('profile-create-start').click();
+    await completeInitialPlacement(page, username);
     await expect(page.getByTestId('practice-layout')).toBeVisible();
     const practice = await box(page, 'main.adaptive-frame');
     const practicePrimary = await box(page, '[data-testid="practice-layout"] > section');

@@ -14,7 +14,7 @@ const ModePicker = ({ selectedMode, onModeSelect, compact = false }: ModePickerP
   <div
     className={compact
       ? 'inline-flex rounded-2xl border border-white/10 bg-gray-950/45 p-1'
-      : 'grid grid-cols-3 gap-2 sm:gap-3'}
+      : 'grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3'}
     role="radiogroup"
     aria-label="Modo de estudo"
   >

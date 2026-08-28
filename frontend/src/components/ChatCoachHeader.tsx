@@ -6,6 +6,7 @@ interface ChatCoachHeaderProps {
   title: string;
   onOpenSettings: () => void;
   onOpenHistory?: () => void;
+  onOpenMissions?: () => void;
   onExit: () => void;
   onModeChange?: (mode: TrainingMode) => void;
 }
@@ -14,6 +15,7 @@ const ChatCoachHeader: React.FC<ChatCoachHeaderProps> = ({
   title,
   onOpenSettings,
   onOpenHistory,
+  onOpenMissions,
   onExit,
   onModeChange,
 }) => {
@@ -26,6 +28,16 @@ const ChatCoachHeader: React.FC<ChatCoachHeaderProps> = ({
       onExit={onExit}
       actions={
         <>
+          {onOpenMissions && (
+            <button
+              type="button"
+              onClick={onOpenMissions}
+              className="btn btn-secondary min-h-10 px-3 text-xs"
+              aria-label="Escolher missão comunicativa"
+            >
+              Missão
+            </button>
+          )}
           {onOpenHistory && (
             <button
               type="button"

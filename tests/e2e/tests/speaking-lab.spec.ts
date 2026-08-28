@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 const card = {
   card_id: 'speech-card-1',
@@ -110,6 +110,7 @@ test.describe('Laboratório de fala', () => {
     const uniqueName = e2eUsername('SpeakingUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName, 'Fala');
 
     await expect(page.getByRole('heading', { name: 'Laboratório de fala' })).toBeVisible();
     await expect(page.getByText('I take the bus to work every morning.')).toBeVisible();
@@ -178,8 +179,10 @@ test.describe('Laboratório de fala', () => {
     }));
 
     await page.goto('/?mode=chat');
-    await page.fill('[data-testid="profile-create-name"]', e2eUsername('VoiceChatUser'));
+    const uniqueName = e2eUsername('VoiceChatUser');
+    await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName, 'Conversa');
 
     const composer = page.getByPlaceholder('Escreva sua mensagem…');
     await expect(composer).toBeVisible();

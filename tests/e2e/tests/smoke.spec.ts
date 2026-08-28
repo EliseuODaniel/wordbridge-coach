@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('Smoke', () => {
   test('loads the profile selection screen', async ({ page }) => {
@@ -18,6 +18,7 @@ test.describe('Smoke', () => {
     const uniqueName = e2eUsername('SmokeUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     await Promise.race([
       page.waitForSelector('[data-testid="study-container"]', { timeout: 15000 }),

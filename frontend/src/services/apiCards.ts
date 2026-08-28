@@ -105,9 +105,10 @@ export interface AnswerRequest {
   attempts?: number;
   hints_used?: number;
   help_kinds?: HelpKind[];
-  mode?: 'spec4' | 'lingvist';
-  task_type?: 'gap_recall' | 'cloze_completion';
+  mode?: 'spec4' | 'lingvist' | 'listening';
+  task_type?: 'gap_recall' | 'cloze_completion' | 'listening_cloze';
   session_id?: string;
+  stimulus_plays?: number;
 }
 
 export interface AnswerResponse {

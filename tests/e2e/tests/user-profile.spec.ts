@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('User Profile Management', () => {
   test.beforeEach(async ({ page }) => {
@@ -34,6 +34,7 @@ test.describe('User Profile Management', () => {
 
     // Submit form
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     // Wait for profile creation to complete and navigation to study session
     // Try different approaches to wait for study session
@@ -143,6 +144,7 @@ test.describe('User Profile Management', () => {
 
     // Create a profile first
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     // Wait for study session to load
     try {
@@ -189,6 +191,7 @@ test.describe('User Profile Management', () => {
 
     // Submit with default settings (English, Portuguese native, 1000 words)
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     // Wait for profile creation to complete and navigation to study session
     try {

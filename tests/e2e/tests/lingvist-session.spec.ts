@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('Prática contextual - E2E', () => {
   test.beforeEach(async ({ page }) => {
@@ -42,6 +42,7 @@ test.describe('Prática contextual - E2E', () => {
     const uniqueName = e2eUsername('LingvistUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     // Wait for Lingvist session to replace the profile form and load its inline input
     await page.waitForSelector('[data-testid="lingvist-inline-input"]', { timeout: 15000 });
@@ -175,6 +176,7 @@ test.describe('Prática contextual - E2E', () => {
     const uniqueName = e2eUsername('LegacyModeUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     await expect(page.getByRole('heading', { name: 'Prática contextual' })).toBeVisible({ timeout: 15000 });
     await expect(page.locator('[data-testid="lingvist-inline-input"]')).toBeVisible();
@@ -233,8 +235,10 @@ test.describe('Prática contextual - E2E', () => {
     });
 
     await page.goto('/?mode=practice');
-    await page.fill('[data-testid="profile-create-name"]', e2eUsername('LingvistServerTruth'));
+    const uniqueName = e2eUsername('LingvistServerTruth');
+    await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     const input = page.getByTestId('lingvist-inline-input');
     await expect(input).toBeVisible({ timeout: 15000 });
@@ -302,8 +306,10 @@ test.describe('Prática contextual - E2E', () => {
     });
 
     await page.goto('/?mode=practice');
-    await page.fill('[data-testid="profile-create-name"]', e2eUsername('LingvistReview'));
+    const uniqueName = e2eUsername('LingvistReview');
+    await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName);
 
     const cue = page.getByTestId('practice-translation-cue');
     const toggle = cue.getByRole('button');

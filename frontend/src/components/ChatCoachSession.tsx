@@ -9,6 +9,7 @@ import { useChatCoachSession } from './useChatCoachSession';
 import { LLMSettingsPanel } from './LLMSettingsPanel';
 import AnalysisPanel from './AnalysisPanel';
 import ConfirmDialog from './ConfirmDialog';
+import ChatMissionPicker from './ChatMissionPicker';
 import type { TrainingMode } from './trainingModes';
 import { strings } from '../content/strings';
 
@@ -60,10 +61,12 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
     closeHistory,
     handleSwitchConversation,
     handleNewConversation,
+    handleStartMission,
     handleRetryConnection,
   } = useChatCoachSession(userId, onExit);
 
   const [pendingMode, setPendingMode] = React.useState<TrainingMode | null>(null);
+  const [isMissionPickerOpen, setIsMissionPickerOpen] = React.useState(false);
 
   const handleModeChangeWithDraftCheck = (mode: TrainingMode) => {
     if (draftText.trim() && onModeChange) {
@@ -100,6 +103,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
         title={title}
         onOpenSettings={openSettings}
         onOpenHistory={openHistory}
+        onOpenMissions={() => setIsMissionPickerOpen(true)}
         onExit={handleExitClick}
         onModeChange={handleModeChangeWithDraftCheck}
       />
@@ -179,6 +183,12 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
         onClose={closeHistory}
         onSelect={handleSwitchConversation}
         onNewConversation={handleNewConversation}
+      />
+
+      <ChatMissionPicker
+        isOpen={isMissionPickerOpen}
+        onClose={() => setIsMissionPickerOpen(false)}
+        onSelect={handleStartMission}
       />
 
       <ConfirmDialog

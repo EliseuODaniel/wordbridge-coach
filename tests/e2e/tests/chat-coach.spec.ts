@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { e2eUsername } from '../e2e-users';
+import { completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('Chat Coach - E2E', () => {
   test('starts a new profile directly in Chat Coach mode', async ({ page }) => {
@@ -9,12 +9,19 @@ test.describe('Chat Coach - E2E', () => {
     const uniqueName = e2eUsername('ChatCoachUser');
     await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName, 'Conversa');
 
     await expect(page.getByRole('heading', { name: 'Chat Coach' })).toBeVisible({ timeout: 15000 });
     await expect(page.getByPlaceholder('Escreva sua mensagem…')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Enviar' })).toBeDisabled();
     await expect(page.getByRole('heading', { name: 'Feedback' })).toBeVisible();
     await expect(page.getByRole('complementary').getByText('Coach memory')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Escolher missão comunicativa' }).click();
+    await expect(page.getByRole('heading', { name: 'Escolha uma missão comunicativa' })).toBeVisible();
+    await expect(page.getByText('Repassar uma mensagem')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Mediação · A2 Repassar uma mensagem/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar' }).click();
 
     if ((page.viewportSize()?.width ?? 0) >= 1024) {
       const conversation = page.getByTestId('chat-coach-conversation');
@@ -55,6 +62,7 @@ test.describe('Chat Coach - E2E', () => {
     const profileCard = page.locator('[data-testid="profile-card"]').filter({ hasText: uniqueName });
     await expect(profileCard).toBeVisible();
     await profileCard.getByRole('button', { name: `Abrir Conversa para ${uniqueName}` }).click();
+    await completeInitialPlacement(page, uniqueName, 'Conversa');
 
     await expect(page.getByRole('heading', { name: 'Chat Coach' })).toBeVisible({ timeout: 15000 });
     await page.getByRole('button', { name: 'Abrir configurações do modelo' }).click();
@@ -74,8 +82,10 @@ test.describe('Chat Coach - E2E', () => {
   test('confirma o envio uma vez e mantém apenas o modal superior ativo', async ({ page }) => {
     test.setTimeout(180000);
     await page.goto('/?mode=chat');
-    await page.fill('[data-testid="profile-create-name"]', e2eUsername('ChatLifecycle'));
+    const uniqueName = e2eUsername('ChatLifecycle');
+    await page.fill('[data-testid="profile-create-name"]', uniqueName);
     await page.click('[data-testid="profile-create-start"]');
+    await completeInitialPlacement(page, uniqueName, 'Conversa');
 
     const composer = page.getByPlaceholder('Escreva sua mensagem…');
     const sendButton = page.getByRole('button', { name: 'Enviar' });

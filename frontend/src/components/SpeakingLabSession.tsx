@@ -337,6 +337,11 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
                 ? strings.session.speaking.transcriptionReady
                 : strings.session.speaking.transcriptionOff}
             </p>
+            {capabilities?.available && (
+              <p className="mt-2 text-[11px] leading-5 text-gray-500">
+                Clareza de reconhecimento; ainda não mede fonemas, entonação ou sotaque.
+              </p>
+            )}
           </section>
 
           {assessment?.adaptive_action === 'retry_same' ? (

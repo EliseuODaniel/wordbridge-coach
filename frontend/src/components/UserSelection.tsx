@@ -10,6 +10,7 @@ import AppBrand from './AppBrand';
 import ModePicker from './ModePicker';
 import type { TrainingMode } from './trainingModes';
 import InfoTooltip from './InfoTooltip';
+import PlacementModal from './PlacementModal';
 import { strings } from '../content/strings';
 
 interface UserSelectionProps {
@@ -33,6 +34,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     focusedIndex,
     loading,
     profilesLoading,
+    placementUserId,
     nativeLanguage,
     newUsername,
     targetLanguage,
@@ -49,6 +51,9 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     handleKeyDown,
     handleSaveEdit,
     handleStartLearning,
+    handleOpenPlacement,
+    handleClosePlacement,
+    handlePlacementComplete,
     setDeleteConfirm,
     setEditNativeLanguage,
     setEditTargetLanguage,
@@ -124,6 +129,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
                       onStart={handleStartLearning}
                       onEdit={handleEditProfile}
                       onDelete={handleDeleteProfile}
+                      onPlacement={handleOpenPlacement}
                       isFocused={focusedIndex === index}
                       isLastUsed={lastUserId === user.id}
                       selectedMode={selectedMode}
@@ -172,6 +178,13 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
           onTargetLanguageChange={setEditTargetLanguage}
           onUsernameChange={setEditUsername}
           onWordGoalRankChange={setEditWordGoalRank}
+        />
+
+        <PlacementModal
+          isOpen={placementUserId !== null}
+          userId={placementUserId}
+          onClose={handleClosePlacement}
+          onComplete={handlePlacementComplete}
         />
 
         {deleteConfirm && userToDelete && (

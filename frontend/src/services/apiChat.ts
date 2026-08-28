@@ -36,6 +36,7 @@ export interface ChatMessage {
 export interface CreateConversationRequest {
   user_id: string;
   title: string;
+  mission_id?: string;
 }
 
 export interface DraftUpdateEvent {
@@ -165,6 +166,44 @@ export type WebSocketServerEvent =
   | TeacherAnalysisEvent
   | PongEvent
   | ErrorEvent;
+
+const isObject = (value: unknown): value is Record<string, unknown> => (
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+);
+
+const hasString = (value: Record<string, unknown>, key: string): boolean => typeof value[key] === 'string';
+
+/** Validate the external WebSocket boundary before the session consumes it. */
+export const parseWebSocketServerEvent = (value: unknown): WebSocketServerEvent | null => {
+  if (!isObject(value) || !hasString(value, 'type')) return null;
+  switch (value.type) {
+    case 'draft_feedback':
+      return hasString(value, 'conversation_id')
+        && typeof value.bar_score_raw === 'number'
+        && Array.isArray(value.issues)
+        && Array.isArray(value.suggested_next_words)
+        ? value as unknown as DraftFeedbackEvent : null;
+    case 'assistant_stream_token':
+      return hasString(value, 'conversation_id') && hasString(value, 'token')
+        ? value as unknown as AssistantStreamTokenEvent : null;
+    case 'assistant_done':
+      return hasString(value, 'conversation_id') && hasString(value, 'full_content') && isObject(value.lesson_frame)
+        ? value as unknown as AssistantDoneEvent : null;
+    case 'user_message_accepted':
+      return hasString(value, 'conversation_id') && hasString(value, 'client_message_id') && hasString(value, 'message_id')
+        ? value as unknown as UserMessageAcceptedEvent : null;
+    case 'teacher_analysis':
+      return hasString(value, 'conversation_id') && hasString(value, 'user_message_id')
+        && isObject(value.analysis) && isObject(value.student_profile) && isObject(value.lesson_frame)
+        ? value as unknown as TeacherAnalysisEvent : null;
+    case 'pong':
+      return typeof value.ts === 'number' ? value as unknown as PongEvent : null;
+    case 'error':
+      return hasString(value, 'message') && hasString(value, 'code') ? value as unknown as ErrorEvent : null;
+    default:
+      return null;
+  }
+};
 
 export const chatApi = {
   createConversation: async (requestData: CreateConversationRequest, signal?: AbortSignal): Promise<ChatConversation> => {

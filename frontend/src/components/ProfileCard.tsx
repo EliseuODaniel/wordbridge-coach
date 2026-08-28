@@ -3,6 +3,7 @@
 import React from 'react';
 import ModeGlyph from './ModeGlyph';
 import type { TrainingMode } from './trainingModes';
+import type { PlacementResponse } from '../services/apiLearning';
 
 export interface ProfileStats {
   mastered_words?: number;
@@ -17,6 +18,7 @@ export interface Profile {
   word_goal_rank: number;
   created_at: string;
   stats?: ProfileStats;
+  placement?: PlacementResponse | null;
 }
 
 interface ProfileCardProps {
@@ -24,6 +26,7 @@ interface ProfileCardProps {
   onStart: (profileId: string, mode: TrainingMode) => void;
   onEdit: (profileId: string) => void;
   onDelete: (profileId: string) => void;
+  onPlacement: (profileId: string) => void;
   isFocused?: boolean;
   isLastUsed?: boolean;
   selectedMode?: TrainingMode;
@@ -34,6 +37,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   onStart,
   onEdit,
   onDelete,
+  onPlacement,
   isFocused = false,
   isLastUsed = false,
   selectedMode = 'practice'
@@ -68,6 +72,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
 
   const modes: Array<{ id: TrainingMode; label: string }> = [
     { id: 'practice', label: 'Prática' },
+    { id: 'listening', label: 'Escuta' },
     { id: 'speaking', label: 'Fala' },
     { id: 'chat', label: 'Conversa' },
   ];
@@ -98,10 +103,19 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
               <span><strong className="font-semibold text-gray-300">{profile.stats.accuracy || 0}%</strong> de precisão</span>
             </div>
           )}
+          <button
+            type="button"
+            className="mt-2 text-xs font-medium text-primary-200 underline decoration-primary-400/40 underline-offset-4 hover:text-primary-100"
+            onClick={(event) => { event.stopPropagation(); onPlacement(profile.id); }}
+          >
+            {profile.placement
+              ? `Faixa ${profile.placement.provisional_cefr} provisória · refazer`
+              : 'Fazer diagnóstico inicial'}
+          </button>
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {modes.map((mode) => (
           <button
             key={mode.id}
