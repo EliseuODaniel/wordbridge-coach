@@ -2,7 +2,7 @@ import React from 'react';
 
 import ScoreBar from './ScoreBar';
 import InfoTooltip from './InfoTooltip';
-import type { ChatConnectionState } from './useChatCoachSession';
+import type { ChatConnectionState } from './chatCoachTransportState';
 import { strings } from '../content/strings';
 import VoiceDictationButton from './VoiceDictationButton';
 

@@ -86,10 +86,11 @@ jobs:
           node-version: "20"
           cache: "npm"
           cache-dependency-path: tests/e2e/package-lock.json
-      - run: docker compose up -d --build db api frontend
+      - run: docker compose build api frontend
       - run: |
+          docker compose up -d db
           for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS http://127.0.0.1:3007 >/dev/null; then
+            if docker compose exec -T db pg_isready -U ftw_user -d filltheword >/dev/null 2>&1; then
               exit 0
             fi
 
@@ -98,8 +99,28 @@ jobs:
 
           docker compose ps
           exit 1
-      - run: docker compose exec -T api alembic upgrade head
+      - run: docker compose run --rm --no-deps api alembic upgrade head
+      - run: docker compose up -d api
+      - run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --tail=120 api
+          exit 1
       - run: docker compose exec -T api python scripts/seed_data.py
+      - run: docker compose up -d frontend
+      - run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3007 >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --tail=120 frontend
+          exit 1
       - run: npm ci
         working-directory: tests/e2e
       - run: npx playwright install --with-deps chromium

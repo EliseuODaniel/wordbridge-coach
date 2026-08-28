@@ -2,7 +2,7 @@
 
 import logging
 from typing import List
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, Response, status
 from sqlalchemy.orm import Session
 import uuid
 
@@ -24,6 +24,7 @@ from app.services.course_capability_service import (
 )
 from app.schemas.user import (
     CreateUserRequest,
+    LearnerDataExportResponse,
     UpdateUserRequest,
     UserProfileSummaryResponse,
     UserResponse,
@@ -31,6 +32,7 @@ from app.schemas.user import (
 from app.services.user_profile_read_service import list_profile_summaries, serialize_user
 from app.services.learner_data_service import (
     delete_learner_owned_data,
+    export_learner_owned_data,
     user_has_learning_history,
 )
 
@@ -262,6 +264,27 @@ async def get_user(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": "Internal server error", "message": str(e)}
         )
+
+
+@router.get("/{user_id}/export", response_model=LearnerDataExportResponse)
+def export_user_data(
+    user_id: str,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Download one profile and all learner-owned records as versioned JSON."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "User not found", "message": f"User with ID {user_id} not found"},
+        )
+
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="wordbridge-learner-data-{user.id}.json"'
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return export_learner_owned_data(db, user=user, exported_at=utc_now())
 
 
 @router.patch("/{user_id}", response_model=UserResponse)

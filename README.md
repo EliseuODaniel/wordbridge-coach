@@ -111,6 +111,12 @@ Smoke local automatizado:
 Esse smoke usa um projeto Compose temporário, roda migrations/seed, valida API/frontend, cria um perfil e carrega o primeiro card. Por padrão ele derruba a stack e remove os volumes temporários ao terminar.
 Por padrão, ele usa portas e subnet próprios para não colidir com a stack principal já aberta para teste manual.
 
+Playwright completo, também com banco e volumes descartáveis:
+
+```bash
+./scripts/e2e_local.sh
+```
+
 Backup/restore do banco local:
 
 ```bash

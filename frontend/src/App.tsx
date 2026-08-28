@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import LingvistSession from './components/LingvistSession';
-import ChatCoachSession from './components/ChatCoachSession';
+import ChatCoachEntry from './components/ChatCoachEntry';
 import SpeakingLabSession from './components/SpeakingLabSession';
 import ListeningLabSession from './components/ListeningLabSession';
 import UserSelection from './components/UserSelection';
@@ -73,7 +73,7 @@ function App() {
           onModeChange={handleModeSelect}
         />
       ) : trainingMode === 'chat' ? (
-        <ChatCoachSession
+        <ChatCoachEntry
           userId={selectedUserId}
           onExit={handleExit}
           onModeChange={handleModeSelect}

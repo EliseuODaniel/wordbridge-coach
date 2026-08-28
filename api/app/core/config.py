@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     CHAT_OPENCODE_TIER: str = "zen"
     CHAT_OPENCODE_TIMEOUT_S: int = Field(default=90, gt=0, le=600)
     CHAT_MICRO_EVAL_MIN_INTERVAL_MS: int = Field(default=250, ge=0, le=10000)
+    CHAT_WS_MAX_EVENTS_PER_MINUTE: int = Field(default=180, ge=30, le=600)
     CHAT_DRAFT_GRAMMAR_PROVIDER: str = "heuristic"
     CHAT_LANGUAGETOOL_URL: str = "http://languagetool:8010"
     

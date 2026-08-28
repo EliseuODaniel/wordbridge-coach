@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from contextlib import suppress
 from dataclasses import dataclass
 from typing import Awaitable, Callable
@@ -24,6 +25,7 @@ class ChatWebSocketSessionDeps:
     initialize_tracking: Callable[[str], None]
     now_ms_factory: Callable[[], int]
     logger: object
+    max_events_per_minute: int = 180
 
 
 def default_now_ms() -> int:
@@ -40,6 +42,7 @@ def build_chat_websocket_session_deps(
     initialize_tracking: Callable[[str], None],
     now_ms_factory: Callable[[], int],
     logger: object,
+    max_events_per_minute: int = 180,
 ) -> ChatWebSocketSessionDeps:
     """Build the dependency bundle used by the websocket session runner."""
     return ChatWebSocketSessionDeps(
@@ -51,6 +54,7 @@ def build_chat_websocket_session_deps(
         initialize_tracking=initialize_tracking,
         now_ms_factory=now_ms_factory,
         logger=logger,
+        max_events_per_minute=max_events_per_minute,
     )
 
 
@@ -64,6 +68,7 @@ async def run_chat_websocket_session(
     db = deps.session_factory()
     runtime = None
     draft_task: asyncio.Task[None] | None = None
+    recent_event_times: deque[int] = deque()
 
     async def cancel_draft_task() -> None:
         nonlocal draft_task
@@ -129,11 +134,24 @@ async def run_chat_websocket_session(
             data = await websocket.receive_json()
             event_type = data.get("type")
             deps.logger.info("[WS_RX] event_type=%s, data_keys=%s", event_type, list(data.keys()))
+            now_ms = deps.now_ms_factory()
+            cutoff_ms = now_ms - 60_000
+            while recent_event_times and recent_event_times[0] <= cutoff_ms:
+                recent_event_times.popleft()
+            if len(recent_event_times) >= deps.max_events_per_minute:
+                await deps.send_error(
+                    websocket,
+                    message="Too many realtime events. Wait a moment and reconnect.",
+                    code="RATE_LIMITED",
+                )
+                await websocket.close()
+                return
+            recent_event_times.append(now_ms)
 
             if event_type in {"draft_update", "request_autocomplete"}:
                 await cancel_draft_task()
                 draft_task = asyncio.create_task(
-                    route_draft_event(data, deps.now_ms_factory(), handlers)
+                    route_draft_event(data, now_ms, handlers)
                 )
                 continue
 
@@ -145,7 +163,7 @@ async def run_chat_websocket_session(
                 websocket=websocket,
                 data=data,
                 runtime=runtime,
-                now_ms=deps.now_ms_factory(),
+                now_ms=now_ms,
                 db=db,
                 handlers=handlers,
                 send_error=deps.send_error,

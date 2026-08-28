@@ -22,7 +22,7 @@ export type {
 } from './apiCards';
 
 export { usersApi } from './apiUsers';
-export type { CreateUserRequest, UpdateUserRequest, User } from './apiUsers';
+export type { CreateUserRequest, LearnerDataExport, UpdateUserRequest, User } from './apiUsers';
 
 export { courseCapabilitiesApi } from './apiCourseCapabilities';
 export type {

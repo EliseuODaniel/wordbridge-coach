@@ -26,13 +26,22 @@ export interface UserLLMPreferences {
   updated_at: string;
 }
 
+export interface LLMProfileCatalog {
+  profiles: LLMProfile[];
+  runtime_provider: string;
+  requires_external_data_consent: boolean;
+  consent_policy_version: string | null;
+  external_data_categories: string[];
+  local_only_categories: string[];
+}
+
 export interface UpdateLLMPreferencesRequest {
   chat_model_profile?: string;
   teacher_model_profile?: string;
 }
 
 export const llmProfilesApi = {
-  getProfiles: async (userId?: string): Promise<{ profiles: LLMProfile[] }> => {
+  getProfiles: async (userId?: string): Promise<LLMProfileCatalog> => {
     const params = userId ? { user_id: userId } : {};
     const response = await api.get('/api/v1/llm-profiles', { params });
     return response.data;

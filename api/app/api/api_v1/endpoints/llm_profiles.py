@@ -54,7 +54,23 @@ async def get_available_llm_profiles(
 
     logger.info(f"[LLM_PROFILES] Listed {len(profiles)} available profiles for user_id={user_id}")
 
-    return LLMProfileListResponse(profiles=profiles_data)
+    requires_external_consent = provider in {"opencode", "openai", "openai_http"}
+    return LLMProfileListResponse(
+        profiles=profiles_data,
+        runtime_provider=provider,
+        requires_external_data_consent=requires_external_consent,
+        consent_policy_version="cloud-chat-text-v1" if requires_external_consent else None,
+        external_data_categories=(
+            [
+                "learner_chat_text",
+                "recent_conversation_context",
+                "derived_pedagogical_context",
+            ]
+            if requires_external_consent
+            else []
+        ),
+        local_only_categories=["audio", "computer_files", "tools", "filesystem_paths"],
+    )
 
 
 @router.get("/llm-profiles/{profile_id}", response_model=LLMProfileResponse)

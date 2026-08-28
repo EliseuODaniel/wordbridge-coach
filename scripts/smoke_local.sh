@@ -2,6 +2,10 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPOSITORY_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+cd "$REPOSITORY_ROOT"
+
 PROJECT_NAME="${WORDBRIDGE_SMOKE_PROJECT:-wordbridge-smoke}"
 API_PORT="${WORDBRIDGE_API_PORT:-18000}"
 FRONTEND_PORT="${WORDBRIDGE_FRONTEND_PORT:-13007}"
@@ -48,6 +52,7 @@ done
 export WORDBRIDGE_API_PORT="$API_PORT"
 export WORDBRIDGE_FRONTEND_PORT="$FRONTEND_PORT"
 export WORDBRIDGE_DOCKER_SUBNET="$DOCKER_SUBNET"
+export ALLOWED_HOSTS="[\"${FRONTEND_URL}\",\"http://127.0.0.1:${FRONTEND_PORT}\"]"
 COMPOSE_CMD=(docker compose -p "$PROJECT_NAME")
 
 cleanup() {
@@ -89,6 +94,18 @@ wait_for_http() {
     return 1
 }
 
+wait_for_database() {
+    for attempt in $(seq 1 60); do
+        if "${COMPOSE_CMD[@]}" exec -T db pg_isready -U ftw_user -d filltheword >/dev/null 2>&1; then
+            echo "Database: OK"
+            return 0
+        fi
+        sleep 2
+    done
+    "${COMPOSE_CMD[@]}" logs --tail=120 db || true
+    return 1
+}
+
 json_get() {
     local expression="$1"
     python3 -c "
@@ -113,16 +130,17 @@ echo "Preparing clean smoke stack: ${PROJECT_NAME}"
 "${COMPOSE_CMD[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 
 echo "Starting default stack on loopback ports api=${API_PORT}, frontend=${FRONTEND_PORT} and subnet ${DOCKER_SUBNET}"
-if [[ "$SKIP_BUILD" -eq 1 ]]; then
-    "${COMPOSE_CMD[@]}" up -d db api frontend
-else
-    "${COMPOSE_CMD[@]}" up -d --build db api frontend
+if [[ "$SKIP_BUILD" -eq 0 ]]; then
+    "${COMPOSE_CMD[@]}" build api frontend
 fi
 
-wait_for_http "${API_URL}/health" "API health"
+"${COMPOSE_CMD[@]}" up -d db
+wait_for_database
 
-echo "Applying migrations"
-"${COMPOSE_CMD[@]}" exec -T api alembic upgrade head
+echo "Applying migrations before API startup"
+"${COMPOSE_CMD[@]}" run --rm --no-deps api alembic upgrade head
+"${COMPOSE_CMD[@]}" up -d api
+wait_for_http "${API_URL}/health" "API health"
 
 echo "Seeding data"
 "${COMPOSE_CMD[@]}" exec -T api python scripts/seed_data.py
@@ -130,6 +148,7 @@ echo "Seeding data"
 echo "Checking curated seed idempotency"
 "${COMPOSE_CMD[@]}" exec -T api python scripts/seed_curated_content.py
 
+"${COMPOSE_CMD[@]}" up -d frontend
 wait_for_http "${FRONTEND_URL}" "Frontend"
 
 echo "Checking user list"

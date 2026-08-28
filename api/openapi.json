@@ -1100,6 +1100,32 @@
       "LLMProfileListResponse": {
         "description": "Response schema for GET /api/v1/llm-profiles",
         "properties": {
+          "consent_policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Versioned consent receipt expected by the browser",
+            "title": "Consent Policy Version"
+          },
+          "external_data_categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "External Data Categories",
+            "type": "array"
+          },
+          "local_only_categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Local Only Categories",
+            "type": "array"
+          },
           "profiles": {
             "description": "Available LLM profiles",
             "items": {
@@ -1107,10 +1133,22 @@
             },
             "title": "Profiles",
             "type": "array"
+          },
+          "requires_external_data_consent": {
+            "description": "Whether chat text leaves the local runtime",
+            "title": "Requires External Data Consent",
+            "type": "boolean"
+          },
+          "runtime_provider": {
+            "description": "Provider active for new chat sessions",
+            "title": "Runtime Provider",
+            "type": "string"
           }
         },
         "required": [
-          "profiles"
+          "profiles",
+          "runtime_provider",
+          "requires_external_data_consent"
         ],
         "title": "LLMProfileListResponse",
         "type": "object"
@@ -1294,6 +1332,57 @@
           "goals"
         ],
         "title": "LanguageCapabilityResponse",
+        "type": "object"
+      },
+      "LearnerDataExportResponse": {
+        "description": "Portable, versioned export of one learner's locally stored data.",
+        "properties": {
+          "datasets": {
+            "additionalProperties": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "title": "Datasets",
+            "type": "object"
+          },
+          "excluded_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Fields",
+            "type": "array"
+          },
+          "export_version": {
+            "title": "Export Version",
+            "type": "string"
+          },
+          "exported_at": {
+            "title": "Exported At",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "object"
+          },
+          "record_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Record Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "export_version",
+          "exported_at",
+          "profile",
+          "datasets",
+          "record_counts",
+          "excluded_fields"
+        ],
+        "title": "LearnerDataExportResponse",
         "type": "object"
       },
       "LearningContext": {
@@ -4710,6 +4799,49 @@
           }
         },
         "summary": "Update User",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/export": {
+      "get": {
+        "description": "Download one profile and all learner-owned records as versioned JSON.",
+        "operationId": "export_user_data_api_v1_users__user_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerDataExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export User Data",
         "tags": [
           "users"
         ]

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { completeInitialPlacement, e2eUsername } from '../e2e-users';
+import { acceptCloudChatConsentIfShown, completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 const VIEWPORTS = [
   { name: 'notebook 2560x1600 a 175%', width: 1463, height: 780, wide: false },
@@ -55,6 +55,7 @@ for (const viewport of VIEWPORTS) {
     await expectNoHorizontalOverflow(page);
 
     await page.getByTestId('mode-picker-chat').click();
+    await acceptCloudChatConsentIfShown(page);
     await expect(page.getByTestId('chat-coach-layout')).toBeVisible();
     const chat = await box(page, '[data-testid="chat-coach-layout"]');
     expect(chat.width).toBeGreaterThan(viewport.wide ? 1900 : 1400);

@@ -26,6 +26,7 @@ interface ProfileCardProps {
   onStart: (profileId: string, mode: TrainingMode) => void;
   onEdit: (profileId: string) => void;
   onDelete: (profileId: string) => void;
+  onExport: (profileId: string) => void;
   onPlacement: (profileId: string) => void;
   isFocused?: boolean;
   isLastUsed?: boolean;
@@ -37,6 +38,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   onStart,
   onEdit,
   onDelete,
+  onExport,
   onPlacement,
   isFocused = false,
   isLastUsed = false,
@@ -65,6 +67,11 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
     onDelete(profile.id);
   };
 
+  const handleExportClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onExport(profile.id);
+  };
+
   const handleStart = (e: React.MouseEvent, mode: TrainingMode) => {
     e.stopPropagation();
     onStart(profile.id, mode);
@@ -87,7 +94,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-400/90 to-teal-400/80 text-sm font-bold text-white shadow-lg">
           {profile.username.slice(0, 2).toUpperCase()}
         </div>
-        <div className="min-w-0 flex-1 pr-24">
+        <div className="min-w-0 flex-1 pr-28">
           <h3 className="truncate text-base font-semibold text-white">
             {profile.username}
             {isLastUsed && <span className="ml-2 rounded-full bg-primary-400/15 px-2 py-0.5 text-xs font-medium text-primary-200">Última sessão</span>}
@@ -131,6 +138,17 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
       </div>
 
       <div className="absolute right-3 top-3 flex gap-1">
+        <button
+          onClick={handleExportClick}
+          className="icon-button rounded-lg"
+          aria-label={`Exportar dados de ${profile.username}`}
+          title="Exportar meus dados"
+        >
+          <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" />
+          </svg>
+        </button>
+
         <button
           onClick={handleEditClick}
           className="icon-button rounded-lg"

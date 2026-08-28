@@ -31,9 +31,11 @@ from app.pedagogy.everyday_content import (
     EverydayBatch,
     EverydayCatalog,
     EverydayCatalogGenerator,
+    build_everyday_catalog_manifest,
     build_generation_messages,
     build_review_messages,
     sentence_template,
+    manifest_path_for,
     validate_everyday_batch,
     validate_everyday_catalog,
 )
@@ -159,12 +161,31 @@ def write_catalog(output: Path, words) -> None:
     if issues:
         raise RuntimeError("Refusing invalid catalog checkpoint: " + "; ".join(issues))
     output.parent.mkdir(parents=True, exist_ok=True)
+    artifact_bytes = (
+        json.dumps(catalog.model_dump(), ensure_ascii=False, indent=2) + "\n"
+    ).encode("utf-8")
+    completed_words = {item.word.casefold() for item in catalog.words}
+    curriculum_rank_coverage = 0
+    for rank, word in enumerate(load_ngsl_rows(), start=1):
+        if word.casefold() not in completed_words:
+            break
+        curriculum_rank_coverage = rank
+    manifest = build_everyday_catalog_manifest(
+        catalog,
+        artifact_name=output.name,
+        artifact_bytes=artifact_bytes,
+        curriculum_rank_coverage=curriculum_rank_coverage,
+    )
+    manifest_path = manifest_path_for(output)
     temporary = output.with_suffix(output.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(catalog.model_dump(), ensure_ascii=False, indent=2) + "\n",
+    temporary_manifest = manifest_path.with_suffix(manifest_path.suffix + ".tmp")
+    temporary.write_bytes(artifact_bytes)
+    temporary_manifest.write_text(
+        json.dumps(manifest.model_dump(), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     temporary.replace(output)
+    temporary_manifest.replace(manifest_path)
 
 
 def bootstrap_v2_words(translations: dict[str, str]):

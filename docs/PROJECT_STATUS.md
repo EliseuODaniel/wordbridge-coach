@@ -4,6 +4,27 @@ Data de referência: 2026-08-28
 
 ## Resumo executivo
 
+Na continuidade de 2026-08-28, os riscos operacionais restantes ganharam
+barreiras executáveis. O WebSocket do Chat valida `Origin` de navegador, limita
+mensagens, fila e eventos; o Nginx não injeta mais CORS curinga. Quando o provider
+é cloud, a conversa só é montada depois de consentimento versionado que distingue
+texto enviado de áudio/arquivos que permanecem locais. Exposição remota continua
+fora do contrato até existir autenticação e autorização por perfil.
+
+O E2E local agora roda em projeto Compose e banco descartáveis. Uma aceitação desde
+volume vazio encontrou e corrigiu a ordem de boot: migrações precisam anteceder o
+startup da API, pois o lifespan sincroniza catálogos em tabelas já migradas. A prova
+integral concluiu `41 passed`, removeu os 30 perfis gerados durante a suíte e depois
+eliminou containers, redes e volumes; o banco principal permaneceu apenas com
+`eliseu`.
+
+O aluno pode exportar pela tela de perfis um JSON versionado com progresso,
+placement, observações e conversas; credenciais são excluídas e a resposta usa
+`Cache-Control: no-store`. O catálogo de 524 palavras ganhou manifesto com SHA-256,
+contagens, cobertura NGSL 1–500, proveniência do Muse e licença. O coordenador de
+transporte do Chat foi extraído como reducer puro e passou a ter testes explícitos
+de turno, reconexão, falha e troca de conversa.
+
 Na rodada de 2026-08-28, a arquitetura pedagógica ganhou quatro contratos que
 antes existiam apenas como intenção. O onboarding agora registra um diagnóstico
 multimodal provisório (autoavaliação combinada com evidência objetiva existente),

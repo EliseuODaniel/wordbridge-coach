@@ -2839,3 +2839,46 @@ continua um programa de produto e validação, não um rótulo sobre ASR genéri
 - [Azure Speech — Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment)
 - [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io/)
 - [Parselmouth](https://parselmouth.readthedocs.io/)
+
+## 2026-08-28 - Isolar E2E e fechar as fronteiras locais de dados
+
+Status: aceito
+
+### Contexto
+
+O runner Playwright local ainda podia usar a pilha persistente e deixar perfis no
+banco pessoal após uma interrupção. Em uma prova com volume realmente vazio, a API
+também iniciou antes do Alembic e o lifespan tentou consultar `learning_skill`
+inexistente. No Chat, schemas validavam eventos, mas o handshake não validava
+`Origin` e não havia orçamento explícito de eventos por conexão. O aluno podia
+excluir seus dados, mas não exportá-los pela interface.
+
+### Decisão
+
+- executar E2E em projeto Compose, portas, redes e volumes exclusivos, recusando o
+  nome persistente e sempre encerrando com `down -v`
+- ordenar boot vazio como `db → alembic one-shot → api → seed → frontend` no E2E,
+  smoke e CI
+- aceitar no WebSocket somente origens de navegador da allowlist exata, limitar o
+  frame a 64 KiB, a fila a 32 itens e eventos a 180/minuto por conexão
+- remover headers CORS curinga do proxy; o backend continua dono da política CORS
+- exigir consentimento browser versionado antes de montar Chat com provider cloud;
+  texto/contexto não autoriza áudio, arquivos, ferramentas ou filesystem
+- oferecer exportação JSON versionada, learner-scoped e `no-store`, excluindo
+  material de credencial, e manter exclusão com contagem verificável
+- adicionar ao pack editorial um manifesto de integridade/proveniência; assinatura
+  e separação física ficam como gate antes de distribuição em escala
+
+### Impacto
+
+Uma falha de E2E não alcança mais o banco pessoal. A superfície local tolera menos
+abuso acidental e ataques de navegador, mas isso não transforma o produto em
+serviço remoto: autenticação e autorização continuam obrigatórias antes de mudar
+os binds de loopback. O usuário consegue guardar seus próprios dados antes de
+excluir o perfil, e corrupção do catálogo padrão falha cedo no seed.
+
+### Fontes primárias consultadas
+
+- [Docker Compose — application model e project name](https://docs.docker.com/compose/intro/compose-application-model/)
+- [Docker Compose — volumes](https://docs.docker.com/reference/compose-file/volumes/)
+- [OWASP WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)

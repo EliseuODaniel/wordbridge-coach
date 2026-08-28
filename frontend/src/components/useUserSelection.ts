@@ -16,6 +16,7 @@ import {
   type VocabularyGoalOption,
 } from './userSelectionConfig';
 import type { TrainingMode } from './trainingModes';
+import { strings } from '../content/strings';
 
 interface UseUserSelectionResult {
   deleteConfirm: string | null;
@@ -42,6 +43,7 @@ interface UseUserSelectionResult {
   handleConfirmDelete: (userId: string) => Promise<void>;
   handleCreateUser: (event: React.FormEvent) => Promise<void>;
   handleDeleteProfile: (userId: string) => void;
+  handleExportProfile: (userId: string) => Promise<void>;
   handleEditProfile: (userId: string) => void;
   handleKeyDown: (event: React.KeyboardEvent) => void;
   handleSaveEdit: (userId: string) => Promise<void>;
@@ -227,6 +229,31 @@ export const useUserSelection = (
     setDeleteConfirm(userId);
   }, []);
 
+  const handleExportProfile = useCallback(async (userId: string) => {
+    try {
+      setErrorMessage(null);
+      const data = await usersApi.exportUserData(userId);
+      const profileName = users.find((profile) => profile.id === userId)?.username ?? 'perfil';
+      const safeName = profileName
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .toLowerCase() || 'perfil';
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `wordbridge-${safeName}-dados.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, strings.profile.exportError));
+    }
+  }, [users]);
+
   const handleCancelEdit = useCallback(() => {
     setEditingUser(null);
     setEditUsername('');
@@ -334,6 +361,7 @@ export const useUserSelection = (
     handleConfirmDelete,
     handleCreateUser,
     handleDeleteProfile,
+    handleExportProfile,
     handleEditProfile,
     handleKeyDown,
     handleSaveEdit,

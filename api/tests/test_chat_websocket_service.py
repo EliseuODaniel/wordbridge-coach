@@ -170,6 +170,53 @@ def test_run_chat_websocket_session_dispatches_events_until_disconnect():
     assert db.closed is True
 
 
+def test_run_chat_websocket_session_closes_after_bounded_event_rate():
+    logger = FakeLogger()
+    db = FakeDb()
+    websocket = FakeWebSocket(received=[
+        {"type": "ping", "ts": 1},
+        {"type": "ping", "ts": 2},
+        {"type": "ping", "ts": 3},
+    ])
+    provider = FakeProvider()
+    runtime = SimpleNamespace(
+        conversation=SimpleNamespace(id="conv-1"),
+        chat_provider=provider,
+        teacher_provider=provider,
+    )
+    routed = []
+    errors = []
+
+    async def route_event(**kwargs):
+        routed.append(kwargs["data"])
+
+    async def send_error(_websocket, message, code):
+        errors.append((message, code))
+
+    deps = ChatWebSocketSessionDeps(
+        session_factory=lambda: db,
+        build_runtime=lambda local_db, conversation_id: runtime,
+        make_handlers=lambda: object(),
+        route_event=route_event,
+        send_error=send_error,
+        initialize_tracking=lambda conversation_id: None,
+        now_ms_factory=lambda: 10_000,
+        logger=logger,
+        max_events_per_minute=2,
+    )
+
+    asyncio.run(run_chat_websocket_session(websocket, "conv-1", deps))
+
+    assert len(routed) == 2
+    assert errors == [(
+        "Too many realtime events. Wait a moment and reconnect.",
+        "RATE_LIMITED",
+    )]
+    assert websocket.closed is True
+    assert provider.close_count == 1
+    assert db.closed is True
+
+
 def test_submitted_user_message_cancels_in_flight_draft_feedback():
     logger = FakeLogger()
     db = FakeDb()

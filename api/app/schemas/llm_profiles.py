@@ -51,6 +51,17 @@ class LLMProfileResponse(BaseModel):
 class LLMProfileListResponse(BaseModel):
     """Response schema for GET /api/v1/llm-profiles"""
     profiles: List[LLMProfileResponse] = Field(..., description="Available LLM profiles")
+    runtime_provider: str = Field(..., description="Provider active for new chat sessions")
+    requires_external_data_consent: bool = Field(
+        ...,
+        description="Whether chat text leaves the local runtime",
+    )
+    consent_policy_version: str | None = Field(
+        default=None,
+        description="Versioned consent receipt expected by the browser",
+    )
+    external_data_categories: List[str] = Field(default_factory=list)
+    local_only_categories: List[str] = Field(default_factory=list)
 
 
 # ============================================================================

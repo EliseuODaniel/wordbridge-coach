@@ -12,6 +12,8 @@ export type UpdateUserRequest = Schemas['UpdateUserRequest'];
 
 export type UserProfileSummary = Schemas['UserProfileSummaryResponse'];
 
+export type LearnerDataExport = Schemas['LearnerDataExportResponse'];
+
 export const usersApi = {
   listUsers: async (): Promise<User[]> => {
     const response = await api.get('/api/v1/users/');
@@ -35,6 +37,11 @@ export const usersApi = {
 
   updateUser: async (userId: string, userData: UpdateUserRequest): Promise<User> => {
     const response = await api.patch(`/api/v1/users/${userId}`, userData);
+    return response.data;
+  },
+
+  exportUserData: async (userId: string): Promise<LearnerDataExport> => {
+    const response = await api.get(`/api/v1/users/${userId}/export`);
     return response.data;
   },
 

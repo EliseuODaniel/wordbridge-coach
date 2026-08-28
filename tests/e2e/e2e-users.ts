@@ -24,6 +24,15 @@ export async function completeInitialPlacement(
   const profile = page.getByTestId('profile-card').filter({ hasText: username });
   await expect(profile).toBeVisible();
   await profile.getByRole('button', { name: `Abrir ${mode} para ${username}` }).click();
+  if (mode === 'Conversa') await acceptCloudChatConsentIfShown(page);
+}
+
+export async function acceptCloudChatConsentIfShown(page: Page): Promise<void> {
+  const accept = page.getByTestId('cloud-chat-consent-accept');
+  const appeared = await accept.waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (appeared) await accept.click();
 }
 
 export function resolveApiURL(baseURL: string): string {

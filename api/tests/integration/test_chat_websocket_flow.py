@@ -1,12 +1,27 @@
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
+from starlette.websockets import WebSocketDisconnect
 
 from app.api.api_v1.endpoints import chat as chat_endpoint
 from app.services import chat_runtime_service
 from app.main import app
 from app.models import ChatConversation, ChatLessonHistory, ChatMessage, Language, User
+
+
+def test_chat_websocket_rejects_untrusted_browser_origin():
+    client = TestClient(app)
+
+    with pytest.raises(WebSocketDisconnect) as disconnected:
+        with client.websocket_connect(
+            "/api/v1/chat/ws/00000000-0000-0000-0000-000000000000",
+            headers={"origin": "https://untrusted.example"},
+        ):
+            pass
+
+    assert disconnected.value.code == 1008
 
 
 class FakeChatProvider:

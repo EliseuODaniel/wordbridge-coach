@@ -201,6 +201,68 @@ class TestUsersAPI:
         data = response.json()
         assert data["language_preference"] == "en"
 
+    def test_export_user_data_is_scoped_versioned_and_excludes_credentials(
+        self,
+        client: TestClient,
+        test_user,
+        test_user_french,
+        db_session,
+    ):
+        from app.models import ChatConversation, ChatMessage
+
+        test_user.password_hash = "must-never-leave-the-api"
+        own_conversation = ChatConversation(
+            user_id=test_user.id,
+            title="My portable conversation",
+            student_profile_json={},
+            lesson_frame_json={},
+        )
+        other_conversation = ChatConversation(
+            user_id=test_user_french.id,
+            title="Other learner private conversation",
+            student_profile_json={},
+            lesson_frame_json={},
+        )
+        db_session.add_all([own_conversation, other_conversation])
+        db_session.flush()
+        db_session.add_all([
+            ChatMessage(
+                conversation_id=own_conversation.id,
+                role="user",
+                content="This belongs to the exported learner.",
+            ),
+            ChatMessage(
+                conversation_id=other_conversation.id,
+                role="user",
+                content="This must stay out of the export.",
+            ),
+        ])
+        db_session.commit()
+
+        response = client.get(f"/api/v1/users/{test_user.id}/export")
+
+        assert response.status_code == 200, response.text
+        assert response.headers["cache-control"] == "no-store"
+        assert "attachment; filename=" in response.headers["content-disposition"]
+        payload = response.json()
+        assert payload["export_version"] == "wordbridge-learner-export-v1"
+        assert payload["profile"]["id"] == str(test_user.id)
+        assert "password_hash" not in payload["profile"]
+        assert payload["excluded_fields"] == ["password_hash"]
+        assert payload["record_counts"]["chat_conversations"] == 1
+        assert payload["record_counts"]["chat_messages"] == 1
+        serialized = response.text
+        assert "This belongs to the exported learner." in serialized
+        assert "This must stay out of the export." not in serialized
+        assert "must-never-leave-the-api" not in serialized
+
+    def test_export_user_data_returns_404_for_unknown_profile(self, client: TestClient):
+        response = client.get(
+            "/api/v1/users/00000000-0000-0000-0000-000000000000/export"
+        )
+
+        assert response.status_code == 404
+
     def test_delete_user(self, client: TestClient, test_user, user_card_states, db_session):
         """Test deleting user and associated data"""
         from app.models import PedagogicalObservation, UserCardState, User, UserLLMPreferences

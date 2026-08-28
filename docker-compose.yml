@@ -79,6 +79,7 @@ services:
       ENVIRONMENT: "${ENVIRONMENT:-development}"
       DEBUG: "${DEBUG:-true}"
       STRICT_CONFIG: "${STRICT_CONFIG:-false}"
+      ALLOWED_HOSTS: '${ALLOWED_HOSTS:-["http://localhost:3000","http://127.0.0.1:3000","http://localhost:3007","http://127.0.0.1:3007"]}'
       LINGVIST_TRANSLATIONS_AUTOFILL: "${LINGVIST_TRANSLATIONS_AUTOFILL:-false}"
       LINGVIST_TRANSLATIONS_PROVIDER: "${LINGVIST_TRANSLATIONS_PROVIDER:-argos}"
       LINGVIST_TRANSLATIONS_NETWORK_ENABLED: "${LINGVIST_TRANSLATIONS_NETWORK_ENABLED:-false}"
@@ -98,6 +99,7 @@ services:
       CHAT_DRAFT_SUGGESTIONS_ENABLED: "${CHAT_DRAFT_SUGGESTIONS_ENABLED:-true}"
       CHAT_DRAFT_SUGGESTIONS_MAX: "${CHAT_DRAFT_SUGGESTIONS_MAX:-8}"
       CHAT_MICRO_EVAL_MIN_INTERVAL_MS: "${CHAT_MICRO_EVAL_MIN_INTERVAL_MS:-250}"
+      CHAT_WS_MAX_EVENTS_PER_MINUTE: "${CHAT_WS_MAX_EVENTS_PER_MINUTE:-180}"
     ports:
       - "127.0.0.1:${WORDBRIDGE_API_PORT:-8000}:8000"
     volumes:
@@ -114,7 +116,7 @@ services:
       - wordbridge-coach-net
       - wordbridge-speech-net
     restart: unless-stopped
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --ws-max-size 65536 --ws-max-queue 32
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s

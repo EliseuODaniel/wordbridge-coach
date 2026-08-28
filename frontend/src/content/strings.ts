@@ -105,6 +105,14 @@ export const strings = {
     },
     chat: {
       title: 'Chat Coach',
+      cloudConsentTitle: 'Antes de usar a conversa em nuvem',
+      cloudConsentIntro: 'Para responder e orientar sua escrita, o provedor selecionado recebe somente dados textuais desta conversa.',
+      cloudConsentSent: 'Pode sair do computador: sua mensagem, o trecho recente da conversa e o contexto pedagógico textual derivado do seu progresso.',
+      cloudConsentLocal: 'Permanece local: áudio, arquivos do computador, ferramentas e caminhos do sistema.',
+      cloudConsentProvider: (provider: string) => `Provedor ativo: ${provider}. A política específica de cada modelo aparece nas configurações.`,
+      cloudConsentAccept: 'Concordar e abrir conversa',
+      cloudConsentDecline: 'Voltar sem enviar dados',
+      cloudConsentError: 'Não foi possível confirmar a política de dados do provedor. A conversa não foi aberta.',
       emptyTitle: 'Comece uma conversa',
       emptyDescription: 'Escreva no idioma que está praticando.',
       composerPlaceholder: 'Escreva sua mensagem…',
@@ -276,6 +284,8 @@ export const strings = {
     deleteBody: (name: string) =>
       `Todo o progresso local de "${name}" será removido. Esta ação não pode ser desfeita.`,
     deleteConfirm: 'Excluir perfil',
+    exportData: 'Exportar meus dados',
+    exportError: 'Não foi possível exportar os dados deste perfil.',
     lastSession: 'Última sessão',
     statsMastered: 'dominadas',
     statsAccuracy: 'de precisão',

@@ -701,6 +701,26 @@ export interface paths {
         patch: operations["update_user_api_v1_users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/users/{user_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export User Data
+         * @description Download one profile and all learner-owned records as versioned JSON.
+         */
+        get: operations["export_user_data_api_v1_users__user_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/llm-preferences": {
         parameters: {
             query?: never;
@@ -1361,6 +1381,28 @@ export interface components {
             name: string;
         };
         /**
+         * LearnerDataExportResponse
+         * @description Portable, versioned export of one learner's locally stored data.
+         */
+        LearnerDataExportResponse: {
+            /** Datasets */
+            datasets: {
+                [key: string]: Record<string, never>[];
+            };
+            /** Excluded Fields */
+            excluded_fields: string[];
+            /** Export Version */
+            export_version: string;
+            /** Exported At */
+            exported_at: string;
+            /** Profile */
+            profile: Record<string, never>;
+            /** Record Counts */
+            record_counts: {
+                [key: string]: number;
+            };
+        };
+        /**
          * LearningContext
          * @description Compact pedagogical context shared across study modes.
          * @example {
@@ -1616,10 +1658,29 @@ export interface components {
          */
         LLMProfileListResponse: {
             /**
+             * Consent Policy Version
+             * @description Versioned consent receipt expected by the browser
+             */
+            consent_policy_version?: string | null;
+            /** External Data Categories */
+            external_data_categories?: string[];
+            /** Local Only Categories */
+            local_only_categories?: string[];
+            /**
              * Profiles
              * @description Available LLM profiles
              */
             profiles: components["schemas"]["LLMProfileResponse"][];
+            /**
+             * Requires External Data Consent
+             * @description Whether chat text leaves the local runtime
+             */
+            requires_external_data_consent: boolean;
+            /**
+             * Runtime Provider
+             * @description Provider active for new chat sessions
+             */
+            runtime_provider: string;
         };
         /**
          * LLMProfileResponse
@@ -3409,6 +3470,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_user_data_api_v1_users__user_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnerDataExportResponse"];
                 };
             };
             /** @description Validation Error */

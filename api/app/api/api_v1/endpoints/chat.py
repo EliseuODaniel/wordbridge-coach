@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 from app.core.database import SessionLocal, get_db
 from app.core.config import settings
+from app.core.websocket_security import is_allowed_websocket_origin
 from app.schemas.chat import (
     ChatConversationCreate,
     ChatConversationResponse,
@@ -304,6 +305,14 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
     - user_message → user_message_accepted → assistant_stream_token* → assistant_done
     - ping → pong
     """
+    if not is_allowed_websocket_origin(
+        websocket.headers.get("origin"),
+        settings.ALLOWED_HOSTS,
+    ):
+        logger.warning("Rejected Chat Coach websocket handshake from an untrusted origin")
+        await websocket.close(code=1008, reason="Origin not allowed")
+        return
+
     runtime_metrics.websocket_opened("chat")
     try:
         await run_chat_websocket_session(
@@ -318,6 +327,7 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
                 initialize_tracking=_initialize_micro_eval_tracking,
                 now_ms_factory=default_now_ms,
                 logger=logger,
+                max_events_per_minute=settings.CHAT_WS_MAX_EVENTS_PER_MINUTE,
             ),
         )
     finally:

@@ -1,13 +1,30 @@
 # Testing
 
+## E2E local isolado por padrão
+
+O comando recomendado cria um projeto Compose próprio, usa portas `18001/13008`,
+aplica migrações antes de iniciar a API e remove containers, redes e volumes mesmo
+quando o Playwright falha ou recebe interrupção. Ele recusa explicitamente o nome
+do projeto persistente `wordbridge-coach`:
+
+```bash
+./scripts/e2e_local.sh
+./scripts/e2e_local.sh --skip-build -- tests/chat-coach.spec.ts --project=chromium
+```
+
+O fluxo seguro de banco vazio é `db → alembic one-shot → api → seed → frontend`.
+Não execute `npm run test:ci` contra `localhost:3007` quando quiser isolamento do
+banco pessoal; esse comando continua sendo apenas o runner Playwright de baixo nível.
+
 ## Baseline integrado de 2026-08-28
 
-- backend completo: `358 passed`
-- frontend: `10` testes Vitest em `6` arquivos, lint, typecheck e build Vite aprovados
+- backend completo: `367 passed`
+- frontend: `13` testes Vitest em `7` arquivos, lint, typecheck e build Vite aprovados
 - supply chain: `npm audit` com `0 vulnerabilities` no frontend e no Playwright
 - Compose padrão e perfis `audio`, `speech` e `ai`: configuração válida
 - Alembic: `20260828000500 (head)` no banco principal e cadeia validada desde um schema vazio
-- Playwright Chromium contra `http://127.0.0.1:3007`: `41 passed`; teardown removeu todos os perfis `E2E_`
+- Playwright Chromium em Compose descartável contra `http://127.0.0.1:13008`:
+  `41 passed`; teardown removeu 30 perfis e todos os containers, redes e volumes E2E
 
 Essa rodada inclui o provider OpenCode real no turno do Chat Coach. O smoke final
 observou streaming do Muse concluído em 12,5 s e análises estruturadas concluídas,

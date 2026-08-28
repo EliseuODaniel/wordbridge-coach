@@ -1,3 +1,5 @@
+import pytest
+
 from app.pedagogy.everyday_content import (
     EVERYDAY_CONTENT_PATH,
     EverydayBatch,
@@ -82,6 +84,19 @@ def test_committed_everyday_catalog_is_complete_and_deterministically_valid():
     assert sum(len(item.sentences) for item in catalog.words) == len(catalog.words) * 4
     assert catalog.generator.model == "muse-spark-1.2-contributor-free"
     assert validate_everyday_catalog(catalog) == []
+
+
+def test_content_pack_manifest_detects_artifact_tampering(tmp_path):
+    artifact = tmp_path / EVERYDAY_CONTENT_PATH.name
+    manifest = artifact.with_suffix(".manifest.json")
+    artifact.write_bytes(EVERYDAY_CONTENT_PATH.read_bytes())
+    manifest.write_bytes(EVERYDAY_CONTENT_PATH.with_suffix(".manifest.json").read_bytes())
+
+    assert load_everyday_catalog(artifact).content_version == "everyday-en-v3"
+
+    artifact.write_bytes(artifact.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="manifest mismatch: sha256"):
+        load_everyday_catalog(artifact)
 
 
 def test_catalog_contract_accepts_the_full_supported_curriculum_size():

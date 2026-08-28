@@ -5,15 +5,17 @@ Atualização mais recente: 2026-08-28
 
 ## Fase 14: Evidência real, escala curricular e isolamento operacional
 
-Status: planejado; estes são os gaps residuais depois da fundação multimodal
+Status: em execução; isolamento e fronteiras locais fechados, validação humana pendente
 
 ### P0 antes de expor fora da máquina local
 
-- [ ] adicionar autenticação, autorização por perfil, proteção CSRF/origem e
-  rate limits antes de publicar API, WebSocket, áudio ou métricas fora de loopback
-- [ ] executar E2E por padrão em banco/Compose efêmero, para que encerramento
+- [x] manter o runtime suportado em loopback, aplicar allowlist exata de `Origin`
+  no WebSocket, limitar mensagens/fila/eventos e remover CORS `*` redundante do Nginx
+- [ ] adicionar autenticação e autorização por perfil antes de publicar API,
+  WebSocket, áudio ou métricas fora de loopback; exposição remota continua não suportada
+- [x] executar E2E por padrão em banco/Compose efêmero, para que encerramento
   abrupto do runner nunca deixe perfis descartáveis no banco pessoal
-- [ ] formalizar threat model dos providers cloud e consentimento por finalidade;
+- [x] formalizar threat model dos providers cloud e consentimento por finalidade;
   Chat textual não autoriza upload futuro de áudio
 
 ### P1 pedagógico
@@ -31,22 +33,21 @@ Status: planejado; estes são os gaps residuais depois da fundação multimodal
 
 ### P1 arquitetural
 
-- [ ] substituir o artefato monolítico de conteúdo por packs versionados e
-  manifestos assinados antes de crescer para 5.000 itens, mantendo ingestão
-  transacional e rollback
-- [ ] decompor o coordenador de Chat em máquina de estados/efeitos testável e
+- [~] adicionar manifesto versionado com SHA-256, contagens, cobertura, licença e
+  gerador; separar packs e assinar manifestos antes da distribuição de 5.000 itens
+- [x] decompor o coordenador de Chat em máquina de estados/efeitos testável e
   consolidar cancelamento, reconexão, idempotência e fallback do provider
-- [ ] persistir ou exportar métricas operacionais agregadas somente se houver uma
-  pergunta real de suporte; manter retenção e cardinalidade limitadas
-- [ ] oferecer exportação/exclusão verificável de progresso, conversas e eventos,
+- [x] manter métricas operacionais agregadas somente em memória, com buckets
+  limitados e sem texto/identificadores; não persistir sem pergunta real de suporte
+- [x] oferecer exportação/exclusão verificável de progresso, conversas e eventos,
   além do backup técnico do PostgreSQL
 
 ### P2 produto e qualidade
 
 - [ ] testar onboarding e sessões com leitores de tela, teclado, baixa visão e
   usuários nos dois ambientes físicos, além de axe e snapshots automatizados
-- [ ] adicionar um painel simples de “por que este exercício agora?” e controles
-  para intensidade, áudio, pistas e recomendações adaptativas
+- [~] o painel “por que este exercício agora?”, pausa, áudio e pistas já existem;
+  falta um controle explícito de intensidade/recomendação do plano adaptativo
 - [ ] ampliar cursos somente quando cada idioma tiver conteúdo, voz, ASR,
   segmentação lexical e rubricas próprias; não clonar heurísticas do inglês
 - [ ] manter avaliação humana periódica das respostas do tutor por assunto,
@@ -67,7 +68,7 @@ Status: primeira fatia implementada; avaliação fonética e conversação mãos
 - [ ] criar um pequeno conjunto consentido de gravações de referência e medir WER por idioma/nível/ruído antes de trocar o modelo `base`
 - [ ] avaliar um adapter de pronúncia especializado (fonema, tonicidade, ritmo e prosódia) com rubrica humana e calibração; cloud somente como provider opt-in separado
 - [ ] adicionar turno oral mãos livres opcional (VAD → ASR → tutor → TTS), com cancelamento, interrupção e limite de sessão
-- [ ] persistir apenas eventos pedagógicos derivados e consentidos, nunca áudio bruto; definir exclusão e exportação antes dessa etapa
+- [x] persistir apenas eventos pedagógicos derivados e consentidos, nunca áudio bruto; exclusão e exportação abrangem esses eventos
 - [ ] testar com alunos reais se a sequência ouvir–imitar–comparar melhora inteligibilidade, em vez de otimizar apenas reconhecimento automático
 
 ## Fase 12: Prática contextual e seleção remota honesta

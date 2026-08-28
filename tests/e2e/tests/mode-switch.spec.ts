@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { completeInitialPlacement, e2eUsername } from '../e2e-users';
+import { acceptCloudChatConsentIfShown, completeInitialPlacement, e2eUsername } from '../e2e-users';
 
 test.describe('Training mode switching - E2E', () => {
   test('switches between contextual practice and Chat Coach without leaving the session shell', async ({ page }) => {
@@ -17,6 +17,7 @@ test.describe('Training mode switching - E2E', () => {
     await expect(page.locator('[data-testid="lingvist-inline-input"]')).toBeVisible();
 
     await page.locator('[data-testid="mode-picker-chat"]').click();
+    await acceptCloudChatConsentIfShown(page);
     await expect(page.getByRole('heading', { name: 'Chat Coach' })).toBeVisible({ timeout: 15000 });
 
     await page.locator('[data-testid="mode-picker-practice"]').click();

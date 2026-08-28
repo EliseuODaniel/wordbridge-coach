@@ -47,6 +47,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     handleConfirmDelete,
     handleCreateUser,
     handleDeleteProfile,
+    handleExportProfile,
     handleEditProfile,
     handleKeyDown,
     handleSaveEdit,
@@ -129,6 +130,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
                       onStart={handleStartLearning}
                       onEdit={handleEditProfile}
                       onDelete={handleDeleteProfile}
+                      onExport={handleExportProfile}
                       onPlacement={handleOpenPlacement}
                       isFocused={focusedIndex === index}
                       isLastUsed={lastUserId === user.id}

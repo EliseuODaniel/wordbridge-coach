@@ -28,6 +28,11 @@ import {
 } from './chatCoachSessionHelpers';
 import { bootstrapChatSession, createChatSessionWs } from './chatCoachSessionTransport';
 import { strings } from '../content/strings';
+import {
+  chatTransportReducer,
+  initialChatTransportState,
+  type ChatConnectionState,
+} from './chatCoachTransportState';
 
 interface Correction {
   mistake: string;
@@ -44,53 +49,6 @@ export interface TeacherAnalysis {
   next_practice: string[];
   reflection_question: string | null;
   encouragement: string | null;
-}
-
-export type ChatConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
-
-interface ChatTransportState {
-  connectionState: ChatConnectionState;
-  isTurnPending: boolean;
-  sessionError: string | null;
-}
-
-type ChatTransportAction =
-  | { type: 'transition' }
-  | { type: 'connected' }
-  | { type: 'reconnecting' }
-  | { type: 'sendAccepted' }
-  | { type: 'turnComplete' }
-  | { type: 'failure'; message: string; disconnected?: boolean };
-
-const initialChatTransportState: ChatTransportState = {
-  connectionState: 'connecting',
-  isTurnPending: false,
-  sessionError: null,
-};
-
-function chatTransportReducer(
-  state: ChatTransportState,
-  action: ChatTransportAction
-): ChatTransportState {
-  switch (action.type) {
-    case 'transition':
-      return initialChatTransportState;
-    case 'connected':
-      return { ...state, connectionState: 'connected', sessionError: null };
-    case 'reconnecting':
-      return { ...state, connectionState: 'reconnecting', isTurnPending: false };
-    case 'sendAccepted':
-      return { ...state, isTurnPending: true, sessionError: null };
-    case 'turnComplete':
-      return { ...state, isTurnPending: false };
-    case 'failure':
-      return {
-        ...state,
-        connectionState: action.disconnected ? 'disconnected' : state.connectionState,
-        isTurnPending: false,
-        sessionError: action.message,
-      };
-  }
 }
 
 interface UseChatCoachSessionResult {

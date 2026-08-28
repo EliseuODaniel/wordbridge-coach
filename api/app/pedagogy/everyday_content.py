@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 EVERYDAY_CONTENT_PATH = Path(__file__).resolve().parents[2] / "data" / "everyday_en_v3.json"
+EVERYDAY_CONTENT_MANIFEST_PATH = EVERYDAY_CONTENT_PATH.with_suffix(".manifest.json")
 EVERYDAY_CONTENT_V2_PATH = Path(__file__).resolve().parents[2] / "data" / "everyday_en_v2.json"
 EVERYDAY_DOMAINS = (
     "communication",
@@ -95,6 +97,86 @@ class EverydayCatalog(BaseModel):
     generated_at: str
     generator: EverydayCatalogGenerator
     words: list[EverydayWordSet] = Field(..., min_length=1)
+
+
+class EverydayCatalogManifest(BaseModel):
+    """Integrity and provenance receipt stored beside a course-content artifact."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    manifest_version: Literal["wordbridge-content-pack-v1"]
+    artifact: str = Field(..., min_length=1)
+    sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
+    content_version: str
+    language: str
+    generated_at: str
+    word_count: int = Field(..., ge=1)
+    sentence_count: int = Field(..., ge=1)
+    curriculum_rank_coverage: int = Field(..., ge=0)
+    generator: EverydayCatalogGenerator
+    license_files: list[str] = Field(..., min_length=1)
+
+
+def manifest_path_for(path: Path) -> Path:
+    return path.with_suffix(".manifest.json")
+
+
+def build_everyday_catalog_manifest(
+    catalog: EverydayCatalog,
+    *,
+    artifact_name: str,
+    artifact_bytes: bytes,
+    curriculum_rank_coverage: int,
+) -> EverydayCatalogManifest:
+    return EverydayCatalogManifest(
+        manifest_version="wordbridge-content-pack-v1",
+        artifact=artifact_name,
+        sha256=hashlib.sha256(artifact_bytes).hexdigest(),
+        content_version=catalog.content_version,
+        language=catalog.language,
+        generated_at=catalog.generated_at,
+        word_count=len(catalog.words),
+        sentence_count=sum(len(item.sentences) for item in catalog.words),
+        curriculum_rank_coverage=curriculum_rank_coverage,
+        generator=catalog.generator,
+        license_files=["NGSL_LICENSE.md"],
+    )
+
+
+def verify_everyday_catalog_manifest(
+    catalog: EverydayCatalog,
+    *,
+    artifact_path: Path,
+    artifact_bytes: bytes,
+    manifest_path: Path,
+) -> EverydayCatalogManifest:
+    """Fail closed when a committed content pack and its receipt diverge."""
+    manifest = EverydayCatalogManifest.model_validate_json(
+        manifest_path.read_text(encoding="utf-8")
+    )
+    expected_hash = hashlib.sha256(artifact_bytes).hexdigest()
+    mismatches = []
+    if manifest.artifact != artifact_path.name:
+        mismatches.append("artifact filename")
+    if manifest.sha256 != expected_hash:
+        mismatches.append("sha256")
+    if manifest.content_version != catalog.content_version:
+        mismatches.append("content_version")
+    if manifest.language != catalog.language:
+        mismatches.append("language")
+    if manifest.generated_at != catalog.generated_at:
+        mismatches.append("generated_at")
+    if manifest.generator != catalog.generator:
+        mismatches.append("generator")
+    if manifest.word_count != len(catalog.words):
+        mismatches.append("word_count")
+    if manifest.sentence_count != sum(len(item.sentences) for item in catalog.words):
+        mismatches.append("sentence_count")
+    if mismatches:
+        raise ValueError(
+            "Content pack manifest mismatch: " + ", ".join(mismatches)
+        )
+    return manifest
 
 
 def target_pattern(word: str) -> re.Pattern[str]:
@@ -190,10 +272,21 @@ def validate_everyday_catalog(catalog: EverydayCatalog, *, variants: int = 4) ->
 
 def load_everyday_catalog(path: Path = EVERYDAY_CONTENT_PATH) -> EverydayCatalog:
     """Load the committed artifact and refuse partially valid course content."""
-    catalog = EverydayCatalog.model_validate(json.loads(path.read_text(encoding="utf-8")))
+    artifact_bytes = path.read_bytes()
+    catalog = EverydayCatalog.model_validate(json.loads(artifact_bytes))
     issues = validate_everyday_catalog(catalog)
     if issues:
         raise ValueError("Invalid everyday content catalog: " + "; ".join(issues))
+    manifest_path = manifest_path_for(path)
+    if manifest_path.exists():
+        verify_everyday_catalog_manifest(
+            catalog,
+            artifact_path=path,
+            artifact_bytes=artifact_bytes,
+            manifest_path=manifest_path,
+        )
+    elif path.resolve() == EVERYDAY_CONTENT_PATH.resolve():
+        raise ValueError(f"Content pack manifest is missing: {manifest_path}")
     return catalog
 
 

@@ -1,6 +1,6 @@
 """Typed API contracts for learner profiles and their onboarding read model."""
 
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel
 
@@ -42,3 +42,14 @@ class UserProfileStatsResponse(BaseModel):
 class UserProfileSummaryResponse(UserResponse):
     stats: UserProfileStatsResponse
     placement: PlacementResponse | None
+
+
+class LearnerDataExportResponse(BaseModel):
+    """Portable, versioned export of one learner's locally stored data."""
+
+    export_version: str
+    exported_at: str
+    profile: dict[str, Any]
+    datasets: dict[str, list[dict[str, Any]]]
+    record_counts: dict[str, int]
+    excluded_fields: list[str]
