@@ -7,11 +7,9 @@ import {
   courseCapabilitiesApi,
   type CourseLanguageCapability,
 } from '../services/apiCourseCapabilities';
-import { statsService } from '../services/stats';
-import { learningApi, type PlacementResponse } from '../services/apiLearning';
+import type { PlacementResponse } from '../services/apiLearning';
 import type { Profile, ProfileStats } from './ProfileCard';
 import {
-  buildProfileStats,
   buildTargetLanguageOptions,
   buildVocabularyGoalOptions,
   type TargetLanguageOption,
@@ -64,20 +62,15 @@ interface UseUserSelectionResult {
   handleCancelEdit: () => void;
 }
 
-export const mergeProfileEnrichment = (
+export const reconcileProfileSnapshot = (
   currentProfiles: Profile[],
-  enrichedProfiles: Profile[],
+  snapshot: Profile[],
 ): Profile[] => {
-  const enrichedById = new Map(enrichedProfiles.map((profile) => [profile.id, profile]));
-  return currentProfiles.map((profile) => {
-    const enriched = enrichedById.get(profile.id);
-    if (!enriched) return profile;
-    return {
-      ...profile,
-      stats: enriched.stats,
-      placement: enriched.placement,
-    };
-  });
+  const snapshotIds = new Set(snapshot.map((profile) => profile.id));
+  return [
+    ...snapshot,
+    ...currentProfiles.filter((profile) => !snapshotIds.has(profile.id)),
+  ];
 };
 
 export const useUserSelection = (
@@ -115,8 +108,8 @@ export const useUserSelection = (
     setProfilesLoading(true);
     try {
       setErrorMessage(null);
-      const [usersFromApi, capabilities] = await Promise.all([
-        usersApi.listUsers(),
+      const [profileSummaries, capabilities] = await Promise.all([
+        usersApi.listProfileSummaries(),
         courseCapabilitiesApi.get(),
       ]);
       const availableLanguages = capabilities.languages.filter((language) => language.course_available);
@@ -129,35 +122,8 @@ export const useUserSelection = (
           ? current
           : availableLanguages[0].code
       ));
-      setUsers(prioritizePreferredUser(usersFromApi.map((user) => ({
-        ...user,
-        stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
-        placement: null,
-      }))));
-      setProfilesLoading(false);
-      const usersWithStats = await Promise.all(
-        usersFromApi.map(async (user) => {
-          try {
-            const [stats, placement] = await Promise.all([
-              statsService.getBasicStats(user.id),
-              learningApi.getPlacement(user.id),
-            ]);
-            return {
-              ...user,
-              stats: buildProfileStats(stats),
-              placement,
-            } satisfies Profile;
-          } catch {
-            return {
-              ...user,
-              stats: { mastered_words: 0, accuracy: 0 } satisfies ProfileStats,
-              placement: null,
-            } satisfies Profile;
-          }
-        })
-      );
       setUsers((currentProfiles) => prioritizePreferredUser(
-        mergeProfileEnrichment(currentProfiles, usersWithStats),
+        reconcileProfileSnapshot(currentProfiles, profileSummaries),
       ));
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Não foi possível carregar os perfis.'));

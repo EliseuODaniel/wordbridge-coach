@@ -1,6 +1,4 @@
-import { statsService } from '../services/stats';
 import type { CourseGoalCapability, CourseLanguageCapability } from '../services/apiCourseCapabilities';
-import type { ProfileStats } from './ProfileCard';
 
 export interface TargetLanguageOption {
   code: string;
@@ -47,13 +45,4 @@ export function buildVocabularyGoalOptions(
       ? `${goal.deliverable_word_count} palavras com exercícios locais nesta faixa.`
       : `Meta de expansão por frequência; ${goal.deliverable_word_count} palavras têm exercícios locais hoje.`,
   }));
-}
-
-export function buildProfileStats(
-  stats: Awaited<ReturnType<typeof statsService.getBasicStats>>
-): ProfileStats {
-  return {
-    mastered_words: stats.mature_count,
-    accuracy: Math.round(stats.accuracy_today * 100),
-  };
 }

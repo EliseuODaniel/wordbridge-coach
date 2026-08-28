@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from sqlalchemy import desc
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.time import utc_now
@@ -64,6 +64,35 @@ def latest_placement(db: Session, *, user_id) -> dict | None:
         .first()
     )
     return _serialize(assessment) if assessment else None
+
+
+def latest_placements_by_user(db: Session, *, user_ids: list) -> dict:
+    """Load one latest placement per user in one SQL statement."""
+    if not user_ids:
+        return {}
+    ranked = (
+        select(
+            PlacementAssessment.id.label("assessment_id"),
+            func.row_number().over(
+                partition_by=PlacementAssessment.user_id,
+                order_by=(
+                    PlacementAssessment.completed_at.desc(),
+                    PlacementAssessment.id.desc(),
+                ),
+            ).label("placement_rank"),
+        )
+        .where(PlacementAssessment.user_id.in_(user_ids))
+        .subquery()
+    )
+    assessments = db.scalars(
+        select(PlacementAssessment)
+        .join(ranked, PlacementAssessment.id == ranked.c.assessment_id)
+        .where(ranked.c.placement_rank == 1)
+    ).all()
+    return {
+        assessment.user_id: _serialize(assessment)
+        for assessment in assessments
+    }
 
 
 def create_placement(db: Session, *, user_id, self_report: dict[str, int]) -> dict:

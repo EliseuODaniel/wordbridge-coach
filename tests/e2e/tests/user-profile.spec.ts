@@ -20,6 +20,18 @@ test.describe('User Profile Management', () => {
     await expect(page.locator('[data-testid="profile-create-start"]')).toBeVisible();
   });
 
+  test('loads profile cards from one summary endpoint without per-profile fan-out', async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Escolha seu perfil' })).toBeVisible();
+    await expect.poll(() => requests.filter((url) => url.includes('/api/v1/users/summaries')).length).toBe(1);
+
+    expect(requests.some((url) => url.includes('/api/v1/stats/basic'))).toBe(false);
+    expect(requests.some((url) => /\/api\/v1\/learning\/users\/[^/]+\/placement/.test(url))).toBe(false);
+  });
+
   test('creates new profile with goal=100', async ({ page }) => {
     // Fill out profile form with unique name
     const uniqueName = `${e2eUsername('TestUser')} Goal100`;

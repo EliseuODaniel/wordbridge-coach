@@ -4,6 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.time import utc_now
+from app.models import ReviewEvent
+from app.models.user_card_state import MemoryStage
+
 
 @pytest.mark.integration
 class TestUsersAPI:
@@ -221,6 +225,45 @@ class TestUsersAPI:
         usernames = [user["username"] for user in data]
         assert test_user.username in usernames
         assert test_user_french.username in usernames
+
+    def test_profile_summaries_include_batched_stats_and_latest_placement(
+        self,
+        client: TestClient,
+        db_session: Session,
+        test_user,
+        user_card_states,
+    ):
+        user_card_states[0].status = MemoryStage.MATURE
+        for was_correct in (True, False):
+            db_session.add(ReviewEvent(
+                user_id=test_user.id,
+                card_id=user_card_states[0].card_id,
+                quality=5 if was_correct else 1,
+                response_time_ms=500,
+                user_answer='answer',
+                correct_answer='answer',
+                was_correct=was_correct,
+                created_at=utc_now(),
+            ))
+        db_session.commit()
+        placement = client.post(
+            f"/api/v1/learning/users/{test_user.id}/placement",
+            json={"self_report": {
+                "reading": 3,
+                "listening": 2,
+                "writing": 3,
+                "speaking": 2,
+            }},
+        )
+        assert placement.status_code == 200
+
+        response = client.get('/api/v1/users/summaries')
+
+        assert response.status_code == 200, response.text
+        summary = next(item for item in response.json() if item['id'] == str(test_user.id))
+        assert summary['stats'] == {"mastered_words": 1, "accuracy": 50}
+        assert summary['placement']['id'] == placement.json()['id']
+        assert summary['placement']['certification_claim'] is False
 
     def test_user_initialization_creates_card_states(
         self, client: TestClient, sample_languages, sample_cards, db_session

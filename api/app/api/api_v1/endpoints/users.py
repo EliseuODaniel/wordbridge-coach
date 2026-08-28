@@ -1,10 +1,9 @@
 """User management endpoints for WordBridge Coach."""
 
 import logging
-from typing import Optional, List
+from typing import List
 from fastapi import APIRouter, HTTPException, Depends, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
 import uuid
 
 from app.core.database import get_db
@@ -36,6 +35,13 @@ from app.services.course_capability_service import (
     VOCABULARY_GOAL_RANKS,
     get_course_language,
 )
+from app.schemas.user import (
+    CreateUserRequest,
+    UpdateUserRequest,
+    UserProfileSummaryResponse,
+    UserResponse,
+)
+from app.services.user_profile_read_service import list_profile_summaries, serialize_user
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -82,52 +88,9 @@ def _require_available_course(db: Session, language_code: str) -> Language:
     return language
 
 
-class UserResponse(BaseModel):
-    """Response model for user data"""
-    id: str
-    username: str
-    language_preference: str
-    target_language: str
-    word_goal_rank: int
-    mode: str
-    created_at: str
-
-
 def _serialize_user_response(user: User) -> dict:
-    """Serialize a user model into the shared response payload."""
-    target_language = (
-        user.target_language_obj.code
-        if user.target_language_obj and user.target_language_obj.code
-        else "en"
-    )
-
-    return {
-        "id": str(user.id),
-        "username": user.username,
-        "language_preference": user.language_preference,
-        "target_language": target_language,
-        "word_goal_rank": user.word_goal_rank,
-        "mode": user.mode,
-        "created_at": user.created_at.isoformat()
-    }
-
-
-class CreateUserRequest(BaseModel):
-    """Request model for creating a user"""
-    username: str
-    language_preference: str = "pt"  # Native/interface language
-    target_language: str = "en"    # Must have locally deliverable course content
-    word_goal_rank: int = 100      # Frequency-rank target, not a proficiency claim
-    mode: str = "spec4"           # Learning mode: "spec4" | "lingvist"
-
-
-class UpdateUserRequest(BaseModel):
-    """Request model for updating a user"""
-    username: Optional[str] = None
-    language_preference: Optional[str] = None  # Native/interface language
-    target_language: Optional[str] = None     # Must have locally deliverable course content
-    word_goal_rank: Optional[int] = None      # Frequency-rank target
-    mode: Optional[str] = None                # Learning mode: "spec4" | "lingvist"
+    """Compatibility wrapper for older direct endpoint callers."""
+    return serialize_user(user)
 
 
 @router.get("/", response_model=List[UserResponse])
@@ -143,6 +106,12 @@ async def list_users(db: Session = Depends(get_db)):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"error": "Internal server error", "message": str(e)}
         )
+
+
+@router.get("/summaries", response_model=List[UserProfileSummaryResponse])
+def list_user_summaries(db: Session = Depends(get_db)):
+    """Return the profile-picker read model without per-profile HTTP fan-out."""
+    return list_profile_summaries(db)
 
 
 @router.post("/", response_model=UserResponse)

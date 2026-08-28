@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Profile } from './ProfileCard';
-import { mergeProfileEnrichment } from './useUserSelection';
+import { reconcileProfileSnapshot } from './useUserSelection';
 
-const profile = (id: string, username: string): Profile => ({
+const profile = (id: string): Profile => ({
   id,
-  username,
+  username: id,
   language_preference: 'pt',
   target_language: 'en',
   word_goal_rank: 100,
@@ -14,26 +14,14 @@ const profile = (id: string, username: string): Profile => ({
   placement: null,
 });
 
-describe('mergeProfileEnrichment', () => {
-  it('enriches known profiles without removing a profile created during the request', () => {
-    const edited = { ...profile('existing', 'Nome editado') };
-    const createdWhileLoading = profile('new', 'Perfil novo');
-    const staleResponse = {
-      ...profile('existing', 'Nome antigo'),
-      stats: { mastered_words: 12, accuracy: 0.75 },
-    };
-
-    const result = mergeProfileEnrichment(
-      [edited, createdWhileLoading],
-      [staleResponse],
-    );
-
-    expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({
-      id: 'existing',
-      username: 'Nome editado',
-      stats: { mastered_words: 12, accuracy: 0.75 },
-    });
-    expect(result[1]).toEqual(createdWhileLoading);
+describe('reconcileProfileSnapshot', () => {
+  it('keeps a profile created while the summary request was in flight', () => {
+    expect(reconcileProfileSnapshot(
+      [profile('created-during-request')],
+      [profile('existing')],
+    ).map((item) => item.id)).toEqual([
+      'existing',
+      'created-during-request',
+    ]);
   });
 });

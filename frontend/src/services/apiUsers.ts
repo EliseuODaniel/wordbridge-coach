@@ -1,5 +1,6 @@
 import api from './apiClient';
 import type { JsonObject } from './apiErrors';
+import type { PlacementResponse } from './apiLearning';
 
 export interface User {
   id: string;
@@ -27,9 +28,22 @@ export interface UpdateUserRequest {
   mode?: string;
 }
 
+export interface UserProfileSummary extends User {
+  stats: {
+    mastered_words: number;
+    accuracy: number;
+  };
+  placement: PlacementResponse | null;
+}
+
 export const usersApi = {
   listUsers: async (): Promise<User[]> => {
     const response = await api.get('/api/v1/users/');
+    return response.data;
+  },
+
+  listProfileSummaries: async (): Promise<UserProfileSummary[]> => {
+    const response = await api.get('/api/v1/users/summaries');
     return response.data;
   },
 
