@@ -1,6 +1,7 @@
 from app.pedagogy.everyday_content import (
     EVERYDAY_CONTENT_PATH,
     EverydayBatch,
+    EverydayCatalog,
     EverydaySentence,
     EverydayWordSet,
     load_everyday_catalog,
@@ -83,12 +84,24 @@ def test_committed_everyday_catalog_is_complete_and_deterministically_valid():
     assert validate_everyday_catalog(catalog) == []
 
 
+def test_catalog_contract_accepts_the_full_supported_curriculum_size():
+    catalog = load_everyday_catalog()
+    expanded = catalog.model_copy(update={"words": catalog.words * 30})
+
+    assert len(expanded.words) > 100
+    assert EverydayCatalog.model_validate(expanded.model_dump()).words
+
+
 def test_committed_everyday_catalog_has_pt_br_word_translations(monkeypatch):
     catalog = load_everyday_catalog()
     translations_path = EVERYDAY_CONTENT_PATH.parent / "en_pt_word_translations_sample.tsv"
     monkeypatch.setattr(lingvist_autofill_service, "_tsv_translations_cache", None)
+    monkeypatch.setattr(lingvist_autofill_service, "_curated_translations_cache", None)
 
-    translations = lingvist_autofill_service.load_tsv_translations(str(translations_path))
+    translations = lingvist_autofill_service.load_curated_translations(
+        str(translations_path),
+        EVERYDAY_CONTENT_PATH,
+    )
     missing = sorted(item.word for item in catalog.words if item.word.casefold() not in translations)
 
     assert missing == []

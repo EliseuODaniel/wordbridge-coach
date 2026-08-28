@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.models import Card, Sentence, Word
+from app.pedagogy.everyday_content import EVERYDAY_CONTENT_PATH, load_everyday_catalog
 from app.services.translation_service import get_translation_service
 
 logger = logging.getLogger(__name__)
 
 _tsv_translations_cache: Optional[dict[str, str]] = None
+_curated_translations_cache: Optional[dict[str, str]] = None
 
 
 def load_tsv_translations(tsv_path: str = "/app/data/en_pt_word_translations_sample.tsv") -> dict[str, str]:
@@ -54,10 +57,33 @@ def load_tsv_translations(tsv_path: str = "/app/data/en_pt_word_translations_sam
     return _tsv_translations_cache
 
 
+def load_curated_translations(
+    tsv_path: str = "/app/data/en_pt_word_translations_sample.tsv",
+    catalog_path: Path = EVERYDAY_CONTENT_PATH,
+) -> dict[str, str]:
+    """Merge the legacy TSV with the authoritative versioned course catalog."""
+    global _curated_translations_cache
+    if _curated_translations_cache is not None:
+        return _curated_translations_cache
+
+    merged = dict(load_tsv_translations(tsv_path))
+    try:
+        catalog = load_everyday_catalog(catalog_path)
+        merged.update({
+            item.word.casefold(): item.word_translation.strip()
+            for item in catalog.words
+            if item.word_translation and item.word_translation.strip()
+        })
+    except (OSError, ValueError) as error:
+        logger.warning("Could not load versioned word translations: %s", type(error).__name__)
+    _curated_translations_cache = merged
+    return merged
+
+
 def autofill_translations(db: Session, word: Word, sentence: Sentence, card: Card) -> None:
     """Fill missing word and sentence translations using TSV overrides and MT."""
     translation_service = get_translation_service()
-    tsv_override = load_tsv_translations()
+    curated_translations = load_curated_translations()
 
     word_needs_translation = (
         not word.features
@@ -70,9 +96,9 @@ def autofill_translations(db: Session, word: Word, sentence: Sentence, card: Car
         word_translation = None
         word_lower = word.lemma.lower() if word.lemma else ""
 
-        if word_lower in tsv_override:
-            word_translation = tsv_override[word_lower]
-            logger.info("Word translation from TSV: %s -> %s", word.lemma, word_translation)
+        if word_lower in curated_translations:
+            word_translation = curated_translations[word_lower]
+            logger.info("Word translation from curated content: %s -> %s", word.lemma, word_translation)
         elif translation_service.is_enabled():
             word_translation = translation_service.translate(word.lemma or word.text)
             if word_translation:

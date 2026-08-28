@@ -46,7 +46,7 @@ def test_autofill_translations_prefers_tsv_for_word(monkeypatch):
 
     monkeypatch.setattr(
         lingvist_autofill_service,
-        "load_tsv_translations",
+        "load_curated_translations",
         lambda tsv_path="/app/data/en_pt_word_translations_sample.tsv": {"book": "livro"},
     )
     monkeypatch.setattr(
@@ -84,7 +84,7 @@ def test_autofill_translations_uses_mt_for_word_and_sentence_when_missing(monkey
 
     monkeypatch.setattr(
         lingvist_autofill_service,
-        "load_tsv_translations",
+        "load_curated_translations",
         lambda tsv_path="/app/data/en_pt_word_translations_sample.tsv": {},
     )
     monkeypatch.setattr(

@@ -333,6 +333,21 @@ def test_provider_restricts_tiers_and_models_to_the_muse_contract():
     finally:
         asyncio.run(provider.close())
 
+    with pytest.raises(ValueError, match="output token cap"):
+        OpenCodeLLMProvider("test-key", max_output_tokens_cap=40_000)
+
+
+def test_editorial_output_cap_is_explicit_and_does_not_change_runtime_default():
+    runtime_provider = OpenCodeLLMProvider("test-key")
+    editorial_provider = OpenCodeLLMProvider("test-key", max_output_tokens_cap=16_384)
+    try:
+        messages = [{"role": "user", "content": "Generate reviewed course content."}]
+        assert runtime_provider._base_payload(messages, 16_384)["max_output_tokens"] == 4_096
+        assert editorial_provider._base_payload(messages, 16_384)["max_output_tokens"] == 16_384
+    finally:
+        asyncio.run(runtime_provider.close())
+        asyncio.run(editorial_provider.close())
+
 
 def test_ox_alpha_stream_uses_chat_completions_without_tools_or_files():
     captured = {}

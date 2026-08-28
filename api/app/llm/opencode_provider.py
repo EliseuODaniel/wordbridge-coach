@@ -55,7 +55,8 @@ _ALLOWED_ROLES = {"system", "user", "assistant"}
 _MAX_INPUT_CHARS = 50_000
 _MIN_CHAT_OUTPUT_TOKENS = 4_096
 _MIN_STRUCTURED_OUTPUT_TOKENS = 4_096
-_MAX_OUTPUT_TOKENS = 4_096
+_DEFAULT_MAX_OUTPUT_TOKENS = 4_096
+_MAX_CONFIGURABLE_OUTPUT_TOKENS = 32_768
 _STRUCTURED_MAX_ATTEMPTS = 2
 _STREAM_MAX_ATTEMPTS = 2
 _DEFAULT_RETRY_DELAY_S = 0.25
@@ -80,6 +81,7 @@ class OpenCodeLLMProvider(LLMProvider):
         model: str | None = None,
         timeout: int = 90,
         fallback_to_mock: bool = True,
+        max_output_tokens_cap: int = _DEFAULT_MAX_OUTPUT_TOKENS,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         normalized_tier = tier.strip().lower()
@@ -97,6 +99,8 @@ class OpenCodeLLMProvider(LLMProvider):
         cleaned_key = api_key.strip()
         if not cleaned_key:
             raise ValueError("OpenCode API key must not be empty")
+        if not 1 <= max_output_tokens_cap <= _MAX_CONFIGURABLE_OUTPUT_TOKENS:
+            raise ValueError("OpenCode output token cap must be between 1 and 32768")
 
         self.tier = normalized_tier
         self.model = selected_model
@@ -104,6 +108,7 @@ class OpenCodeLLMProvider(LLMProvider):
         self.supports_structured = bool(contract["supports_structured"])
         self.responses_url = str(contract["url"])
         self.fallback_to_mock = fallback_to_mock
+        self.max_output_tokens_cap = max_output_tokens_cap
         request_timeout = float(timeout)
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(
@@ -166,7 +171,7 @@ class OpenCodeLLMProvider(LLMProvider):
 
     def _base_payload(self, messages: list[dict[str, str]], max_output_tokens: int) -> dict[str, Any]:
         """Build a closed payload contract with server-side storage disabled."""
-        bounded_tokens = min(max(max_output_tokens, 1), _MAX_OUTPUT_TOKENS)
+        bounded_tokens = min(max(max_output_tokens, 1), self.max_output_tokens_cap)
         sanitized_messages = self._text_input(messages)
         if self.api_style == "chat_completions":
             return {

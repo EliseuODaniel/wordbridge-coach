@@ -9,9 +9,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import fcntl
+import hashlib
 import json
 import os
 import sys
+import tempfile
+from collections import deque
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -38,7 +43,26 @@ from app.services.frequency_curriculum_service import load_ngsl_rows
 MODEL = "muse-spark-1.2-contributor-free"
 VARIANTS = 4
 MAX_BATCH_ATTEMPTS = 3
+BATCH_RETRY_BASE_DELAY_S = 2.0
+EDITORIAL_OUTPUT_TOKENS = 16_384
+EDITORIAL_TIMEOUT_S = 240
 V2_LEXICAL_PATH = Path(__file__).resolve().parents[1] / "data" / "everyday_en_v2_lexical.tsv"
+
+
+@contextmanager
+def exclusive_catalog_lock(output: Path):
+    """Prevent two editorial processes from racing the same atomic checkpoint."""
+    digest = hashlib.sha256(str(output.resolve()).encode("utf-8")).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"wordbridge-content-{digest}.lock"
+    with lock_path.open("a+", encoding="utf-8") as lock_file:
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError(f"Another generator is already writing {output}") from error
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def load_canonical_words(target_count: int) -> tuple[list[tuple[str, str]], dict[str, str]]:
@@ -76,7 +100,7 @@ async def generate_batch(
                     ),
                     response_model=EverydayBatch,
                     schema_name="everyday_cloze_batch",
-                    max_tokens=4096,
+                    max_tokens=EDITORIAL_OUTPUT_TOKENS,
                 )
             )
             reviewed = EverydayBatch.model_validate(
@@ -89,12 +113,14 @@ async def generate_batch(
                     ),
                     response_model=EverydayBatch,
                     schema_name="reviewed_everyday_cloze_batch",
-                    max_tokens=4096,
+                    max_tokens=EDITORIAL_OUTPUT_TOKENS,
                 )
             )
         except Exception as error:
             last_issues = [f"remote {type(error).__name__}"]
             print(f"Batch request failed on attempt {attempt}: {type(error).__name__}")
+            if attempt < MAX_BATCH_ATTEMPTS:
+                await asyncio.sleep(BATCH_RETRY_BASE_DELAY_S * (2 ** (attempt - 1)))
             continue
         last_issues = validate_everyday_batch(
             reviewed,
@@ -106,6 +132,8 @@ async def generate_batch(
         if not last_issues:
             return reviewed
         print(f"Batch validation failed on attempt {attempt}: {'; '.join(last_issues)}")
+        if attempt < MAX_BATCH_ATTEMPTS:
+            await asyncio.sleep(BATCH_RETRY_BASE_DELAY_S * (2 ** (attempt - 1)))
     raise RuntimeError("Muse did not produce a valid reviewed batch: " + "; ".join(last_issues))
 
 
@@ -155,7 +183,7 @@ def bootstrap_v2_words(translations: dict[str, str]):
     return enriched
 
 
-async def run(output: Path, batch_size: int, target_count: int) -> None:
+async def run(output: Path, batch_size: int, target_count: int, concurrency: int) -> None:
     runtime = Settings()
     api_key = _load_opencode_api_key(runtime)
     if not api_key:
@@ -183,30 +211,74 @@ async def run(output: Path, batch_size: int, target_count: int) -> None:
 
     completed_keys = {item.word.casefold() for item in completed}
     remaining_words = [item for item in words if item[0].casefold() not in completed_keys]
+    final_catalog_size = len(completed) + len(remaining_words)
     if completed:
         print(f"Resuming after {len(completed)} validated words")
     provider = OpenCodeLLMProvider(
         api_key,
         tier="zen",
         model=MODEL,
-        timeout=runtime.CHAT_OPENCODE_TIMEOUT_S,
+        timeout=max(runtime.CHAT_OPENCODE_TIMEOUT_S, EDITORIAL_TIMEOUT_S),
         fallback_to_mock=False,
+        max_output_tokens_cap=EDITORIAL_OUTPUT_TOKENS,
     )
     try:
-        for start in range(0, len(remaining_words), batch_size):
-            targets = remaining_words[start : start + batch_size]
-            done_before = len(completed)
-            print(
-                f"Generating and reviewing words {done_before + 1}-"
-                f"{done_before + len(targets)} of {len(words)}"
-            )
-            batch = await generate_batch(provider, targets, used_templates)
-            completed.extend(batch.words)
-            for item in batch.words:
-                used_templates.update(
-                    sentence_template(sentence.text, item.word) for sentence in item.sentences
+        pending = deque(
+            remaining_words[start : start + batch_size]
+            for start in range(0, len(remaining_words), batch_size)
+        )
+        while pending:
+            wave = [pending.popleft() for _ in range(min(concurrency, len(pending)))]
+            scheduled_before = len(completed)
+            for targets in wave:
+                print(
+                    f"Generating and reviewing words {scheduled_before + 1}-"
+                    f"{scheduled_before + len(targets)} of {final_catalog_size} "
+                    f"(covering frequency ranks 1-{target_count})"
                 )
-            write_catalog(output, completed)
+                scheduled_before += len(targets)
+            forbidden_snapshot = set(used_templates)
+            results = await asyncio.gather(
+                *(generate_batch(provider, targets, forbidden_snapshot) for targets in wave),
+                return_exceptions=True,
+            )
+            retry_groups: list[list[tuple[str, str]]] = []
+            for targets, result in zip(wave, results, strict=True):
+                if isinstance(result, BaseException):
+                    if len(targets) == 1:
+                        raise result
+                    midpoint = len(targets) // 2
+                    retry_groups.extend((targets[:midpoint], targets[midpoint:]))
+                    print(
+                        f"Splitting failed batch of {len(targets)} into "
+                        f"{midpoint} + {len(targets) - midpoint} words"
+                    )
+                    continue
+
+                cross_batch_issues = validate_everyday_batch(
+                    result,
+                    expected_words=targets,
+                    variants=VARIANTS,
+                    forbidden_templates=used_templates,
+                    require_word_translation=True,
+                )
+                if cross_batch_issues:
+                    if len(targets) == 1:
+                        raise RuntimeError(
+                            "Concurrent catalog validation failed: " + "; ".join(cross_batch_issues)
+                        )
+                    midpoint = len(targets) // 2
+                    retry_groups.extend((targets[:midpoint], targets[midpoint:]))
+                    print("Concurrent batches reused a frame; splitting and regenerating")
+                    continue
+
+                completed.extend(result.words)
+                for item in result.words:
+                    used_templates.update(
+                        sentence_template(sentence.text, item.word) for sentence in item.sentences
+                    )
+                write_catalog(output, completed)
+            pending.extendleft(reversed(retry_groups))
     finally:
         await provider.close()
 
@@ -217,10 +289,12 @@ async def run(output: Path, batch_size: int, target_count: int) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=EVERYDAY_CONTENT_PATH)
-    parser.add_argument("--batch-size", type=int, default=5, choices=range(1, 9))
+    parser.add_argument("--batch-size", type=int, default=8, choices=range(1, 17))
+    parser.add_argument("--concurrency", type=int, default=2, choices=range(1, 5))
     parser.add_argument("--target-count", type=int, default=500, choices=range(1, 2810))
     args = parser.parse_args()
-    asyncio.run(run(args.output, args.batch_size, args.target_count))
+    with exclusive_catalog_lock(args.output):
+        asyncio.run(run(args.output, args.batch_size, args.target_count, args.concurrency))
 
 
 if __name__ == "__main__":

@@ -73,7 +73,7 @@ class EverydayBatch(BaseModel):
 
     # Coverage and exact batch size are enforced against the requested targets.
     # The higher schema ceiling also lets the same contract validate checkpoints.
-    words: list[EverydayWordSet] = Field(..., min_length=1, max_length=100)
+    words: list[EverydayWordSet] = Field(..., min_length=1, max_length=2_810)
 
 
 class EverydayCatalogGenerator(BaseModel):
