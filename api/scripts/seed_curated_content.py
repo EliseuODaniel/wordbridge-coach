@@ -10,6 +10,7 @@ from app.core.database import SessionLocal
 from app.models import Deck, Language
 from app.services.curated_content_seed_service import seed_curated_english_content
 from app.services.frequency_curriculum_service import seed_frequency_curriculum
+from app.services.lexical_catalog_service import synchronize_lexical_catalog
 
 
 def main() -> None:
@@ -31,10 +32,12 @@ def main() -> None:
             language_id=language.id,
             deck=deck,
         )
+        lexical_result = synchronize_lexical_catalog(db)
         db.commit()
         print(
             f"Frequency curriculum ready: {frequency_result['total']} ranks; "
-            f"curated content ready: {len(sentences)} sentences and {len(cards)} cards created"
+            f"curated content ready: {len(sentences)} sentences and {len(cards)} cards created; "
+            f"lexical catalog: {lexical_result}"
         )
     except Exception:
         db.rollback()

@@ -82,6 +82,7 @@ def test_build_student_profile_combines_user_settings_and_recent_signals():
     assert profile["weaknesses"] == ["Use past simple"]
     assert profile["common_errors"][:2] == ["go", "Use past simple"]
     assert profile["pedagogical_metrics"]["retention_band"] == "building"
+    assert profile["schema_version"] == "student-profile-v2"
 
 
 def test_build_seed_chat_state_uses_recent_history(monkeypatch):
@@ -129,6 +130,7 @@ def test_build_seed_chat_state_uses_recent_history(monkeypatch):
     assert "Past tense verbs" in session_summary
     assert lesson_frame["diagnostics"]["recommended_mode"] == "chat"
     assert lesson_frame["diagnostics"]["recommended_pace"] == "accelerate"
+    assert lesson_frame["schema_version"] == "lesson-frame-v2"
 
 
 def test_refresh_conversation_learning_state_updates_profile_and_summary(monkeypatch):

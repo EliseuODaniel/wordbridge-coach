@@ -3,6 +3,10 @@
 # Import models in dependency order to avoid mapper issues
 from app.models.base import BaseModel
 from app.models.language import Language
+from app.models.lexical_entry import LexicalEntry
+from app.models.lexical_sense import LexicalSense
+from app.models.lexical_form import LexicalForm
+from app.models.lexical_chunk import LexicalChunk
 from app.models.word import Word  # Word before Sentence
 from app.models.word_frequency import WordFrequency
 from app.models.word_theme import WordTheme
@@ -27,10 +31,15 @@ from app.models.learning_skill import LearningSkill
 from app.models.sentence_skill import SentenceSkill
 from app.models.learner_skill_state import LearnerSkillState
 from app.models.pedagogical_observation import PedagogicalObservation
+from app.models.user_lexical_state import UserLexicalState
 
 __all__ = [
     "BaseModel",
     "Language",
+    "LexicalEntry",
+    "LexicalSense",
+    "LexicalForm",
+    "LexicalChunk",
     "Deck",
     "Word",
     "WordFrequency",
@@ -57,4 +66,5 @@ __all__ = [
     "SentenceSkill",
     "LearnerSkillState",
     "PedagogicalObservation",
+    "UserLexicalState",
 ]

@@ -354,8 +354,8 @@ Fundação imediata:
 - [x] publicar somente API/frontend em loopback; manter Postgres e serviços opcionais nas redes internas do Compose
 - [x] derivar idiomas e metas da cobertura entregável real e rejeitar perfis sem curso instalado
 - [x] executar toda a descoberta `pytest` no CI em vez de uma lista manual incompleta
-- [ ] modelar unidades lexicais com lema, sentido, classe, formas, chunks e conhecimento receptivo/produtivo
-- [ ] versionar o contrato de eventos pedagógicos e os JSONs persistidos de Chat/lesson frame
+- [x] modelar unidades lexicais com lema, sentido, classe, formas, chunks e conhecimento receptivo/produtivo por modalidade
+- [x] versionar o contrato de eventos pedagógicos e os JSONs persistidos de Chat/lesson frame
 - [ ] criar diagnóstico inicial multimodal e grafo hierárquico de competências/pré-requisitos
 - [ ] calibrar retenção atrasada, transferência, dependência de pistas e probabilidades de domínio com dados reais
 - [ ] evoluir fala para fonemas, tonicidade, ritmo e prosódia com avaliador especializado e explicação por LLM

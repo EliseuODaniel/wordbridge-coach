@@ -8,7 +8,13 @@ import math
 from sqlalchemy.orm import Session
 
 from app.core.time import utc_now
-from app.models import LearnerSkillState, LearningSkill, PedagogicalObservation, SentenceSkill
+from app.models import (
+    LearnerSkillState,
+    LearningSkill,
+    PedagogicalObservation,
+    SentenceSkill,
+    UserLexicalState,
+)
 from app.pedagogy.catalog import (
     CATALOG_VERSION,
     SkillDefinition,
@@ -20,6 +26,9 @@ from app.pedagogy.catalog import (
 
 MODEL_VERSION = "beta-evidence-v1"
 POLICY_VERSION = "pedagogy-policy-v1"
+EVENT_SCHEMA_VERSION = "pedagogy-event-v2"
+LEXICAL_MODEL_VERSION = "lexical-evidence-v1"
+LEXICAL_DIMENSIONS = ("receptive", "productive", "listening", "speaking")
 
 
 def ensure_skill(db: Session, definition: SkillDefinition) -> LearningSkill:
@@ -133,6 +142,49 @@ def update_skill_state(state: LearnerSkillState, *, score: float, was_independen
     state.model_version = MODEL_VERSION
 
 
+def update_lexical_state(
+    db: Session,
+    *,
+    user_id,
+    lexical_sense_id,
+    dimension: str,
+    score: float,
+    observed_at=None,
+) -> UserLexicalState:
+    """Update one evidence dimension without implying transfer to the others."""
+    if dimension not in LEXICAL_DIMENSIONS:
+        raise ValueError(f"Unsupported lexical evidence dimension: {dimension}")
+    state = db.query(UserLexicalState).filter(
+        UserLexicalState.user_id == user_id,
+        UserLexicalState.lexical_sense_id == lexical_sense_id,
+    ).first()
+    if state is None:
+        state = UserLexicalState(user_id=user_id, lexical_sense_id=lexical_sense_id)
+        db.add(state)
+        db.flush()
+
+    mastery_field = f"{dimension}_mastery"
+    count_field = f"{dimension}_evidence_count"
+    previous_count = int(getattr(state, count_field) or 0)
+    previous_mastery = float(getattr(state, mastery_field) or 0.5)
+    bounded_score = max(0.0, min(1.0, float(score)))
+    # Recover the beta prior's accumulated success from the stored mean.
+    previous_success = max(0.0, (previous_mastery * (2.0 + previous_count)) - 1.0)
+    new_count = previous_count + 1
+    new_mastery = (1.0 + previous_success + bounded_score) / (2.0 + new_count)
+    setattr(state, count_field, new_count)
+    setattr(state, mastery_field, round(max(0.0, min(1.0, new_mastery)), 4))
+    state.last_observed_at = observed_at or utc_now()
+    state.model_version = LEXICAL_MODEL_VERSION
+    return state
+
+
+def _card_lexical_sense_id(card):
+    sentence = getattr(card, "sentence", None)
+    word = getattr(sentence, "word", None)
+    return getattr(word, "lexical_sense_id", None)
+
+
 def record_card_observation(db: Session, *, user_id, card, answer_data, was_correct: bool) -> PedagogicalObservation:
     skill = resolve_card_skill(db, card)
     hints = answer_data.effective_hints_used
@@ -141,13 +193,17 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
     score = max(0.35, 1.0 - (0.12 * hints) - (0.15 * (attempts - 1))) if was_correct else 0.0
     mode = str(getattr(answer_data, "mode", "spec4") or "spec4")
     task_type = str(getattr(answer_data, "task_type", "gap_recall") or "gap_recall")
+    lexical_sense_id = _card_lexical_sense_id(card)
     observation = PedagogicalObservation(
         user_id=user_id,
         skill_id=skill.id if skill else None,
+        lexical_sense_id=lexical_sense_id,
         card_id=card.id,
         sentence_id=card.sentence.id,
         session_id=getattr(answer_data, "session_id", None),
         event_type="answer_submitted",
+        event_schema_version=EVENT_SCHEMA_VERSION,
+        evidence_source="objective_answer",
         mode=mode,
         task_type=task_type,
         modality="reading_writing",
@@ -172,6 +228,14 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
             _get_or_create_state(db, user_id, skill.id),
             score=score,
             was_independent=independence,
+        )
+    if lexical_sense_id:
+        update_lexical_state(
+            db,
+            user_id=user_id,
+            lexical_sense_id=lexical_sense_id,
+            dimension="productive",
+            score=score,
         )
     return observation
 
@@ -203,12 +267,16 @@ def record_speech_observation(
         for item in assessment.words
         if item.status != "matched"
     ]
+    lexical_sense_id = _card_lexical_sense_id(card)
     observation = PedagogicalObservation(
         user_id=user_id,
         skill_id=skill.id if skill else None,
+        lexical_sense_id=lexical_sense_id,
         card_id=card.id,
         sentence_id=card.sentence.id,
         event_type="speech_assessed",
+        event_schema_version=EVENT_SCHEMA_VERSION,
+        evidence_source="local_asr",
         mode="speaking",
         task_type="read_aloud",
         modality="speaking",
@@ -237,6 +305,14 @@ def record_speech_observation(
             score=score,
             was_independent=independence,
         )
+    if lexical_sense_id:
+        update_lexical_state(
+            db,
+            user_id=user_id,
+            lexical_sense_id=lexical_sense_id,
+            dimension="speaking",
+            score=score,
+        )
     return observation
 
 
@@ -264,6 +340,8 @@ def record_chat_formative_observation(
     observation = PedagogicalObservation(
         user_id=user_id,
         event_type="chat_teacher_analysis",
+        event_schema_version=EVENT_SCHEMA_VERSION,
+        evidence_source="llm_formative",
         mode="chat",
         task_type="free_conversation",
         modality="interaction",
@@ -295,6 +373,13 @@ def build_card_competency_context(db: Session, *, user_id, card) -> dict | None:
         LearnerSkillState.user_id == user_id,
         LearnerSkillState.skill_id == skill.id,
     ).first()
+    lexical_sense_id = _card_lexical_sense_id(card)
+    lexical_state = None
+    if lexical_sense_id:
+        lexical_state = db.query(UserLexicalState).filter(
+            UserLexicalState.user_id == user_id,
+            UserLexicalState.lexical_sense_id == lexical_sense_id,
+        ).first()
     return {
         "code": skill.code,
         "name": skill.name,
@@ -306,6 +391,18 @@ def build_card_competency_context(db: Session, *, user_id, card) -> dict | None:
         "confidence": float(state.confidence) if state else 0.0,
         "observation_count": int(state.observation_count) if state else 0,
         "proficiency_claim": "instructional_estimate_not_certification",
+        "lexical_evidence": {
+            "lexical_sense_id": str(lexical_sense_id) if lexical_sense_id else None,
+            "receptive_mastery": float(lexical_state.receptive_mastery) if lexical_state else 0.5,
+            "receptive_evidence_count": int(lexical_state.receptive_evidence_count) if lexical_state else 0,
+            "productive_mastery": float(lexical_state.productive_mastery) if lexical_state else 0.5,
+            "productive_evidence_count": int(lexical_state.productive_evidence_count) if lexical_state else 0,
+            "listening_mastery": float(lexical_state.listening_mastery) if lexical_state else 0.5,
+            "listening_evidence_count": int(lexical_state.listening_evidence_count) if lexical_state else 0,
+            "speaking_mastery": float(lexical_state.speaking_mastery) if lexical_state else 0.5,
+            "speaking_evidence_count": int(lexical_state.speaking_evidence_count) if lexical_state else 0,
+            "claim": "dimension_specific_evidence_not_cross_modal_mastery",
+        },
     }
 
 

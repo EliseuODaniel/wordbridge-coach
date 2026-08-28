@@ -10,6 +10,16 @@ O currículo inicial deixou de depender dos poucos moldes legados repetidos. O a
 
 O onboarding agora consulta `GET /api/v1/course-capabilities`: somente idiomas com conteúdo local entregável podem criar ou receber perfis, e cada meta mostra quantos itens da faixa já possuem exercícios. Francês permanece configurado no banco, mas não é anunciado como curso enquanto não houver conteúdo aprovado. Tradução por rede ficou desligada por padrão. O Compose publica apenas frontend/API em `127.0.0.1`; Postgres, TTS, ASR, LLM e LanguageTool permanecem internos.
 
+Em 2026-08-28, o conteúdo legado também passou a ser projetado para um catálogo
+lexical normalizado: 73 entradas/sentidos, 188 formas e 219 vínculos de `Word`
+foram criados de modo idempotente no banco local. Evidência de produção escrita e
+fala é acumulada separadamente por sentido; não existe transferência automática
+entre ler, escrever, ouvir e falar. Os eventos objetivos usam
+`pedagogy-event-v2`, informam a origem da evidência e os JSONs persistidos do Chat
+carregam `student-profile-v2`/`lesson-frame-v2`. As 7 observações históricas e os
+30 JSONs de conversa/snapshot foram migrados transacionalmente, preservando o
+único perfil real.
+
 A validação dessa fronteira em 2026-08-28 executou a suíte backend completa (`331 passed`), `frontend_tooling.sh check`, configuração Compose padrão e com perfis, runtime recriado e `user-profile.spec.ts` integral (`10 passed`). O banco principal manteve seu único perfil e o read model vivo reportou inglês disponível com 68 palavras/284 frases entregáveis; espanhol, francês e português permaneceram indisponíveis como curso.
 
 O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.

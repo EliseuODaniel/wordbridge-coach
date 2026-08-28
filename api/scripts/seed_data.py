@@ -32,6 +32,7 @@ from app.models import (
     UserDailyStats,
     UserFrequencyProgress,
     UserLLMPreferences,
+    UserLexicalState,
     UserSessionStats,
     UserThemeStats,
     UserWordStats,
@@ -44,6 +45,7 @@ from app.models.word_frequency import WordFrequency
 from app.models.word_theme import WordTheme
 from app.services.curated_content_seed_service import seed_curated_english_content
 from app.services.frequency_curriculum_service import seed_frequency_curriculum
+from app.services.lexical_catalog_service import synchronize_lexical_catalog
 
 
 def create_languages(db: Session):
@@ -1191,6 +1193,7 @@ def cleanup_existing_data(db: Session):
     # operation remains valid with foreign-key enforcement enabled.
     db.query(PedagogicalObservation).delete()
     db.query(LearnerSkillState).delete()
+    db.query(UserLexicalState).delete()
     db.query(UserCardState).delete()
     db.query(ReviewEvent).delete()
     db.query(UserWordStats).delete()
@@ -1727,6 +1730,7 @@ def main():
 
         # Synchronize rank/difficulty after Word rows have been created.
         frequency_result = seed_frequency_curriculum(db)
+        lexical_result = synchronize_lexical_catalog(db)
         db.commit()
 
         # Always create demo user and user states
@@ -1743,6 +1747,7 @@ def main():
         print(f"📊 Summary:")
         print(f"  - Languages: {len(lang_ids)}")
         print(f"  - Words: {len(words)}")
+        print(f"  - Lexical catalog: {lexical_result}")
         print(f"  - Sentences: {len(sentences)}")
         print(f"  - Decks: {len(decks)}")
         print(f"  - Cards: {len(cards)}")

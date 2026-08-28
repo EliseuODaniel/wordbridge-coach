@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.models import ChatConversation, ChatMessage
+from app.pedagogy.contracts import version_lesson_frame, version_student_profile
 from app.services.chat_profile_service import build_seed_chat_state, record_lesson_frame_snapshot
 from app.services.chat_rest_service import (
     get_conversation_or_404,
@@ -15,7 +16,7 @@ from app.services.chat_rest_service import (
 
 def get_default_lesson_frame() -> dict:
     """Return the default lesson frame for new conversations."""
-    return {
+    return version_lesson_frame({
         "cefr_target": "A2",
         "learning_goal": "conversation_start",
         "expected_intent": "introduction",
@@ -29,17 +30,17 @@ def get_default_lesson_frame() -> dict:
             "avoid": [],
             "encourage": ["complete_sentences", "clear_communication"],
         },
-    }
+    })
 
 
 def get_default_student_profile() -> dict:
     """Return the default student profile for new conversations."""
-    return {
+    return version_student_profile({
         "cefr_level": "A2",
         "common_errors": [],
         "strengths": [],
         "weaknesses": [],
-    }
+    })
 
 
 def build_system_message_content(lesson_frame: dict, student_profile: dict | None = None) -> str:
@@ -67,8 +68,8 @@ def create_chat_conversation(db, conversation_data):
     conversation = ChatConversation(
         user_id=conversation_data.user_id,
         title=conversation_data.title,
-        student_profile_json=student_profile,
-        lesson_frame_json=lesson_frame,
+        student_profile_json=version_student_profile(student_profile),
+        lesson_frame_json=version_lesson_frame(lesson_frame),
         session_summary=session_summary,
     )
     db.add(conversation)

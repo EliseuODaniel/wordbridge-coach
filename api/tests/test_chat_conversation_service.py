@@ -61,12 +61,14 @@ def test_default_lesson_frame_contains_expected_baseline():
     assert payload["cefr_target"] == "A2"
     assert payload["topic"] == "getting_started"
     assert "friendly" in payload["rubric"]["style"]
+    assert payload["schema_version"] == "lesson-frame-v2"
 
 
 def test_default_student_profile_contains_expected_baseline():
     payload = chat_conversation_service.get_default_student_profile()
 
     assert payload == {
+        "schema_version": "student-profile-v2",
         "cefr_level": "A2",
         "common_errors": [],
         "strengths": [],

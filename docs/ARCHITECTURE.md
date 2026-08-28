@@ -189,6 +189,18 @@ O núcleo pedagógico normalizado separa quatro conceitos:
 - `pedagogical_observation`: evento bruto da atividade, incluindo modo, tarefa, acerto, suporte, tentativas e latência
 - `learner_skill_state`: projeção interpretável da evidência, com domínio estimado, confiança, independência e próxima prática
 
+O catálogo lexical fica separado do material de exercício:
+
+- `lexical_entry`: lema canônico, classe, rank, origem e versão
+- `lexical_sense`: significado ensinável, traduções, registro, domínio e estado editorial
+- `lexical_form`: formas escritas/flexionadas e pronúncia, sem tratá-las como novos lemas
+- `lexical_chunk`: colocações e unidades multi-palavra auditáveis
+- `user_lexical_state`: evidência por sentido em quatro dimensões independentes — receptiva, produtiva, escuta e fala
+
+`Word` permanece como adaptador do conteúdo legado e aponta para `lexical_sense`. O
+sync idempotente `sync_lexical_catalog.py` projeta o legado para o catálogo sem
+apagar nem duplicar agendas existentes.
+
 Cada item da Prática contextual projeta a mesma competência e o mesmo contexto de conteúdo independentemente da fase. A faixa CEFR exibida é instrucional e nunca é apresentada como certificação. A API não expõe um endpoint público de perfil de competências enquanto não existir autenticação e autorização por usuário.
 
 ### Scheduling
@@ -212,8 +224,9 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - a fala persiste somente evidência pedagógica derivada (score, tentativa, uso do áudio-modelo e palavras esperadas a retomar); áudio e transcrição continuam descartados, e implantações não locais devem manter `speech` desligado até adicionar autenticação e autorização por usuário
 - avaliação fonética real permanece uma integração futura: requer modelo especializado e calibração, pois ASR geral não sustenta alegações sobre fonemas, tonicidade, ritmo ou prosódia
 
-- `student_profile_json` guarda sinais longitudinais, idioma de feedback, scaffolding, `pedagogical_state` e `pedagogical_metrics`
-- `lesson_frame_json` guarda o objetivo adaptativo do turno atual (`learning_goal`, `expected_intent`, `primary_focus`, `lesson_stage`, `success_criteria`) e um bloco `diagnostics`
+- `pedagogical_observation` usa `pedagogy-event-v2`, declara a origem da evidência e pode apontar para o sentido lexical observado
+- `student_profile_json` usa `student-profile-v2` e guarda sinais longitudinais, idioma de feedback, scaffolding, `pedagogical_state` e `pedagogical_metrics`
+- `lesson_frame_json` usa `lesson-frame-v2` e guarda o objetivo adaptativo do turno atual (`learning_goal`, `expected_intent`, `primary_focus`, `lesson_stage`, `success_criteria`) e um bloco `diagnostics`
 - `chat_lesson_history` guarda snapshots desse frame para analytics e replay pedagógico
 - `learning_context` é a projeção compacta desse estado para modos de card (`Spec4` e `Lingvist`), incluindo sinais de retenção, pressão de review, pacing e melhor próximo modo
 - `adaptive_learning_service.py` produz uma política por atividade (`practice`, `speaking`, `chat`) e uma leitura honesta do currículo, separando meta de rank, lexicon disponível, conteúdo validado, recuperação independente e retenção

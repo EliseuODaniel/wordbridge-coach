@@ -19,6 +19,7 @@ from app.models import (
     UserSessionStats,
 )
 from app.models.user_card_state import MemoryStage
+from app.pedagogy.contracts import version_lesson_frame, version_student_profile
 from app.services.adaptive_learning_service import build_adaptive_learning_plan
 from app.services.competency_service import record_chat_formative_observation
 
@@ -754,7 +755,7 @@ def build_student_profile(
         recent_signals.get("topics", []),
     )
 
-    return {
+    return version_student_profile({
         "cefr_level": seed_profile.get(
             "cefr_level",
             estimate_cefr_level(word_goal_rank, accuracy_last_20),
@@ -782,7 +783,7 @@ def build_student_profile(
         "last_next_practice": merge_ranked_strings(seed_profile.get("last_next_practice", [])),
         "pedagogical_metrics": pedagogical_metrics,
         "pedagogical_state": dict(seed_profile.get("pedagogical_state", {})),
-    }
+    })
 
 
 def build_lesson_frame_diagnostics(
@@ -816,7 +817,7 @@ def sync_student_profile_and_lesson_frame(
     lesson_frame: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Keep the explicit pedagogical state synchronized across profile and lesson frame."""
-    updated_profile = dict(student_profile or {})
+    updated_profile = version_student_profile(student_profile)
     updated_lesson_frame = build_personalized_lesson_frame(lesson_frame, updated_profile)
     updated_profile["pedagogical_state"] = dict(
         updated_lesson_frame.get("pedagogical_profile", {}).get("pedagogical_state", {})
@@ -827,7 +828,7 @@ def sync_student_profile_and_lesson_frame(
 
 def build_personalized_lesson_frame(lesson_frame: dict[str, Any], student_profile: dict[str, Any]) -> dict[str, Any]:
     """Attach pedagogical profile metadata to the lesson frame."""
-    payload = dict(lesson_frame or {})
+    payload = version_lesson_frame(lesson_frame)
     pedagogical_state = build_explicit_pedagogical_state(student_profile, payload)
     scaffolding_level = student_profile.get("scaffolding_level", "guided_practice")
     pedagogical_metrics = dict(student_profile.get("pedagogical_metrics") or {})
@@ -852,7 +853,7 @@ def build_personalized_lesson_frame(lesson_frame: dict[str, Any], student_profil
         "pedagogical_metrics": pedagogical_metrics,
         "pedagogical_state": pedagogical_state,
     }
-    return payload
+    return version_lesson_frame(payload)
 
 
 def build_session_summary(student_profile: dict[str, Any]) -> str:
@@ -923,7 +924,7 @@ def apply_teacher_analysis_to_profile(
     lesson_frame: dict[str, Any],
 ) -> dict[str, Any]:
     """Update the profile with the latest strengths, focus areas, and topic."""
-    payload = dict(student_profile or {})
+    payload = version_student_profile(student_profile)
     topic = str((lesson_frame or {}).get("topic") or "").strip()
 
     strength_updates = [str(item).strip() for item in teacher_analysis.get("strengths", []) or [] if str(item).strip()]
@@ -953,7 +954,7 @@ def apply_teacher_analysis_to_profile(
         teacher_analysis.get("next_practice", []),
         payload.get("last_next_practice", []),
     )
-    return payload
+    return version_student_profile(payload)
 
 
 def record_lesson_frame_snapshot(
@@ -965,7 +966,7 @@ def record_lesson_frame_snapshot(
     db.add(
         ChatLessonHistory(
             conversation_id=conversation.id,
-            lesson_frame_json=dict(lesson_frame or {}),
+            lesson_frame_json=version_lesson_frame(lesson_frame),
         )
     )
 

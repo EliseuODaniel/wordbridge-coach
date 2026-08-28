@@ -2706,3 +2706,38 @@ banco é a fonte real de disponibilidade e a mesma regra precisa proteger a API.
 
 - [Docker Compose — ports](https://docs.docker.com/reference/compose-file/services/#ports)
 - [FastAPI — Security](https://fastapi.tiangolo.com/tutorial/security/)
+
+## 2026-08-28 - Separar unidade lexical, exercício e evidência modal
+
+Status: aceito
+
+### Contexto
+
+`Word` misturava lema, superfície do exercício e significado, enquanto o domínio
+estimado de uma competência podia sugerir transferência entre recuperação escrita,
+escuta e fala. JSONs longitudinais do Chat também não declaravam qual versão de
+contrato os havia produzido.
+
+### Decisão
+
+- manter `Word` como compatibilidade do conteúdo existente e introduzir
+  `lexical_entry`, `lexical_sense`, `lexical_form` e `lexical_chunk`
+- ligar cada exercício ao sentido lexical e projetar o legado por sync idempotente
+- manter evidência receptiva, produtiva, de escuta e de fala em campos separados
+- classificar LLM como evidência formativa; somente atividades objetivas atualizam domínio
+- versionar novos eventos como `pedagogy-event-v2` e JSONs do Chat como
+  `student-profile-v2`/`lesson-frame-v2`, migrando snapshots antigos
+
+### Evidência e impacto
+
+- duas execuções consecutivas do sync produziram 73 entradas, 73 sentidos e 188
+  formas sem duplicação; 219 `Word` ficaram ligados ao catálogo
+- uma regressão cobre dois registros legados do mesmo lema e outra garante que
+  evidência produtiva não altera fala, escuta ou recepção
+- as migrações foram exercitadas em banco vazio e aplicadas ao banco principal com
+  o usuário e as observações preservados
+
+### Fontes primárias consultadas
+
+- [W3C OntoLex-Lemon — core model](https://www.w3.org/community/ontolex/wiki/OntoLex_Core_Model)
+- [Council of Europe — CEFR Companion Volume](https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-companion-volume-and-its-language-versions)
