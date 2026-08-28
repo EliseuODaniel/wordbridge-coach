@@ -59,11 +59,68 @@ def _course_items():
             }
 
 
+def _ensure_course_words(db: Session, *, language_id, items) -> dict[str, Word]:
+    """Materialize target words before sentences so pack order cannot skip content."""
+    metadata: dict[str, dict] = {}
+    for item in items:
+        key = item["word"].casefold()
+        current = metadata.setdefault(key, item)
+        if not current["part_of_speech"] and item["part_of_speech"]:
+            metadata[key] = item
+
+    existing_words = (
+        db.query(Word)
+        .filter(Word.language_id == language_id)
+        .order_by(Word.created_at.asc(), Word.id.asc())
+        .all()
+    )
+    words_by_key: dict[str, Word] = {}
+    for word in existing_words:
+        words_by_key.setdefault(word.lemma.casefold(), word)
+
+    missing_keys = set(metadata) - set(words_by_key)
+    if not missing_keys:
+        return words_by_key
+
+    frequencies = {
+        row.word.casefold(): row
+        for row in db.query(WordFrequency).filter(
+            WordFrequency.language_code == "en",
+            WordFrequency.word.in_(missing_keys),
+            WordFrequency.is_active == True,
+        )
+    }
+    ordered_missing_keys = sorted(
+        missing_keys,
+        key=lambda value: frequencies[value].rank if value in frequencies else 10**9,
+    )
+    for key in ordered_missing_keys:
+        item = metadata[key]
+        frequency = frequencies.get(key)
+        if not frequency or not item["part_of_speech"]:
+            continue
+        word = Word(
+            lemma=key,
+            text=item["word"],
+            part_of_speech=item["part_of_speech"],
+            features={"pt_translation": item["word_translation"]},
+            language_id=language_id,
+            frequency_rank=frequency.rank,
+            difficulty=WordFrequency.get_band_from_rank(frequency.rank),
+        )
+        db.add(word)
+        words_by_key[key] = word
+    db.flush()
+    return words_by_key
+
+
 def seed_curated_english_content(db: Session, *, language_id, deck) -> tuple[list[Sentence], list[Card]]:
     """Insert versioned English packs and repair missing active cards."""
     created_sentences = []
     created_cards = []
     scheduler_cards = {}
+    items = list(_course_items())
+    words_by_key = _ensure_course_words(db, language_id=language_id, items=items)
 
     def scheduler_card_for(word):
         if word.id not in scheduler_cards:
@@ -95,34 +152,8 @@ def seed_curated_english_content(db: Session, *, language_id, deck) -> tuple[lis
         scheduler_cards[word.id] = card
         created_cards.append(card)
 
-    for item in _course_items():
-        word = (
-            db.query(Word)
-            .filter(
-                Word.lemma == item["word"],
-                Word.language_id == language_id,
-            )
-            .order_by(Word.created_at.asc(), Word.id.asc())
-            .first()
-        )
-        if not word and item["part_of_speech"]:
-            frequency = db.query(WordFrequency).filter(
-                WordFrequency.language_code == "en",
-                WordFrequency.word == item["word"].casefold(),
-                WordFrequency.is_active == True,
-            ).first()
-            if frequency:
-                word = Word(
-                    lemma=item["word"].casefold(),
-                    text=item["word"],
-                    part_of_speech=item["part_of_speech"],
-                    features={"pt_translation": item["word_translation"]},
-                    language_id=language_id,
-                    frequency_rank=frequency.rank,
-                    difficulty=WordFrequency.get_band_from_rank(frequency.rank),
-                )
-                db.add(word)
-                db.flush()
+    for item in items:
+        word = words_by_key.get(item["word"].casefold())
         if not word:
             continue
 

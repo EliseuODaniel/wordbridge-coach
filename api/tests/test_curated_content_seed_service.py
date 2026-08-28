@@ -5,6 +5,7 @@ from app.services.curated_content_seed_service import seed_curated_english_conte
 from app.pedagogy.everyday_content import load_everyday_catalog
 from app.services.content_quality_service import DELIVERABLE_QUALITY_STATUS_VALUES
 from app.models.sentence import SourceType
+from app.services import curated_content_seed_service as seed_service
 
 
 def test_curated_seed_is_idempotent_and_preserves_metadata(
@@ -107,3 +108,70 @@ def test_curated_seed_promotes_v2_sentence_without_duplicate(
     assert db_session.query(Sentence).filter(
         Sentence.source_ref == "wordbridge:everyday-en-v2:book:1",
     ).count() == 0
+
+
+def test_curated_seed_materializes_words_before_earlier_pack_items(
+    db_session,
+    sample_languages,
+    sample_decks,
+    monkeypatch,
+):
+    db_session.add(
+        WordFrequency(
+            word="bridge",
+            language_code="en",
+            rank=742,
+            band=1,
+            is_active=True,
+        )
+    )
+    db_session.flush()
+    shared = {
+        "word": "bridge",
+        "translation": "A ponte fica perto da estação.",
+        "domain": "transport",
+        "cefr": "A2",
+        "skill": "en.lexical.high_frequency",
+        "source_title": "Test pack",
+        "source_author": "WordBridge tests",
+        "source_type": SourceType.MANUAL,
+        "quality_status": "approved",
+        "license_name": "MIT",
+        "legacy_source_ref": None,
+    }
+    items = [
+        {
+            **shared,
+            "text": "The bridge is near the station.",
+            "source_ref": "wordbridge:test-earlier:bridge:1",
+            "content_version": "test-earlier",
+            "word_translation": None,
+            "part_of_speech": None,
+        },
+        {
+            **shared,
+            "text": "We crossed the bridge after lunch.",
+            "source_ref": "wordbridge:test-later:bridge:1",
+            "content_version": "test-later",
+            "word_translation": "ponte",
+            "part_of_speech": "noun",
+        },
+    ]
+    monkeypatch.setattr(seed_service, "_course_items", lambda: iter(items))
+
+    first_sentences, first_cards = seed_curated_english_content(
+        db_session,
+        language_id=sample_languages["en"].id,
+        deck=sample_decks["en"],
+    )
+    db_session.commit()
+    second_sentences, second_cards = seed_curated_english_content(
+        db_session,
+        language_id=sample_languages["en"].id,
+        deck=sample_decks["en"],
+    )
+
+    assert len(first_sentences) == 2
+    assert len(first_cards) == 1
+    assert second_sentences == []
+    assert second_cards == []

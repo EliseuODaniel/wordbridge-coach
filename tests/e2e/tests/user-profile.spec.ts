@@ -91,11 +91,11 @@ test.describe('User Profile Management', () => {
     const description = page.locator('[data-testid="profile-goal-description"]');
 
     await expect(goal100).toHaveAttribute('aria-pressed', 'true');
-    await expect(description).toContainText('palavras têm exercícios locais hoje');
+    await expect(description).toHaveText('100 palavras com exercícios locais nesta faixa.');
 
     await goal500.click();
     await expect(goal500).toHaveAttribute('aria-pressed', 'true');
-    await expect(description).toContainText('Meta de expansão por frequência');
+    await expect(description).toHaveText('500 palavras com exercícios locais nesta faixa.');
 
     await goal1500.click();
     await expect(goal1500).toHaveAttribute('aria-pressed', 'true');
@@ -229,7 +229,7 @@ test.describe('User Profile Management', () => {
     await expect(page.locator('[data-testid="profile-create-name"]')).toBeVisible();
     await expect(page.locator('[data-testid="profile-create-start"]')).toBeVisible();
 
-    await expect(page.locator('[data-testid="profile-goal-description"]')).toContainText('palavras têm exercícios locais hoje');
+    await expect(page.locator('[data-testid="profile-goal-description"]')).toHaveText('100 palavras com exercícios locais nesta faixa.');
     await page.click('[data-testid="profile-goal-5000"]');
     await expect(page.locator('[data-testid="profile-goal-description"]')).toContainText('Meta de expansão por frequência');
   });
