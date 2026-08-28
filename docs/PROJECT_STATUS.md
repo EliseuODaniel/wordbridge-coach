@@ -1,12 +1,53 @@
 # Project Status
 
-Data de referência: 2026-08-27
+Data de referência: 2026-08-28
 
 ## Resumo executivo
 
+Na rodada de 2026-08-28, a arquitetura pedagógica ganhou quatro contratos que
+antes existiam apenas como intenção. O onboarding agora registra um diagnóstico
+multimodal provisório (autoavaliação combinada com evidência objetiva existente),
+e a API expõe um grafo versionado de 18 competências e 16 pré-requisitos. A faixa
+CEFR continua instrucional, nunca certificadora. Um relatório local de calibração
+mede Brier score, recordação atrasada, dependência de apoio e sobreposição
+cross-modal, mas retorna `insufficient_data` até atingir mínimos explícitos.
+
+O produto passa a ter quatro modos de topo: **Prática**, **Escuta**, **Fala** e
+**Conversa**. Escuta é áudio-primeiro: a resposta só é liberada depois de ao menos
+uma reprodução, o texto fica oculto até o acerto e a observação atualiza somente a
+dimensão auditiva. O Chat ganhou missões versionadas de interação e mediação com
+papéis, cenário, descritor `can-do` e três critérios observáveis; a adaptação
+longitudinal pode mudar o apoio, mas não troca silenciosamente a missão escolhida.
+
+A lista de frequência inglesa agora compõe os 2.809 lemas oficiais do NGSL 1.2
+com um suplemento OpenSubtitles limpo até 10.000 ranks; origem, versão e licença
+ficam persistidas por rank. O catálogo editorial `everyday-en-v3` é retomável e
+tem hoje 69 palavras/276 frases validadas: preserva as 68 palavras do pack anterior
+e acrescenta apenas o lote Muse que concluiu antes de a API gratuita falhar. Isso
+é reportado como checkpoint parcial, não como promessa de 500 palavras prontas.
+
+O runtime agora expõe somente métricas agregadas em memória — rota/status/latência,
+chamadas externas por operação e WebSockets ativos — sem IDs, query strings,
+prompts, respostas, áudio ou texto do aluno. A fronteira WebSocket do frontend
+valida eventos em runtime; Vitest entrou no CI e Playwright ganhou axe e um fluxo
+áudio-primeiro. O ASR declara no contrato e na UI que não mede fonemas ou prosódia.
+
+Por fim, foi removida a origem dos perfis demonstrativos recorrentes: endpoints de
+card exigem `user_id` e nunca criam `demo`; `seed_data.py` só cria esse perfil com
+`--with-demo-user`. O banco principal permanece com um único perfil real.
+
+A validação integrada final executou `346` testes backend, `3` testes Vitest,
+lint, typecheck e build do frontend, auditorias npm sem vulnerabilidades e os
+`38` cenários Playwright Chromium contra a imagem final. A rodada E2E também
+expôs e fechou uma corrida no onboarding: estatísticas carregadas em segundo
+plano não podem mais sobrescrever um perfil criado enquanto a carga estava em
+voo. O teardown removeu os 30 perfis `E2E_` e o banco terminou somente com
+`eliseu`; Compose padrão e perfis opcionais validaram, e Alembic está em
+`20260828000500 (head)`.
+
 Em 2026-08-24, Revisão guiada e Cloze deixaram de competir como modos de topo: ambos eram recuperação da mesma palavra em uma frase e usavam o mesmo scheduler. O frontend agora oferece uma única **Prática contextual** com input inline, pistas progressivas e fases automáticas `Aprendendo`, `Reaprendendo`, `Revisando` e `Consolidando`. A seleção adaptativa é explícita no endpoint, não depende mais do `User.mode`; traduções, áudio e pistas são registrados como suporte, e acertos apoiados não contam como recuperação independente. A pista visual segue a hierarquia do Lingvist: informação gramatical e um bloco de tradução ficam imediatamente abaixo da frase. Em `Aprendendo`/`Reaprendendo`, a tradução da palavra e da frase vem aberta e já conta como apoio; em `Revisando`/`Consolidando`, começa recolhida e só entra na telemetria quando exposta. Após um acerto, uma barra contínua mostra o tempo restante e a próxima frase entra automaticamente três segundos depois do fim ou do salto do áudio; o aluno pode pausar, retomar ou avançar imediatamente para explorar os detalhes da tela. URLs antigas continuam abrindo a experiência nova por compatibilidade.
 
-O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre 68 termos ingleses com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1; o dicionário local versionado também cobre esses 68 termos, evitando pistas de palavra vazias sem depender de tradução online. Separadamente, a lista licenciada de frequência agora é carregada e validada de forma idempotente: há 10.000 ranks e 9.984 tokens ingleses utilizáveis, incluindo as metas de 3.000 e 5.000. Isso ainda não equivale a 5.000 palavras ensináveis: somente 68 possuem exercícios contemporâneos validados. A UI e a API distinguem meta, cobertura local, recuperação independente e retenção para não apresentar a preferência de 5.000 como aprendizado concluído. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição no catálogo atual; validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
+O currículo inicial deixou de depender dos poucos moldes legados repetidos. O artefato `everyday-en-v2` cobre 68 termos ingleses com quatro frases contemporâneas e cotidianas por termo (272 itens), cada uma com tradução pt-BR, domínio e faixa A1-B1; o dicionário local versionado também cobre esses 68 termos, evitando pistas de palavra vazias sem depender de tradução online. Separadamente, a lista licenciada de frequência agora é carregada e validada de forma idempotente: há 10.000 ranks e 9.984 tokens ingleses utilizáveis, incluindo as metas de 3.000 e 5.000. Isso ainda não equivale a 5.000 palavras ensináveis: o pack ativo v3 possui 69 palavras com exercícios contemporâneos validados. A UI e a API distinguem meta, cobertura local, recuperação independente e retenção para não apresentar a preferência de 5.000 como aprendizado concluído. O Muse Spark 1.2 fez uma passagem de autoria e outra de edição no catálogo atual; validadores locais exigiram cobertura exata, uma ocorrência da resposta, 5–16 palavras, tradução, pontuação e moldes não repetidos. A LLM participa somente desse workflow editorial opt-in: a sessão lê o catálogo local versionado e continua sem latência ou dependência remota.
 
 O onboarding agora consulta `GET /api/v1/course-capabilities`: somente idiomas com conteúdo local entregável podem criar ou receber perfis, e cada meta mostra quantos itens da faixa já possuem exercícios. Francês permanece configurado no banco, mas não é anunciado como curso enquanto não houver conteúdo aprovado. Tradução por rede ficou desligada por padrão. O Compose publica apenas frontend/API em `127.0.0.1`; Postgres, TTS, ASR, LLM e LanguageTool permanecem internos.
 
@@ -20,7 +61,10 @@ carregam `student-profile-v2`/`lesson-frame-v2`. As 7 observações históricas 
 30 JSONs de conversa/snapshot foram migrados transacionalmente, preservando o
 único perfil real.
 
-A validação dessa fronteira em 2026-08-28 executou a suíte backend completa (`331 passed`), `frontend_tooling.sh check`, configuração Compose padrão e com perfis, runtime recriado e `user-profile.spec.ts` integral (`10 passed`). O banco principal manteve seu único perfil e o read model vivo reportou inglês disponível com 68 palavras/284 frases entregáveis; espanhol, francês e português permaneceram indisponíveis como curso.
+A validação intermediária dessa fronteira em 2026-08-28 executou a suíte backend
+com `331 passed`, `frontend_tooling.sh check`, configuração Compose padrão e com
+perfis, runtime recriado e `user-profile.spec.ts` integral (`10 passed`). A
+validação integrada mais recente está registrada no início deste documento.
 
 O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
 

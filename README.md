@@ -82,6 +82,9 @@ docker compose exec -T api alembic upgrade head
 docker compose exec -T api python scripts/seed_data.py
 ```
 
+O seed instala conteúdo, mas não cria usuários de teste. Em um banco descartável,
+um perfil demonstrativo só é criado com a opção explícita `--with-demo-user`.
+
 Para carregar os catálogos contemporâneos versionados depois das migrations:
 
 ```bash

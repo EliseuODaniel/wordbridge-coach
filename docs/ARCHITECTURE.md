@@ -156,6 +156,14 @@ Topologia operacional padrão:
 7. a informação gramatical e o bloco de tradução ficam abaixo da frase; fases guiadas expõem as duas traduções por padrão, enquanto fases de revisão as mantêm recolhidas; toda tradução, áudio ou pista exposta conta como apoio, e um acerto apoiado só vira evidência independente após recuperação futura sem ajuda
 8. após acerto, frontend toca a frase e libera prática de fala local; API registra review, suporte, feedback e estatísticas
 
+### Laboratório de escuta
+
+1. reutiliza um card contemporâneo aprovado, mas apresenta somente o áudio Piper
+2. a resposta permanece bloqueada até o término de ao menos uma reprodução
+3. repetições do estímulo são registradas como `stimulus_plays`, não como pista
+4. o submit usa `mode=listening` e `task_type=listening_cloze`; texto e tradução da frase aparecem somente após o acerto
+5. a observação atualiza a competência de escuta e `user_lexical_state.listening_*`, sem inferir leitura, escrita ou fala
+
 ### Chat Coach
 
 1. frontend abre sessão de chat
@@ -170,6 +178,7 @@ Topologia operacional padrão:
 10. frontend exibe feedback, análise, sugestões, o "coach memory" e o `lesson_frame` adaptativo atualizado, incluindo scaffolds cognitivos, metacognitivos e motivacionais
 11. `VocabularyProgressionService` reaproveita esses sinais para ajustar o perfil Lingvist antes de escolher dificuldade de sentença, faixa de comprimento e pool de lookahead
 12. o aluno pode ditar uma mensagem: o navegador grava até 30 segundos, o ASR local devolve texto, e o editor exige revisão/envio explícito; respostas persistidas do coach oferecem reprodução pelo Piper no idioma-alvo
+13. o aluno pode iniciar uma missão comunicativa versionada; `active_mission` fixa cenário, papéis, objetivo e critérios de interação/mediação enquanto a adaptação controla apenas o nível de apoio
 
 ### Laboratório de fala
 
@@ -201,7 +210,7 @@ O catálogo lexical fica separado do material de exercício:
 sync idempotente `sync_lexical_catalog.py` projeta o legado para o catálogo sem
 apagar nem duplicar agendas existentes.
 
-Cada item da Prática contextual projeta a mesma competência e o mesmo contexto de conteúdo independentemente da fase. A faixa CEFR exibida é instrucional e nunca é apresentada como certificação. A API não expõe um endpoint público de perfil de competências enquanto não existir autenticação e autorização por usuário.
+Cada item da Prática contextual projeta a mesma competência e o mesmo contexto de conteúdo independentemente da fase. A faixa CEFR exibida é instrucional e nunca é apresentada como certificação. Como o produto é estritamente local e sem autenticação nesta fase, a API expõe placement, grafo de competências e calibração por perfil local; implantações não locais devem adicionar autenticação/autorização antes de publicar essas rotas.
 
 ### Scheduling
 
@@ -215,7 +224,7 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - itens cloze precisam ter exatamente uma lacuna, offsets coerentes, contexto mínimo, palavra-alvo e status `approved`, `validated` ou `literary` antes de entrar na sessão
 - placeholders gerados automaticamente deixaram de ser criados; ausência de corpus válido resulta em ausência de card, não em frase inventada
 - o pacote `contemporary-en-v1` é autoral, idempotente, versionado e inclui domínio, faixa instrucional, licença e competência
-- o catálogo `everyday-en-v2` acrescenta quatro contextos cotidianos distintos para cada um dos 68 termos ingleses do currículo local; ele foi gerado e revisado em lotes pelo Muse Spark 1.2, validado deterministicamente e persistido como artefato, sem colocar a LLM no caminho crítico da sessão
+- o catálogo retomável `everyday-en-v3` preserva quatro contextos cotidianos dos 68 termos anteriores e contém hoje 69 palavras/276 frases; expansão só entra por checkpoint integralmente validado, sem colocar a LLM no caminho crítico da sessão
 - o `card_id` continua sendo a identidade estável do scheduler por palavra, enquanto `sentence_id` identifica a variante exibida e registrada no evento; trocar o contexto não cria quatro agendas concorrentes para o mesmo vocabulário
 - `generate_everyday_content.py` envia ao OpenCode somente palavra, classe gramatical e candidatos textuais; não envia dados do aluno, ferramentas, anexos, caminhos ou conteúdo de arquivos. A geração é opt-in, tem retries limitados e checkpoints atômicos
 - `validated` identifica conteúdo de autoria automatizada que passou pela segunda edição do modelo e pelos invariantes locais; não é apresentado como revisão humana
@@ -229,7 +238,9 @@ Cada item da Prática contextual projeta a mesma competência e o mesmo contexto
 - `lesson_frame_json` usa `lesson-frame-v2` e guarda o objetivo adaptativo do turno atual (`learning_goal`, `expected_intent`, `primary_focus`, `lesson_stage`, `success_criteria`) e um bloco `diagnostics`
 - `chat_lesson_history` guarda snapshots desse frame para analytics e replay pedagógico
 - `learning_context` é a projeção compacta desse estado para modos de card (`Spec4` e `Lingvist`), incluindo sinais de retenção, pressão de review, pacing e melhor próximo modo
-- `adaptive_learning_service.py` produz uma política por atividade (`practice`, `speaking`, `chat`) e uma leitura honesta do currículo, separando meta de rank, lexicon disponível, conteúdo validado, recuperação independente e retenção
+- `adaptive_learning_service.py` produz uma política por atividade (`practice`, `listening`, `speaking`, `chat`) e uma leitura honesta do currículo, separando meta de rank, lexicon disponível, conteúdo validado, recuperação independente e retenção
+- `GET /api/v1/runtime/metrics` expõe agregados process-local de HTTP, OpenCode e WebSocket sem conteúdo ou identificadores; reiniciar a API zera os contadores
+- `SpeechCapabilitiesResponse` declara `phoneme_scoring=false` e `prosody_scoring=false`; forced alignment/ASR geral não é tratado como avaliação especializada de pronúncia
 - `course_capability_service.py` é o contrato de disponibilidade do curso: onboarding e API só aceitam idiomas com conteúdo local entregável, e cada meta mostra separadamente lista de frequência, exercícios locais e lacuna editorial
 - a análise do Chat é persistida como sinal formativo de baixa confiança e nunca atualiza `learner_skill_state`; prática objetiva e reconhecimento local de fala continuam sendo as fontes de evidência de domínio
 - a progressão lexical percorre a sequência ordenada de ranks com conteúdo entregável; ranks brutos sem exercício não bloqueiam a janela, mas permanecem visíveis como lacuna editorial

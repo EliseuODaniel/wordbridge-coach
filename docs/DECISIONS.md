@@ -2677,6 +2677,34 @@ módulo responsável pela sua intervenção pedagógica.
 - [ACL 2024 — BIPED](https://aclanthology.org/2024.acl-long.186/)
 - [EMNLP 2024 — Remediating Learner Errors](https://aclanthology.org/2024.emnlp-main.478/)
 
+## 2026-08-28 - Adotar grafo de habilidades, escuta objetiva e missões sem sobrealegar domínio
+
+Status: aceito
+
+### Contexto
+
+Os três módulos anteriores compartilhavam sinais longitudinais, mas não havia
+placement explícito, pré-requisitos, tarefa áudio-primeiro ou prática de mediação.
+Também faltavam calibração mensurável e telemetria operacional compatível com a
+promessa de privacidade local.
+
+### Decisão
+
+- manter placement como estimativa instrucional provisória, combinando autoavaliação e evidência objetiva sem alterar domínio
+- versionar um grafo CEFR de competências/pré-requisitos e separar evidência lexical receptiva, produtiva, de escuta e de fala
+- introduzir Escuta com áudio obrigatório e transcrição oculta até o acerto
+- oferecer missões de interação/mediação dentro do Chat, preservando cenário e critérios durante a adaptação
+- medir calibração somente após mínimos explícitos e manter FSRS em sombra
+- expor métricas apenas como agregados process-local sem conteúdo ou identificadores
+- declarar explicitamente que Whisper mede clareza de reconhecimento, não fonemas, prosódia ou sotaque
+- exigir perfil explícito nos endpoints e tornar qualquer usuário `demo` opt-in no seed
+
+### Impacto
+
+O produto passa a observar modalidades diferentes sem inferir transferência
+automática. A expansão do catálogo e uma avaliação especializada de pronúncia
+continuam gates editoriais/científicos, não funcionalidades simuladas pela UI.
+
 ## 2026-08-28 - Tornar curso local e fronteira de rede honestos por padrão
 
 Status: aceito

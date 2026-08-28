@@ -1,5 +1,19 @@
 # Testing
 
+## Baseline integrado de 2026-08-28
+
+- backend completo: `346 passed`
+- frontend: `3` testes Vitest, lint, typecheck e build Vite aprovados
+- supply chain: `npm audit` com `0 vulnerabilities` no frontend e no Playwright
+- Compose padrão e perfis `audio`, `speech` e `ai`: configuração válida
+- Alembic: `20260828000500 (head)` no banco principal e cadeia validada desde um schema vazio
+- Playwright Chromium contra `http://127.0.0.1:3007`: `38 passed`; teardown removeu todos os perfis `E2E_`
+
+Essa rodada inclui o provider OpenCode real no turno do Chat Coach. Métricas
+agregadas observaram respostas de aproximadamente 14–30 s, sem registrar texto,
+áudio, identificadores ou query strings. O tempo externo não deve ser usado como
+expectativa determinística em CI; contratos internos continuam cobertos por mocks.
+
 ## Fala local (ASR + TTS)
 
 Contratos determinísticos da borda de upload, transporte e comparação honesta:
@@ -258,6 +272,7 @@ Local alternativo: `frontend/`
 cd frontend
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 
@@ -272,6 +287,7 @@ cd tests/e2e
 npm test
 PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test tests/lingvist-session.spec.ts --project=chromium
 PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test tests/chat-coach.spec.ts tests/mode-switch.spec.ts --project=chromium
+PATH="$HOME/.local/bin:$PATH" CI=1 BASE_URL=http://127.0.0.1:3007 npx playwright test tests/listening-lab.spec.ts tests/accessibility.spec.ts --project=chromium
 ```
 
 Variações:
@@ -336,6 +352,10 @@ curl -fsS http://localhost:8000/health
 curl -fsS http://localhost:3007 >/dev/null
 docker compose down --remove-orphans
 ```
+
+O seed normal nunca cria identidade demonstrativa. Para um banco descartável de
+demonstração, use explicitamente `python scripts/seed_data.py --with-demo-user`.
+Endpoints de estudo sem `user_id` retornam `400`; não existe bootstrap implícito.
 
 Portas e subnet do compose podem ser sobrescritos por:
 

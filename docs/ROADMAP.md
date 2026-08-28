@@ -1,7 +1,7 @@
 # Roadmap
 
 Data de início desta nova fase: 2026-03-23
-Atualização mais recente: 2026-08-27
+Atualização mais recente: 2026-08-28
 
 ## Fase 13: Laboratório de fala local e progressão oral
 
@@ -343,7 +343,7 @@ Prioridade alta:
 - [x] transformar correções recorrentes do Chat em modelagem natural no turno seguinte sem tratar avaliação de LLM como domínio objetivo
 - [x] carregar e validar os 10.000 ranks licenciados, cobrindo estruturalmente metas de 3.000/5.000
 - [x] separar na API/UI meta lexical, cobertura de conteúdo, recuperação independente e retenção demonstrada
-- [ ] expandir editorialmente o catálogo contemporâneo de 68 para 500, depois 1.500, 3.000 e 5.000 itens; cada pack exige geração, revisão independente, validação local, tradução e auditoria de licença
+- [ ] expandir editorialmente o catálogo contemporâneo de 69 para 500, depois 1.500, 3.000 e 5.000 itens; cada pack exige geração, revisão independente, validação local, tradução e auditoria de licença
 - [ ] calibrar os limiares por modalidade com uso longitudinal real; os valores atuais são conservadores e cobertos por testes, não uma validação clínica ou certificadora
 
 ## Fase 10: currículo validável, privacidade e arquitetura pedagógica
@@ -356,12 +356,12 @@ Fundação imediata:
 - [x] executar toda a descoberta `pytest` no CI em vez de uma lista manual incompleta
 - [x] modelar unidades lexicais com lema, sentido, classe, formas, chunks e conhecimento receptivo/produtivo por modalidade
 - [x] versionar o contrato de eventos pedagógicos e os JSONs persistidos de Chat/lesson frame
-- [ ] criar diagnóstico inicial multimodal e grafo hierárquico de competências/pré-requisitos
-- [ ] calibrar retenção atrasada, transferência, dependência de pistas e probabilidades de domínio com dados reais
+- [x] criar diagnóstico inicial multimodal e grafo hierárquico de competências/pré-requisitos
+- [~] calibrar retenção atrasada, transferência, dependência de pistas e probabilidades de domínio com dados reais; relatório e mínimos implementados, coleta longitudinal pendente
 - [ ] evoluir fala para fonemas, tonicidade, ritmo e prosódia com avaliador especializado e explicação por LLM
-- [ ] adicionar escuta ativa, missões comunicativas e mediação sobre o mesmo núcleo pedagógico
-- [ ] decompor coordenação do Chat/frontend, gerar tipos de contratos e otimizar projeções/consultas
-- [ ] adicionar observabilidade local sem texto/áudio, testes de componentes, axe e regressão visual
+- [x] adicionar escuta ativa, missões comunicativas e mediação sobre o mesmo núcleo pedagógico
+- [~] decompor coordenação do Chat/frontend, validar contratos externos em runtime e otimizar projeções/consultas; geração automática integral de tipos ainda pendente
+- [~] adicionar observabilidade local sem texto/áudio, testes de componentes, axe e regressão visual; agregados, Vitest, axe e contratos responsivos implementados, snapshots visuais versionados ainda pendentes
 
 ## Critérios de sucesso
 
