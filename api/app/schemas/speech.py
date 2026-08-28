@@ -14,6 +14,11 @@ class SpeechCapabilitiesResponse(BaseModel):
     max_duration_seconds: int
     max_upload_bytes: int
     assessment_kind: Literal["recognition_clarity"] = "recognition_clarity"
+    phoneme_scoring: Literal[False] = False
+    prosody_scoring: Literal[False] = False
+    pronunciation_claim: str = (
+        "Recognition clarity is not a phoneme-level pronunciation or prosody score."
+    )
     notice: str
 
 

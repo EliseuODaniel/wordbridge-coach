@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from time import perf_counter
 from typing import Any, AsyncGenerator
 
 import httpx
@@ -22,6 +23,7 @@ from app.llm.pedagogical_tasks import (
     normalize_draft_evaluation,
 )
 from app.llm.provider_base import LLMProvider
+from app.services.runtime_metrics_service import runtime_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -166,46 +168,57 @@ class OpenCodeLLMProvider(LLMProvider):
         payload = self._base_payload(messages, max_output_tokens)
         payload["stream"] = True
 
-        async with self.client.stream("POST", self.responses_url, json=payload) as response:
-            response.raise_for_status()
-            completed = False
-            emitted_text = False
-            async for line in response.aiter_lines():
-                if not line.startswith("data: "):
-                    continue
-                raw_event = line[6:].strip()
-                if not raw_event or raw_event == "[DONE]":
-                    continue
-                try:
-                    event = json.loads(raw_event)
-                except json.JSONDecodeError:
-                    logger.warning("OpenCode returned a malformed SSE event")
-                    continue
+        started = perf_counter()
+        outcome = "failure"
+        try:
+            async with self.client.stream("POST", self.responses_url, json=payload) as response:
+                response.raise_for_status()
+                completed = False
+                emitted_text = False
+                async for line in response.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    raw_event = line[6:].strip()
+                    if not raw_event or raw_event == "[DONE]":
+                        continue
+                    try:
+                        event = json.loads(raw_event)
+                    except json.JSONDecodeError:
+                        logger.warning("OpenCode returned a malformed SSE event")
+                        continue
 
-                if self.api_style == "chat_completions":
-                    choice = (event.get("choices") or [{}])[0]
-                    delta = (choice.get("delta") or {}).get("content")
-                    if isinstance(delta, str) and delta:
-                        emitted_text = True
-                        yield delta
-                    if choice.get("finish_reason") is not None:
-                        completed = True
-                else:
-                    event_type = event.get("type")
-                    if event_type == "response.output_text.delta":
-                        delta = event.get("delta")
+                    if self.api_style == "chat_completions":
+                        choice = (event.get("choices") or [{}])[0]
+                        delta = (choice.get("delta") or {}).get("content")
                         if isinstance(delta, str) and delta:
                             emitted_text = True
                             yield delta
-                    elif event_type == "response.completed":
-                        completed = True
-                    elif event_type in {"response.failed", "response.incomplete", "error"}:
-                        raise RuntimeError(f"OpenCode stream ended with {event_type}")
+                        if choice.get("finish_reason") is not None:
+                            completed = True
+                    else:
+                        event_type = event.get("type")
+                        if event_type == "response.output_text.delta":
+                            delta = event.get("delta")
+                            if isinstance(delta, str) and delta:
+                                emitted_text = True
+                                yield delta
+                        elif event_type == "response.completed":
+                            completed = True
+                        elif event_type in {"response.failed", "response.incomplete", "error"}:
+                            raise RuntimeError(f"OpenCode stream ended with {event_type}")
 
-            if not completed:
-                raise RuntimeError("OpenCode stream ended before response.completed")
-            if not emitted_text:
-                raise ValueError("OpenCode stream completed without text")
+                if not completed:
+                    raise RuntimeError("OpenCode stream ended before response.completed")
+                if not emitted_text:
+                    raise ValueError("OpenCode stream completed without text")
+                outcome = "success"
+        finally:
+            runtime_metrics.observe_external(
+                provider="opencode",
+                operation="chat_stream",
+                outcome=outcome,
+                duration_ms=(perf_counter() - started) * 1000,
+            )
 
     async def chat_stream(
         self,
@@ -267,11 +280,15 @@ class OpenCodeLLMProvider(LLMProvider):
             }
         )
         for attempt in range(_STRUCTURED_MAX_ATTEMPTS):
+            attempt_started = perf_counter()
+            attempt_outcome = "failure"
             try:
                 response = await self.client.post(self.responses_url, json=payload)
                 response.raise_for_status()
                 content = self._response_text(response.json())
-                return response_model.model_validate(json.loads(content)).model_dump()
+                result = response_model.model_validate(json.loads(content)).model_dump()
+                attempt_outcome = "success"
+                return result
             except httpx.HTTPStatusError as error:
                 status = error.response.status_code
                 retryable = status in {408, 429} or status >= 500
@@ -294,6 +311,13 @@ class OpenCodeLLMProvider(LLMProvider):
                 logger.warning(
                     "OpenCode structured request failed with %s; retrying once",
                     type(error).__name__,
+                )
+            finally:
+                runtime_metrics.observe_external(
+                    provider="opencode",
+                    operation="structured_attempt",
+                    outcome=attempt_outcome,
+                    duration_ms=(perf_counter() - attempt_started) * 1000,
                 )
             await asyncio.sleep(0.25)
 

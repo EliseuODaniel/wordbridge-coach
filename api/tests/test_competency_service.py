@@ -1,8 +1,11 @@
 from types import SimpleNamespace
 
 from app.pedagogy.catalog import infer_primary_skill
-from app.models import UserLexicalState
+from app.models import LearningSkill, PedagogicalObservation, SkillPrerequisite, UserLexicalState
+from app.schemas.card import AnswerRequest
 from app.services.competency_service import (
+    ensure_catalog,
+    record_card_observation,
     scaffold_level,
     update_lexical_state,
     update_skill_state,
@@ -18,6 +21,24 @@ def test_infer_primary_skill_prefers_explicit_grammar_signal():
         sentence_text="I ___ there yesterday.",
     )
     assert definition.code == "en.grammar.past_simple"
+
+
+def test_catalog_builds_hierarchy_and_prerequisite_graph_idempotently(db_session):
+    first = ensure_catalog(db_session, "en")
+    second = ensure_catalog(db_session, "en")
+    by_code = {skill.code: skill for skill in first}
+
+    assert len(second) == len(first)
+    assert by_code["en.interaction.topic_exchange"].parent_code == "en.interaction"
+    prerequisites = {
+        (edge.skill_id, edge.prerequisite_skill_id)
+        for edge in db_session.query(SkillPrerequisite).all()
+    }
+    assert (
+        by_code["en.interaction.topic_exchange"].id,
+        by_code["en.interaction.questions"].id,
+    ) in prerequisites
+    assert len(prerequisites) == db_session.query(SkillPrerequisite).count()
 
 
 def test_update_skill_state_discounts_supported_success():
@@ -76,3 +97,46 @@ def test_lexical_evidence_is_kept_separate_by_dimension(
     assert state.receptive_evidence_count == 0
     assert state.listening_evidence_count == 0
     assert state.productive_mastery > state.speaking_mastery
+
+
+def test_listening_answer_updates_only_listening_lexical_evidence(
+    db_session,
+    test_user,
+    sample_words,
+    sample_sentences,
+    sample_cards,
+):
+    synchronize_lexical_catalog(db_session)
+    card = sample_cards["en_book"]
+    observation = record_card_observation(
+        db_session,
+        user_id=test_user.id,
+        card=card,
+        answer_data=AnswerRequest(
+            answer="book",
+            response_time_ms=1800,
+            mode="listening",
+            task_type="listening_cloze",
+            stimulus_plays=2,
+        ),
+        was_correct=True,
+    )
+    db_session.flush()
+
+    state = db_session.query(UserLexicalState).filter(
+        UserLexicalState.user_id == test_user.id,
+        UserLexicalState.lexical_sense_id == sample_words["en_book"].lexical_sense_id,
+    ).one()
+    stored = db_session.query(PedagogicalObservation).filter(
+        PedagogicalObservation.id == observation.id,
+    ).one()
+
+    assert stored.modality == "listening"
+    listening_skill = db_session.query(LearningSkill).filter(
+        LearningSkill.id == stored.skill_id,
+    ).one()
+    assert listening_skill.code == "en.listening.everyday_main_idea"
+    assert stored.metadata_json["stimulus_plays"] == 2
+    assert state.listening_evidence_count == 1
+    assert state.productive_evidence_count == 0
+    assert state.speaking_evidence_count == 0

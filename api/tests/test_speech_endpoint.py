@@ -9,6 +9,22 @@ from app.schemas.speech import SpeechAssessmentResponse, SpeechWordFeedback
 from app.models import PedagogicalObservation
 
 
+def test_speech_capabilities_do_not_overclaim_pronunciation_scoring(monkeypatch):
+    async def available():
+        return True
+
+    monkeypatch.setattr(speech_endpoint.speech_service, "is_available", available)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/speech/capabilities")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["assessment_kind"] == "recognition_clarity"
+    assert payload["phoneme_scoring"] is False
+    assert payload["prosody_scoring"] is False
+    assert "not a phoneme-level" in payload["pronunciation_claim"]
+
+
 def test_transcribe_accepts_supported_audio_without_persisting(monkeypatch):
     captured: dict[str, object] = {}
 

@@ -21,6 +21,12 @@ class ChatConversationCreate(BaseModel):
 
     user_id: str = Field(..., description="User ID")
     title: str = Field(default="Practice Chat", description="Conversation title")
+    mission_id: Optional[Literal[
+        "order-cafe-a1",
+        "change-appointment-a2",
+        "relay-message-a2",
+        "compare-options-b1",
+    ]] = Field(default=None, description="Optional allowlisted communicative mission")
 
 
 class ChatConversationResponse(BaseModel):

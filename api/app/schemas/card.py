@@ -1,7 +1,7 @@
 """Pydantic schemas for Card operations"""
 
 from typing import Optional, Dict, Any, List, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from datetime import datetime
 import uuid
 
@@ -156,11 +156,11 @@ class AnswerRequest(BaseModel):
         max_length=7,
         description="Distinct support types exposed before this answer",
     )
-    mode: Literal["spec4", "lingvist"] = Field(
+    mode: Literal["spec4", "lingvist", "listening"] = Field(
         default="spec4",
         description="Originating study mode for pedagogical evidence",
     )
-    task_type: Literal["gap_recall", "cloze_completion"] = Field(
+    task_type: Literal["gap_recall", "cloze_completion", "listening_cloze"] = Field(
         default="gap_recall",
         description="Observable task contract",
     )
@@ -168,6 +168,20 @@ class AnswerRequest(BaseModel):
         default=None,
         description="Optional client session identifier for longitudinal analysis",
     )
+    stimulus_plays: int = Field(
+        default=0,
+        ge=0,
+        le=20,
+        description="Required task stimulus plays; unlike hints, these do not reduce independence.",
+    )
+
+    @model_validator(mode="after")
+    def validate_listening_stimulus(self) -> "AnswerRequest":
+        if self.mode == "listening" and self.stimulus_plays < 1:
+            raise ValueError("listening mode requires at least one stimulus play")
+        if self.mode == "listening" and self.task_type != "listening_cloze":
+            raise ValueError("listening mode requires task_type=listening_cloze")
+        return self
 
     @property
     def effective_hints_used(self) -> int:

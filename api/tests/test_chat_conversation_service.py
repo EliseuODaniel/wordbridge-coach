@@ -111,6 +111,46 @@ def test_create_chat_conversation_creates_conversation_and_system_message(monkey
     assert db.refreshed == [db.added[0]]
 
 
+def test_create_chat_conversation_preserves_selected_mission(monkeypatch):
+    db = FakeDb()
+    request = SimpleNamespace(
+        user_id="user-1",
+        title="Mission practice",
+        mission_id="relay-message-a2",
+    )
+    monkeypatch.setattr(chat_conversation_service, "get_user_or_404", lambda db, user_id: SimpleNamespace(id=user_id))
+    monkeypatch.setattr(
+        chat_conversation_service,
+        "build_seed_chat_state",
+        lambda db, user, base_lesson_frame: (
+            {"cefr_level": "A2", "feedback_language": "Portuguese"},
+            {"cefr_target": "A2", "topic": "getting_started"},
+            "summary",
+        ),
+    )
+    monkeypatch.setattr(
+        chat_conversation_service,
+        "serialize_conversation",
+        lambda conversation: {"lesson_frame": conversation.lesson_frame_json},
+    )
+
+    payload = chat_conversation_service.create_chat_conversation(db, request)
+
+    frame = payload["lesson_frame"]
+    assert frame["active_mission"]["mission_type"] == "mediation"
+    assert frame["topic"] == "relay-message-a2"
+    assert frame["success_criteria"][0] == "dizer o ponto principal"
+    system_message = next(item for item in db.added if getattr(item, "role", None) == "system")
+    opening_message = db.added[-1]
+    assert "Act as colega que pede ajuda" in system_message.content
+    assert opening_message.role == "assistant"
+    assert opening_message.content == frame["active_mission"]["opening"]
+    assert opening_message.metadata_json == {
+        "mission_id": "relay-message-a2",
+        "mission_opening": True,
+    }
+
+
 def test_list_chat_conversations_serializes_all_results(monkeypatch):
     db = FakeDb()
     conversations = [

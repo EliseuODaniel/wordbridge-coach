@@ -10,7 +10,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-EVERYDAY_CONTENT_PATH = Path(__file__).resolve().parents[2] / "data" / "everyday_en_v2.json"
+EVERYDAY_CONTENT_PATH = Path(__file__).resolve().parents[2] / "data" / "everyday_en_v3.json"
+EVERYDAY_CONTENT_V2_PATH = Path(__file__).resolve().parents[2] / "data" / "everyday_en_v2.json"
 EVERYDAY_DOMAINS = (
     "communication",
     "daily_life",
@@ -61,6 +62,7 @@ class EverydayWordSet(BaseModel):
 
     word: str = Field(..., min_length=1, max_length=100)
     part_of_speech: str = Field(..., min_length=2, max_length=30)
+    word_translation: str | None = Field(default=None, min_length=1, max_length=120)
     sentences: list[EverydaySentence] = Field(..., min_length=1, max_length=8)
 
 
@@ -88,7 +90,7 @@ class EverydayCatalog(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    content_version: Literal["everyday-en-v2"]
+    content_version: Literal["everyday-en-v2", "everyday-en-v3"]
     language: Literal["en"]
     generated_at: str
     generator: EverydayCatalogGenerator
@@ -144,6 +146,7 @@ def validate_everyday_batch(
     expected_words: list[tuple[str, str]],
     variants: int,
     forbidden_templates: set[str] | None = None,
+    require_word_translation: bool = False,
 ) -> list[str]:
     """Validate coverage, exact targets and cross-word template variety."""
     issues: list[str] = []
@@ -156,10 +159,16 @@ def validate_everyday_batch(
 
     seen_templates = set(forbidden_templates or ())
     for key, item in actual.items():
-        if key in expected and item.part_of_speech.casefold() != expected[key].casefold():
+        if (
+            key in expected
+            and expected[key].casefold() != "unknown"
+            and item.part_of_speech.casefold() != expected[key].casefold()
+        ):
             issues.append(
                 f"{item.word}: expected part_of_speech={expected[key]}, got {item.part_of_speech}"
             )
+        if require_word_translation and not str(item.word_translation or "").strip():
+            issues.append(f"{item.word}: missing pt-BR word translation")
         issues.extend(validate_everyday_word_set(item, variants=variants))
         for sentence in item.sentences:
             template = sentence_template(sentence.text, item.word)
@@ -175,6 +184,7 @@ def validate_everyday_catalog(catalog: EverydayCatalog, *, variants: int = 4) ->
         EverydayBatch(words=catalog.words),
         expected_words=expected,
         variants=variants,
+        require_word_translation=catalog.content_version == "everyday-en-v3",
     )
 
 
@@ -195,7 +205,9 @@ def build_generation_messages(
 ) -> list[dict[str, str]]:
     """Build a text-only authoring request with no learner or filesystem context."""
     targets = [{"word": word, "part_of_speech": pos} for word, pos in words]
-    forbidden = sorted(forbidden_templates)
+    # A bounded sample keeps remote prompts stable as the catalog grows. The
+    # deterministic validator still compares against the complete checkpoint.
+    forbidden = sorted(forbidden_templates)[-80:]
     return [
         {
             "role": "system",
@@ -209,9 +221,10 @@ def build_generation_messages(
         {
             "role": "user",
             "content": (
-                f"For every target below, produce exactly {variants} different English sentences and a "
-                "natural pt-BR translation. Keep each English sentence at 5-16 words and CEFR A1-B1. "
-                "Use the exact target token exactly once, with the supplied part of speech. Prefer concrete "
+                f"For every target below, produce one concise pt-BR word translation and exactly {variants} "
+                "different English sentences, each with a natural pt-BR translation. Keep each English "
+                "sentence at 5-16 words and CEFR A1-B1. Use the exact target token exactly once. If the "
+                "part of speech is 'unknown', choose its most useful common everyday part of speech. Prefer concrete "
                 "situations such as home, meals, commuting, shopping, study, work, weather, messages, and "
                 "meeting friends. Every sentence must make pragmatic sense by itself. Do not recycle a "
                 "sentence frame by merely changing the target word. Use only one of these domains: "
@@ -248,11 +261,11 @@ def build_review_messages(
         {
             "role": "user",
             "content": (
-                f"Return exactly {variants} strong variants for each of these targets: "
+                f"Return a concise pt-BR word translation and exactly {variants} strong variants for each of these targets: "
                 f"{json.dumps(expected_words, ensure_ascii=False)}. The exact target must occur once in each "
                 "English sentence. Keep 5-16 words, CEFR A1-B1, and only ordinary modern daily-life contexts. "
                 "Do not reuse frames from this list: "
-                f"{json.dumps(sorted(forbidden_templates), ensure_ascii=False)}.\n\n"
+                f"{json.dumps(sorted(forbidden_templates)[-80:], ensure_ascii=False)}.\n\n"
                 f"Candidates to edit:\n{batch.model_dump_json()}"
             ),
         },

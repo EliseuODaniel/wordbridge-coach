@@ -31,14 +31,14 @@ class TestSpec4CardSelection:
         # For new user with goal=100, should get a new card
         assert data["is_new"] is True
 
-    def test_next_card_without_user_id_returns_demo_card(
+    def test_next_card_without_user_id_requires_profile(
         self, client: TestClient, sample_cards
     ):
-        """Test that calling without user_id uses demo user"""
+        """Study requests never create or fall back to a demo identity."""
         response = client.get("/api/v1/cards/next-spec4")
 
-        # Should work with demo user or return appropriate error
-        assert response.status_code in [200, 404]
+        assert response.status_code == 400
+        assert response.json()["detail"]["error"] == "User required"
 
     def test_new_user_goal_100_respects_gating(
         self, client: TestClient, db_session, sample_languages, sample_words_frequencies, sample_cards

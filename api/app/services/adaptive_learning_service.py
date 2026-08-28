@@ -35,7 +35,7 @@ from app.services.content_quality_service import DELIVERABLE_QUALITY_STATUS_VALU
 
 
 ADAPTIVE_POLICY_VERSION = "adaptive-policy-v2"
-ACTIVITY_MODES = ("practice", "speaking", "chat")
+ACTIVITY_MODES = ("practice", "listening", "speaking", "chat")
 _PRACTICE_MODES = ("lingvist", "spec4", "practice")
 
 

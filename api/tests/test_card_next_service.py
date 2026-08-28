@@ -10,10 +10,8 @@ from app.services import card_next_service
 
 
 def test_get_next_card_response_prefers_due_card(monkeypatch):
-    calls = []
     due_state = SimpleNamespace(card="due-card", status=MemoryStage.LEARNING)
 
-    monkeypatch.setattr(card_next_service, "create_sample_data_if_needed", lambda db: calls.append("bootstrap"))
     monkeypatch.setattr(card_next_service, "resolve_request_user_id", lambda db, user_id: "user-1")
     monkeypatch.setattr(
         card_next_service,
@@ -30,11 +28,9 @@ def test_get_next_card_response_prefers_due_card(monkeypatch):
     response = card_next_service.get_next_card_response(object(), user_id=None)
 
     assert response == {"card": "due-card", "status": "LEARNING"}
-    assert calls == ["bootstrap"]
 
 
 def test_get_next_card_response_uses_new_card_within_daily_limit(monkeypatch):
-    monkeypatch.setattr(card_next_service, "create_sample_data_if_needed", lambda db: None)
     monkeypatch.setattr(card_next_service, "resolve_request_user_id", lambda db, user_id: "user-1")
     monkeypatch.setattr(
         card_next_service,
@@ -60,7 +56,6 @@ def test_get_next_card_response_uses_new_card_within_daily_limit(monkeypatch):
 
 
 def test_get_next_card_response_uses_learning_card_when_new_limit_reached(monkeypatch):
-    monkeypatch.setattr(card_next_service, "create_sample_data_if_needed", lambda db: None)
     monkeypatch.setattr(card_next_service, "resolve_request_user_id", lambda db, user_id: "user-1")
     monkeypatch.setattr(
         card_next_service,
@@ -86,7 +81,6 @@ def test_get_next_card_response_uses_learning_card_when_new_limit_reached(monkey
 
 
 def test_get_next_card_response_raises_when_no_card_is_available(monkeypatch):
-    monkeypatch.setattr(card_next_service, "create_sample_data_if_needed", lambda db: None)
     monkeypatch.setattr(card_next_service, "resolve_request_user_id", lambda db, user_id: "user-1")
     monkeypatch.setattr(
         card_next_service,

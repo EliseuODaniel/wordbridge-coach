@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
 Seed data script for WordBridge Coach
-Creates initial languages, words, sentences, cards, and demo user with proper UUIDs
+Creates initial languages, words, sentences, and cards with proper UUIDs.
+
+Demo identities are opt-in so normal startup and CI seeds cannot make test
+profiles reappear in a real local database.
 """
 
 import sys
@@ -1205,8 +1208,9 @@ def cleanup_existing_data(db: Session):
     db.query(Word).delete()
     db.query(Deck).delete()
 
-    # Keep real user identities and their unrelated chat history intact. The
-    # demo account is disposable and is recreated by this script.
+    # Keep real user identities and their unrelated chat history intact. A
+    # legacy demo account is disposable and is removed by reset unless the
+    # caller explicitly opts into recreating it.
     if demo_user is not None:
         demo_user_id = demo_user.id
         db.query(UserLLMPreferences).filter(
@@ -1687,6 +1691,11 @@ def main():
     parser = argparse.ArgumentParser(description='Seed WordBridge Coach database')
     parser.add_argument('--reset', action='store_true', help='Reset all data before seeding')
     parser.add_argument('--full', action='store_true', help='Full seed: create 10k vocabulary from WordFrequency')
+    parser.add_argument(
+        '--with-demo-user',
+        action='store_true',
+        help='Explicitly create the disposable demo profile (never enabled by default)',
+    )
     args = parser.parse_args()
 
     print("Starting WordBridge Coach seed data creation...")
@@ -1733,9 +1742,10 @@ def main():
         lexical_result = synchronize_lexical_catalog(db)
         db.commit()
 
-        # Always create demo user and user states
-        demo_user = create_demo_user(db)
-        user_states = create_user_card_states(db, demo_user, cards)
+        user_states = []
+        if args.with_demo_user:
+            demo_user = create_demo_user(db)
+            user_states = create_user_card_states(db, demo_user, cards)
 
         # Ensure WordFrequency and themes (idempotent)
         if not args.full:
@@ -1751,7 +1761,7 @@ def main():
         print(f"  - Sentences: {len(sentences)}")
         print(f"  - Decks: {len(decks)}")
         print(f"  - Cards: {len(cards)}")
-        print(f"  - Demo User: 1")
+        print(f"  - Demo User: {1 if args.with_demo_user else 0}")
         print(f"  - User Card States: {len(user_states)}")
         if args.full:
             print(f"  - WordFrequency: {frequency_result['usable']:,} usable ranks imported from OpenSubtitles2016")

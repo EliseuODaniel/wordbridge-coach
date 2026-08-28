@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.core.time import utc_now
 from app.models import Card, ReviewEvent, User, UserCardState
 from app.models.user_card_state import MemoryStage
-from app.services.card_bootstrap_service import create_sample_data_if_needed
 from app.services.card_response_service import format_card_response, resolve_request_user_id
 from app.schemas.card import CardResponse
 
@@ -106,8 +105,6 @@ def get_learning_card_state(db: Session, user_id: str):
 
 def get_next_card_response(db: Session, *, user_id: str | None = None) -> CardResponse:
     """Run the legacy study selection flow and build the stable API response."""
-    create_sample_data_if_needed(db)
-
     resolved_user_id = resolve_request_user_id(db, user_id)
     user = get_card_user_or_404(db, resolved_user_id)
 

@@ -87,6 +87,7 @@ from app.services.chat_conversation_service import (
     list_chat_conversations,
     list_chat_messages,
 )
+from app.services.runtime_metrics_service import runtime_metrics
 
 # Validated runtime configuration
 CHAT_MICRO_EVAL_MIN_INTERVAL_MS = settings.CHAT_MICRO_EVAL_MIN_INTERVAL_MS
@@ -303,17 +304,21 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
     - user_message → user_message_accepted → assistant_stream_token* → assistant_done
     - ping → pong
     """
-    await run_chat_websocket_session(
-        websocket=websocket,
-        conversation_id=conversation_id,
-        deps=build_chat_websocket_session_deps(
-            session_factory=websocket_session_factory,
-            build_runtime=build_chat_websocket_runtime,
-            make_handlers=lambda: build_chat_websocket_handlers(_chat_handler_deps),
-            route_event=route_websocket_event,
-            send_error=_send_ws_error,
-            initialize_tracking=_initialize_micro_eval_tracking,
-            now_ms_factory=default_now_ms,
-            logger=logger,
-        ),
-    )
+    runtime_metrics.websocket_opened("chat")
+    try:
+        await run_chat_websocket_session(
+            websocket=websocket,
+            conversation_id=conversation_id,
+            deps=build_chat_websocket_session_deps(
+                session_factory=websocket_session_factory,
+                build_runtime=build_chat_websocket_runtime,
+                make_handlers=lambda: build_chat_websocket_handlers(_chat_handler_deps),
+                route_event=route_websocket_event,
+                send_error=_send_ws_error,
+                initialize_tracking=_initialize_micro_eval_tracking,
+                now_ms_factory=default_now_ms,
+                logger=logger,
+            ),
+        )
+    finally:
+        runtime_metrics.websocket_closed("chat")

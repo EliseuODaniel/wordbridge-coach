@@ -853,6 +853,17 @@ def build_personalized_lesson_frame(lesson_frame: dict[str, Any], student_profil
         "pedagogical_metrics": pedagogical_metrics,
         "pedagogical_state": pedagogical_state,
     }
+    # An explicit communicative mission is a learner choice. Longitudinal
+    # adaptation still controls scaffolding, but must not silently replace the
+    # selected scenario or its observable success criteria mid-role-play.
+    active_mission = payload.get("active_mission")
+    if isinstance(active_mission, dict) and active_mission.get("id"):
+        payload["cefr_target"] = active_mission.get("cefr_level", payload["cefr_target"])
+        payload["topic"] = active_mission["id"]
+        payload["learning_goal"] = active_mission.get("learning_goal", payload["learning_goal"])
+        payload["expected_intent"] = active_mission.get("expected_intent", payload["expected_intent"])
+        payload["primary_focus"] = active_mission.get("target_skill_code", payload["primary_focus"])
+        payload["success_criteria"] = list(active_mission.get("success_criteria") or payload["success_criteria"])
     return version_lesson_frame(payload)
 
 

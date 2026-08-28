@@ -7,6 +7,8 @@ from app.api.api_v1.endpoints import (
     chat,
     course_capabilities,
     llm_profiles,
+    learning,
+    runtime,
     settings,
     speech,
     stats,
@@ -48,6 +50,18 @@ api_router.include_router(
     course_capabilities.router,
     prefix="/course-capabilities",
     tags=["course-capabilities"],
+)
+
+api_router.include_router(
+    learning.router,
+    prefix="/learning",
+    tags=["learning"],
+)
+
+api_router.include_router(
+    runtime.router,
+    prefix="/runtime",
+    tags=["runtime"],
 )
 
 # Include insights endpoints

@@ -1,6 +1,6 @@
 """Explicit language-learning competency model."""
 
-from sqlalchemy import Boolean, Column, JSON, String
+from sqlalchemy import Boolean, Column, Integer, JSON, String
 
 from app.models.base import BaseModel
 
@@ -17,6 +17,8 @@ class LearningSkill(BaseModel):
     framework = Column(String(40), nullable=False, default="CEFR")
     framework_level = Column(String(16), nullable=False)
     modality = Column(String(32), nullable=False)
+    parent_code = Column(String(120), nullable=True, index=True)
+    sequence = Column(Integer, nullable=False, default=0)
     can_do_descriptor = Column(String(1000), nullable=False)
     concept_tags = Column(JSON, nullable=False, default=list)
     catalog_version = Column(String(40), nullable=False, default="en-core-v1")

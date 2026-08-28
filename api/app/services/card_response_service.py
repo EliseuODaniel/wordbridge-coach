@@ -6,24 +6,20 @@ from urllib.parse import quote
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models import Card, User
+from app.models import Card
 from app.models.user_card_state import MemoryStage
 from app.schemas.card import CardResponse
 
 
 def resolve_request_user_id(db: Session, user_id: Optional[str]) -> str:
-    """Resolve an omitted request user to the local demo account."""
+    """Require an explicit learner identity at the service boundary."""
     if user_id:
         return user_id
 
-    demo_user = db.query(User).filter(User.username == "demo").first()
-    if not demo_user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"error": "Demo user not found", "message": "User setup required"},
-        )
-
-    return str(demo_user.id)
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail={"error": "User required", "message": "Choose or create a profile before studying"},
+    )
 
 
 def format_card_response(card: Card, memory_stage) -> CardResponse:

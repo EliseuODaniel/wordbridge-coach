@@ -13,12 +13,14 @@ from app.models import (
     LearningSkill,
     PedagogicalObservation,
     SentenceSkill,
+    SkillPrerequisite,
     UserLexicalState,
 )
 from app.pedagogy.catalog import (
     CATALOG_VERSION,
     SkillDefinition,
     get_catalog,
+    get_catalog_languages,
     get_skill_definition,
     infer_primary_skill,
 )
@@ -33,28 +35,58 @@ LEXICAL_DIMENSIONS = ("receptive", "productive", "listening", "speaking")
 
 def ensure_skill(db: Session, definition: SkillDefinition) -> LearningSkill:
     skill = db.query(LearningSkill).filter(LearningSkill.code == definition.code).first()
-    if skill:
-        return skill
-    skill = LearningSkill(
-        code=definition.code,
-        language_code=definition.language_code,
-        name=definition.name,
-        description=definition.description,
-        framework="CEFR",
-        framework_level=definition.framework_level,
-        modality=definition.modality,
-        can_do_descriptor=definition.can_do_descriptor,
-        concept_tags=list(definition.concept_tags),
-        catalog_version=CATALOG_VERSION,
-        is_active=True,
-    )
-    db.add(skill)
+    if skill is None:
+        skill = LearningSkill(code=definition.code)
+        db.add(skill)
+    skill.language_code = definition.language_code
+    skill.name = definition.name
+    skill.description = definition.description
+    skill.framework = "CEFR"
+    skill.framework_level = definition.framework_level
+    skill.modality = definition.modality
+    skill.parent_code = definition.parent_code
+    skill.sequence = definition.sequence
+    skill.can_do_descriptor = definition.can_do_descriptor
+    skill.concept_tags = list(definition.concept_tags)
+    skill.catalog_version = CATALOG_VERSION
+    skill.is_active = True
     db.flush()
     return skill
 
 
 def ensure_catalog(db: Session, language_code: str) -> list[LearningSkill]:
-    return [ensure_skill(db, definition) for definition in get_catalog(language_code)]
+    definitions = get_catalog(language_code)
+    skills = [ensure_skill(db, definition) for definition in definitions]
+    skill_by_code = {skill.code: skill for skill in skills}
+    desired_edges = {
+        (definition.code, prerequisite_code)
+        for definition in definitions
+        for prerequisite_code in definition.prerequisite_codes
+    }
+    for skill_code, prerequisite_code in sorted(desired_edges):
+        skill = skill_by_code[skill_code]
+        prerequisite = skill_by_code[prerequisite_code]
+        edge = db.query(SkillPrerequisite).filter(
+            SkillPrerequisite.skill_id == skill.id,
+            SkillPrerequisite.prerequisite_skill_id == prerequisite.id,
+        ).first()
+        if edge is None:
+            db.add(SkillPrerequisite(
+                skill_id=skill.id,
+                prerequisite_skill_id=prerequisite.id,
+                recommended_mastery=0.65,
+            ))
+    db.flush()
+    return skills
+
+
+def synchronize_competency_catalogs(db: Session) -> dict[str, int]:
+    """Persist versioned reference catalogs outside learner request transactions."""
+    total_skills = 0
+    for language_code in get_catalog_languages():
+        total_skills += len(ensure_catalog(db, language_code))
+    edge_count = db.query(SkillPrerequisite).count()
+    return {"skills": total_skills, "prerequisite_edges": edge_count}
 
 
 def resolve_card_skill(db: Session, card) -> LearningSkill | None:
@@ -186,14 +218,20 @@ def _card_lexical_sense_id(card):
 
 
 def record_card_observation(db: Session, *, user_id, card, answer_data, was_correct: bool) -> PedagogicalObservation:
-    skill = resolve_card_skill(db, card)
+    mode = str(getattr(answer_data, "mode", "spec4") or "spec4")
+    if mode == "listening":
+        listening_definition = get_skill_definition("en.listening.everyday_main_idea")
+        skill = ensure_skill(db, listening_definition) if listening_definition else None
+    else:
+        skill = resolve_card_skill(db, card)
     hints = answer_data.effective_hints_used
     attempts = max(1, int(answer_data.attempts or 1))
     independence = hints == 0 and attempts == 1
     score = max(0.35, 1.0 - (0.12 * hints) - (0.15 * (attempts - 1))) if was_correct else 0.0
-    mode = str(getattr(answer_data, "mode", "spec4") or "spec4")
     task_type = str(getattr(answer_data, "task_type", "gap_recall") or "gap_recall")
     lexical_sense_id = _card_lexical_sense_id(card)
+    skill_state = _get_or_create_state(db, user_id, skill.id) if skill else None
+    predicted_mastery = float(skill_state.mastery_probability) if skill_state else None
     observation = PedagogicalObservation(
         user_id=user_id,
         skill_id=skill.id if skill else None,
@@ -206,7 +244,7 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
         evidence_source="objective_answer",
         mode=mode,
         task_type=task_type,
-        modality="reading_writing",
+        modality="listening" if mode == "listening" else "reading_writing",
         was_correct=was_correct,
         score=score,
         hints_used=hints,
@@ -220,12 +258,15 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
         metadata_json={
             "answer_validation": "normalized_exact_or_allowed_variant",
             "help_kinds": sorted(set(answer_data.help_kinds)),
+            "predicted_mastery_before": predicted_mastery,
+            "prediction_kind": "skill_beta_prior",
+            "stimulus_plays": int(getattr(answer_data, "stimulus_plays", 0) or 0),
         },
     )
     db.add(observation)
     if skill:
         update_skill_state(
-            _get_or_create_state(db, user_id, skill.id),
+            skill_state,
             score=score,
             was_independent=independence,
         )
@@ -234,7 +275,7 @@ def record_card_observation(db: Session, *, user_id, card, answer_data, was_corr
             db,
             user_id=user_id,
             lexical_sense_id=lexical_sense_id,
-            dimension="productive",
+            dimension="listening" if mode == "listening" else "productive",
             score=score,
         )
     return observation
@@ -268,6 +309,8 @@ def record_speech_observation(
         if item.status != "matched"
     ]
     lexical_sense_id = _card_lexical_sense_id(card)
+    skill_state = _get_or_create_state(db, user_id, skill.id) if skill else None
+    predicted_mastery = float(skill_state.mastery_probability) if skill_state else None
     observation = PedagogicalObservation(
         user_id=user_id,
         skill_id=skill.id if skill else None,
@@ -296,12 +339,14 @@ def record_speech_observation(
             "audio_stored": False,
             "transcript_stored": False,
             "pronunciation_claim": False,
+            "predicted_mastery_before": predicted_mastery,
+            "prediction_kind": "skill_beta_prior",
         },
     )
     db.add(observation)
     if skill:
         update_skill_state(
-            _get_or_create_state(db, user_id, skill.id),
+            skill_state,
             score=score,
             was_independent=independence,
         )
@@ -408,6 +453,18 @@ def build_card_competency_context(db: Session, *, user_id, card) -> dict | None:
 
 def get_user_competency_profile(db: Session, *, user_id, language_code: str) -> dict:
     skills = ensure_catalog(db, language_code)
+    skill_by_id = {skill.id: skill for skill in skills}
+    skill_id_by_code = {skill.code: skill.id for skill in skills}
+    prerequisites_by_skill: dict = {skill.id: [] for skill in skills}
+    for edge in db.query(SkillPrerequisite).filter(
+        SkillPrerequisite.skill_id.in_(list(skill_by_id)),
+    ).all():
+        prerequisite = skill_by_id.get(edge.prerequisite_skill_id)
+        if prerequisite:
+            prerequisites_by_skill[edge.skill_id].append({
+                "code": prerequisite.code,
+                "recommended_mastery": float(edge.recommended_mastery),
+            })
     state_by_skill = {
         state.skill_id: state for state in db.query(LearnerSkillState).filter(
             LearnerSkillState.user_id == user_id,
@@ -426,11 +483,25 @@ def get_user_competency_profile(db: Session, *, user_id, language_code: str) -> 
             observed_modalities.add(skill.modality)
             if mastery >= 0.72:
                 qualified_levels.append(skill.framework_level)
+        prerequisites = prerequisites_by_skill[skill.id]
+        prerequisites_met = all(
+            (
+                state_by_skill.get(skill_id_by_code[requirement["code"]]) is not None
+                and float(
+                    state_by_skill[skill_id_by_code[requirement["code"]]].mastery_probability
+                ) >= requirement["recommended_mastery"]
+            )
+            for requirement in prerequisites
+        )
         entries.append({
             "code": skill.code,
             "name": skill.name,
             "framework_level": skill.framework_level,
             "modality": skill.modality,
+            "parent_code": skill.parent_code,
+            "sequence": skill.sequence,
+            "prerequisites": prerequisites,
+            "prerequisites_met": prerequisites_met,
             "can_do_descriptor": skill.can_do_descriptor,
             "mastery_probability": mastery,
             "confidence": float(state.confidence) if state else 0.0,

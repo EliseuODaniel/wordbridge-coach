@@ -18,6 +18,7 @@ from app.models import (
     LearnerSkillState,
     MemoryStage,
     PedagogicalObservation,
+    PlacementAssessment,
     ReviewEvent,
     Sentence,
     User,
@@ -471,6 +472,7 @@ async def delete_user(
 
         owned_models = (
             ("pedagogical_observations", PedagogicalObservation),
+            ("placement_assessments", PlacementAssessment),
             ("learner_skill_states", LearnerSkillState),
             ("llm_preferences", UserLLMPreferences),
             ("lexical_states", UserLexicalState),

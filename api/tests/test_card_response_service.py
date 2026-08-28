@@ -17,7 +17,7 @@ def test_resolve_request_user_id_returns_explicit_value(db_session):
     assert resolve_request_user_id(db_session, explicit_user_id) == explicit_user_id
 
 
-def test_resolve_request_user_id_uses_demo_user_when_missing(db_session, sample_languages):
+def test_resolve_request_user_id_rejects_missing_user_even_if_a_demo_exists(db_session, sample_languages):
     demo_user = User(
         id=str(uuid.uuid4()),
         username="demo",
@@ -29,15 +29,11 @@ def test_resolve_request_user_id_uses_demo_user_when_missing(db_session, sample_
     db_session.add(demo_user)
     db_session.commit()
 
-    assert resolve_request_user_id(db_session, None) == str(demo_user.id)
-
-
-def test_resolve_request_user_id_raises_when_demo_user_missing(db_session):
     with pytest.raises(HTTPException) as exc_info:
         resolve_request_user_id(db_session, None)
 
-    assert exc_info.value.status_code == 404
-    assert exc_info.value.detail["error"] == "Demo user not found"
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail["error"] == "User required"
 
 
 def test_format_card_response_serializes_expected_payload(db_session, sample_languages):

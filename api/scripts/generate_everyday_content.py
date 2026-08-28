@@ -18,12 +18,11 @@ from pathlib import Path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.config import Settings
-from app.core.database import SessionLocal
 from app.llm.factory import _load_opencode_api_key
 from app.llm.opencode_provider import OpenCodeLLMProvider
-from app.models import Language, Word
 from app.pedagogy.everyday_content import (
     EVERYDAY_CONTENT_PATH,
+    EVERYDAY_CONTENT_V2_PATH,
     EverydayBatch,
     EverydayCatalog,
     EverydayCatalogGenerator,
@@ -33,33 +32,30 @@ from app.pedagogy.everyday_content import (
     validate_everyday_batch,
     validate_everyday_catalog,
 )
+from app.services.frequency_curriculum_service import load_ngsl_rows
 
 
 MODEL = "muse-spark-1.2-contributor-free"
 VARIANTS = 4
 MAX_BATCH_ATTEMPTS = 3
+V2_LEXICAL_PATH = Path(__file__).resolve().parents[1] / "data" / "everyday_en_v2_lexical.tsv"
 
 
-def load_canonical_words() -> list[tuple[str, str]]:
-    """Return each English lemma once, ordered by frequency then spelling."""
-    db = SessionLocal()
-    try:
-        rows = (
-            db.query(Word)
-            .join(Language, Language.id == Word.language_id)
-            .filter(Language.code == "en")
-            .order_by(Word.frequency_rank.asc().nullslast(), Word.lemma.asc(), Word.created_at.asc())
-            .all()
+def load_canonical_words(target_count: int) -> tuple[list[tuple[str, str]], dict[str, str]]:
+    """Return the NGSL order plus versioned metadata, without reading learner data."""
+    metadata: dict[str, tuple[str, str]] = {}
+    translations: dict[str, str] = {}
+    if EVERYDAY_CONTENT_V2_PATH.exists():
+        previous = EverydayCatalog.model_validate_json(
+            EVERYDAY_CONTENT_V2_PATH.read_text(encoding="utf-8")
         )
-        unique: dict[str, tuple[str, str]] = {}
-        for row in rows:
-            key = row.lemma.casefold()
-            unique.setdefault(key, (row.lemma, row.part_of_speech))
-        if not unique:
-            raise RuntimeError("No English vocabulary found; seed the database first")
-        return list(unique.values())
-    finally:
-        db.close()
+        metadata.update({item.word.casefold(): (item.word, item.part_of_speech) for item in previous.words})
+    for raw_line in V2_LEXICAL_PATH.read_text(encoding="utf-8").splitlines():
+        word, part_of_speech, translation = raw_line.split("\t", 2)
+        metadata[word.casefold()] = (word, part_of_speech)
+        translations[word.casefold()] = translation
+    targets = [metadata.get(word, (word, "unknown")) for word in load_ngsl_rows()[:target_count]]
+    return targets, translations
 
 
 async def generate_batch(
@@ -105,6 +101,7 @@ async def generate_batch(
             expected_words=words,
             variants=VARIANTS,
             forbidden_templates=forbidden_templates,
+            require_word_translation=True,
         )
         if not last_issues:
             return reviewed
@@ -114,14 +111,14 @@ async def generate_batch(
 
 def build_catalog(words) -> EverydayCatalog:
     return EverydayCatalog(
-        content_version="everyday-en-v2",
+        content_version="everyday-en-v3",
         language="en",
         generated_at=date.today().isoformat(),
         generator=EverydayCatalogGenerator(
             provider="opencode",
             model=MODEL,
-            generation_prompt_version="everyday-cloze-generation-v1",
-            review_prompt_version="everyday-cloze-review-v1",
+            generation_prompt_version="everyday-cloze-generation-v2",
+            review_prompt_version="everyday-cloze-review-v2",
         ),
         words=words,
     )
@@ -142,13 +139,29 @@ def write_catalog(output: Path, words) -> None:
     temporary.replace(output)
 
 
-async def run(output: Path, batch_size: int) -> None:
+def bootstrap_v2_words(translations: dict[str, str]):
+    """Preserve reviewed v2 sentences while adding the v3 lexical cue."""
+    if not EVERYDAY_CONTENT_V2_PATH.exists():
+        return []
+    previous = EverydayCatalog.model_validate_json(
+        EVERYDAY_CONTENT_V2_PATH.read_text(encoding="utf-8")
+    )
+    enriched = []
+    for item in previous.words:
+        translation = translations.get(item.word.casefold())
+        if not translation:
+            raise RuntimeError(f"Missing trusted word translation for v2 target: {item.word}")
+        enriched.append(item.model_copy(update={"word_translation": translation}))
+    return enriched
+
+
+async def run(output: Path, batch_size: int, target_count: int) -> None:
     runtime = Settings()
     api_key = _load_opencode_api_key(runtime)
     if not api_key:
         raise RuntimeError("OpenCode API key is required via the configured secret or key file")
 
-    words = load_canonical_words()
+    words, translations = load_canonical_words(target_count)
     completed = []
     used_templates: set[str] = set()
     if output.exists():
@@ -157,6 +170,12 @@ async def run(output: Path, batch_size: int) -> None:
         if checkpoint_issues:
             raise RuntimeError("Existing checkpoint is invalid: " + "; ".join(checkpoint_issues))
         completed.extend(checkpoint.words)
+        for item in completed:
+            used_templates.update(
+                sentence_template(sentence.text, item.word) for sentence in item.sentences
+            )
+    else:
+        completed.extend(bootstrap_v2_words(translations))
         for item in completed:
             used_templates.update(
                 sentence_template(sentence.text, item.word) for sentence in item.sentences
@@ -199,8 +218,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=EVERYDAY_CONTENT_PATH)
     parser.add_argument("--batch-size", type=int, default=5, choices=range(1, 9))
+    parser.add_argument("--target-count", type=int, default=500, choices=range(1, 2810))
     args = parser.parse_args()
-    asyncio.run(run(args.output, args.batch_size))
+    asyncio.run(run(args.output, args.batch_size, args.target_count))
 
 
 if __name__ == "__main__":

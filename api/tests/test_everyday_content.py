@@ -75,8 +75,10 @@ def test_everyday_batch_rejects_missing_target_and_recycled_template():
 def test_committed_everyday_catalog_is_complete_and_deterministically_valid():
     catalog = load_everyday_catalog()
 
-    assert len(catalog.words) == 68
-    assert sum(len(item.sentences) for item in catalog.words) == 272
+    # The catalog is resumable: every checkpoint must preserve the complete v2
+    # baseline, while reviewed v3 batches may expand it without changing tests.
+    assert len(catalog.words) >= 68
+    assert sum(len(item.sentences) for item in catalog.words) == len(catalog.words) * 4
     assert catalog.generator.model == "muse-spark-1.2-contributor-free"
     assert validate_everyday_catalog(catalog) == []
 

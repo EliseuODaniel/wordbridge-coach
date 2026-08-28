@@ -19,6 +19,9 @@ class WordFrequency(BaseModel):
     coverage_pct = Column(Float, nullable=True, comment="Cumulative coverage percentage (0-100)")
     band = Column(Integer, nullable=False, comment="Frequency band: 1(1-1000), 2(1001-3000), 3(3001-6000), 4(6001-10000)")
     is_active = Column(Boolean, default=True, comment="Whether this word is available for selection")
+    rank_source = Column(String(40), nullable=False, default="opensubtitles2016")
+    rank_source_version = Column(String(40), nullable=False, default="legacy-v1")
+    license_name = Column(String(120), nullable=True)
 
     # Indexes for performance
     __table_args__ = (
