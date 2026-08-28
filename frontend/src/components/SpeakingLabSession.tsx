@@ -4,6 +4,7 @@ import { strings } from '../content/strings';
 import { audioService } from '../services/audio';
 import { cardsApi, type PracticeCardResponse } from '../services/apiCards';
 import { speechApi, type SpeechAssessment, type SpeechCapabilities } from '../services/apiSpeech';
+import { analyzeAudioBlob, type AcousticProfile } from '../services/acousticProfile';
 import ErrorState from './ui/ErrorState';
 import LoadingState from './ui/LoadingState';
 import SessionHeader from './SessionHeader';
@@ -47,6 +48,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
   const [card, setCard] = useState<PracticeCardResponse | null>(null);
   const [capabilities, setCapabilities] = useState<SpeechCapabilities | null>(null);
   const [assessment, setAssessment] = useState<SpeechAssessment | null>(null);
+  const [acousticProfile, setAcousticProfile] = useState<AcousticProfile | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [isLoadingCard, setIsLoadingCard] = useState(true);
@@ -80,6 +82,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
     setLoadError(null);
     setSpeechError(null);
     setAssessment(null);
+    setAcousticProfile(null);
     setAssessmentAttempts(0);
     setReferencePlays(0);
     setIsAssessing(false);
@@ -137,22 +140,26 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
     assessmentRequestRef.current = controller;
     const attemptNumber = assessmentAttempts + 1;
     try {
-      const result = await speechApi.assess(
-        recording,
-        expectedText,
-        language,
-        {
-          userId,
-          cardId: card.card_id,
-          sentenceId: card.sentence_id,
-          attemptNumber,
-          referencePlays,
-        },
-        controller.signal,
-      );
+      const [result, localProfile] = await Promise.all([
+        speechApi.assess(
+          recording,
+          expectedText,
+          language,
+          {
+            userId,
+            cardId: card.card_id,
+            sentenceId: card.sentence_id,
+            attemptNumber,
+            referencePlays,
+          },
+          controller.signal,
+        ),
+        analyzeAudioBlob(recording, expectedText.trim().split(/\s+/).length).catch(() => null),
+      ]);
       if (!controller.signal.aborted) {
         setAssessmentAttempts(attemptNumber);
         setAssessment(result);
+        setAcousticProfile(localProfile);
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -165,6 +172,7 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
 
   const retryRecording = () => {
     setAssessment(null);
+    setAcousticProfile(null);
     setSpeechError(null);
     resetRecording();
   };
@@ -301,6 +309,21 @@ const SpeakingLabSession = ({ userId, onExit, onModeChange }: SpeakingLabSession
                   )}
                   <p className="mt-4 text-xs leading-5 text-gray-500">{assessment.limitation}</p>
                 </div>
+                {acousticProfile && (
+                  <section className="mt-4 rounded-2xl border border-white/[0.08] bg-gray-950/30 p-4" aria-labelledby="acoustic-profile-title">
+                    <h3 id="acoustic-profile-title" className="text-sm font-semibold text-white">{strings.session.speaking.acousticTitle}</h3>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-gray-200">
+                      {acousticProfile.paceWordsPerMinute !== null && <span className="status-pill">{strings.session.speaking.pace(acousticProfile.paceWordsPerMinute)}</span>}
+                      <span className="status-pill">{strings.session.speaking.voicedTime(acousticProfile.voicedPercentage)}</span>
+                      <span className="status-pill">{strings.session.speaking.pauses(acousticProfile.pauseCount, acousticProfile.longestPauseSeconds)}</span>
+                      {acousticProfile.pitchSpanSemitones !== null && <span className="status-pill">{strings.session.speaking.pitchSpan(acousticProfile.pitchSpanSemitones)}</span>}
+                    </div>
+                    <ul className="mt-3 space-y-1 text-sm leading-6 text-gray-300">
+                      {acousticProfile.tips.map((tip) => <li key={tip}>• {tip}</li>)}
+                    </ul>
+                    <p className="mt-3 text-xs leading-5 text-gray-500">{strings.session.speaking.acousticNotice}</p>
+                  </section>
+                )}
               </div>
             )}
           </div>
