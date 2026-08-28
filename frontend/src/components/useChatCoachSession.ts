@@ -52,6 +52,7 @@ export interface TeacherAnalysis {
 }
 
 interface UseChatCoachSessionResult {
+  analysisDraftText: string;
   barScore: number;
   currentAssistantResponse: string;
   draftText: string;
@@ -136,6 +137,7 @@ export const useChatCoachSession = (
   const autocompleteTimeoutRef = useRef<number | null>(null);
 
   const {
+    draft: evaluatedDraftText,
     barScore,
     issues,
     ghostSuggestion,
@@ -147,6 +149,7 @@ export const useChatCoachSession = (
     intent,
     rewrite,
   } = feedbackState;
+  const analysisDraftText = draftText || (isShowingLastFeedback ? evaluatedDraftText : '');
 
   const clearDraftFeedbackTimeout = useCallback(() => {
     if (draftFeedbackTimeoutRef.current) {
@@ -565,6 +568,7 @@ export const useChatCoachSession = (
   }, [connectWsForConversation, initNewConversation]);
 
   return {
+    analysisDraftText,
     barScore,
     currentAssistantResponse,
     draftText,

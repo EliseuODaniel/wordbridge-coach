@@ -69,14 +69,27 @@ test.describe('Chat Coach - E2E', () => {
 
     const settingsDialog = page.getByRole('dialog', { name: 'Configurações de modelo' });
     await expect(settingsDialog).toBeVisible();
+    const catalogResponse = await page.request.get('/api/v1/llm-profiles');
+    expect(catalogResponse.ok()).toBeTruthy();
+    const catalog = await catalogResponse.json() as {
+      profiles: Array<{ id: string; name: string; supported_roles: string[] }>;
+    };
     const chatModel = settingsDialog.locator('#llm-chat-model');
     const teacherModel = settingsDialog.locator('#llm-teacher-model');
-    await expect(chatModel.locator('option')).toHaveText(['Muse Spark 1.2 Free', 'Ox Alpha Free']);
-    await expect(teacherModel.locator('option')).toHaveText(['Muse Spark 1.2 Free']);
+    const chatProfiles = catalog.profiles.filter((profile) => profile.supported_roles.includes('chat'));
+    const teacherProfiles = catalog.profiles.filter((profile) => profile.supported_roles.includes('teacher'));
 
-    await chatModel.selectOption('x-preview-f-free');
-    await settingsDialog.getByRole('button', { name: 'Salvar preferências' }).click();
-    await expect(settingsDialog.getByText('Preferências salvas e aplicadas à conexão atual.')).toBeVisible();
+    if (catalog.profiles.length === 0) {
+      await expect(settingsDialog.getByText('Nenhum modelo disponível no momento.')).toBeVisible();
+      await expect(settingsDialog.getByRole('button', { name: 'Salvar preferências' })).toBeDisabled();
+    } else {
+      await expect(chatModel.locator('option')).toHaveText(chatProfiles.map((profile) => profile.name));
+      await expect(teacherModel.locator('option')).toHaveText(teacherProfiles.map((profile) => profile.name));
+
+      await chatModel.selectOption(chatProfiles.at(-1)!.id);
+      await settingsDialog.getByRole('button', { name: 'Salvar preferências' }).click();
+      await expect(settingsDialog.getByText('Preferências salvas e aplicadas à conexão atual.')).toBeVisible();
+    }
   });
 
   test('confirma o envio uma vez e mantém apenas o modal superior ativo', async ({ page }) => {

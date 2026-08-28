@@ -1,12 +1,16 @@
 """HTTP boundary tests for bounded local speech uploads."""
 
 from fastapi.testclient import TestClient
+import pytest
 
 from app.api.api_v1.endpoints import speech as speech_endpoint
 from app.main import app
 from app.schemas.speech import SpeechTranscriptionResponse
 from app.schemas.speech import SpeechAssessmentResponse, SpeechWordFeedback
 from app.models import PedagogicalObservation
+
+
+pytestmark = pytest.mark.usefixtures("db")
 
 
 def test_speech_capabilities_do_not_overclaim_pronunciation_scoring(monkeypatch):
@@ -93,8 +97,16 @@ def test_assess_records_private_adaptive_evidence(
     sample_cards,
 ):
     card = sample_cards["en_book"]
+    events: list[str] = []
+    complete_read_transaction = speech_endpoint.complete_read_transaction
+
+    def observed_complete_read_transaction(db):
+        complete_read_transaction(db)
+        events.append("read_transaction_completed")
 
     async def fake_assess(**kwargs):
+        assert events == ["read_transaction_completed"]
+        events.append("assessment_started")
         return SpeechAssessmentResponse(
             transcript="I am reading a look",
             language=kwargs["language"],
@@ -112,6 +124,11 @@ def test_assess_records_private_adaptive_evidence(
         )
 
     monkeypatch.setattr(speech_endpoint.speech_service, "assess", fake_assess)
+    monkeypatch.setattr(
+        speech_endpoint,
+        "complete_read_transaction",
+        observed_complete_read_transaction,
+    )
     response = client.post(
         "/api/v1/speech/assess",
         data={
@@ -127,6 +144,7 @@ def test_assess_records_private_adaptive_evidence(
     )
 
     assert response.status_code == 200
+    assert events == ["read_transaction_completed", "assessment_started"]
     assert response.json()["adaptive_action"] == "retry_same"
     assert response.json()["focus_words"] == ["book"]
     observation = db_session.query(PedagogicalObservation).filter(

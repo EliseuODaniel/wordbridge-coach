@@ -26,6 +26,13 @@ for (const viewport of VIEWPORTS) {
     }));
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Escolha seu perfil' })).toBeVisible();
+    const profileCard = page.getByTestId('profile-card');
+    const cardIsFullyVisible = await profileCard.evaluate((card) => {
+      const scrollContainer = card.parentElement;
+      if (!scrollContainer) return false;
+      return card.getBoundingClientRect().bottom <= scrollContainer.getBoundingClientRect().bottom + 1;
+    });
+    expect(cardIsFullyVisible).toBe(true);
 
     await expect(page).toHaveScreenshot(`onboarding-${viewport.name}.png`, {
       animations: 'disabled',

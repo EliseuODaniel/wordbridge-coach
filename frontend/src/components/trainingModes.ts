@@ -12,6 +12,7 @@ export interface TrainingModeOption {
   id: TrainingMode;
   label: string;
   shortLabel: string;
+  summary: string;
   description: string;
   accent: string;
 }

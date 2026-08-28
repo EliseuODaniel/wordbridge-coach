@@ -210,8 +210,36 @@ def build_draft_feedback(
     rewrite = None
     if eval_result.get("rewrite"):
         rewrite = eval_result["rewrite"]
-    elif issues and issues[0].get("suggestions"):
-        rewrite = issues[0]["suggestions"][0] if issues[0]["suggestions"] else None
+    elif draft:
+        # Providers may return only per-issue replacements. Compose them into
+        # the original sentence so the UI never labels a lone token as a full
+        # "suggested version".
+        edits = []
+        for issue in issues:
+            spans = issue.get("highlight_spans") or []
+            suggestions = issue.get("suggestions") or []
+            if not spans or not suggestions:
+                continue
+            start = spans[0].get("start")
+            end = spans[0].get("end")
+            if (
+                isinstance(start, int)
+                and isinstance(end, int)
+                and 0 <= start < end <= len(draft)
+            ):
+                edits.append((start, end, str(suggestions[0])))
+
+        cursor = 0
+        rewritten_parts = []
+        for start, end, replacement in sorted(edits):
+            if start < cursor:
+                continue
+            rewritten_parts.extend((draft[cursor:start], replacement))
+            cursor = end
+        if rewritten_parts:
+            rewritten_parts.append(draft[cursor:])
+            candidate = "".join(rewritten_parts)
+            rewrite = candidate if candidate != draft else None
 
     generated_ghost = eval_result.get("ghost_suggestion") or None
     if generated_ghost is None and suggested_next_words:

@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/next", response_model=CardResponse)
-async def get_next_card(
+def get_next_card(
     user_id: Optional[str] = None,  # For MVP, we'll use a mock user
     db: Session = Depends(get_db)
 ):
@@ -51,7 +51,7 @@ async def get_next_card(
             detail={"error": "Internal server error", "message": str(e)}
         )
 @router.post("/{card_id}/answer", response_model=AnswerResponse)
-async def submit_answer(
+def submit_answer(
     card_id: str,
     answer_data: AnswerRequest,
     user_id: Optional[str] = None,
@@ -91,7 +91,7 @@ async def submit_answer(
 
 
 @router.get("/next-spec4", response_model=CardResponse)
-async def get_next_card_spec4(
+def get_next_card_spec4(
     user_id: Optional[str] = None,
     exclude_card_id: Optional[str] = None,
     db: Session = Depends(get_db)
@@ -120,7 +120,7 @@ async def get_next_card_spec4(
 
 @router.get("/next-practice", response_model=LingvistCardResponse)
 @router.get("/next-lingvist", response_model=LingvistCardResponse, deprecated=True)
-async def get_next_card_lingvist(
+def get_next_card_lingvist(
     user_id: Optional[str] = None,
     exclude_card_id: Optional[str] = None,
     db: Session = Depends(get_db)

@@ -2,7 +2,7 @@
 
 from typing import Literal, Optional, List
 from fastapi import APIRouter, HTTPException, Depends, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from pydantic import BaseModel, Field
 import uuid
 from datetime import datetime, date, timedelta
@@ -10,7 +10,7 @@ from datetime import datetime, date, timedelta
 from app.core.database import get_db
 from app.models import (
     WordTheme, WordThemeMapping,
-    UserThemeStats, UserDailyStats, User, ReviewEvent
+    UserThemeStats, UserDailyStats, User, ReviewEvent, Card, Sentence
 )
 from app.services.insights_service import (
     get_word_insight_by_card_id,
@@ -93,7 +93,7 @@ class RecentPerformanceResponse(BaseModel):
 
 
 @router.get("/word/{word_id}", response_model=WordInsightResponse)
-async def get_word_insights(
+def get_word_insights(
     word_id: str,
     db: Session = Depends(get_db)
 ):
@@ -110,7 +110,7 @@ async def get_word_insights(
 
 
 @router.get("/word/{word_id}/themes", response_model=List[str])
-async def get_word_themes(
+def get_word_themes(
     word_id: str,
     db: Session = Depends(get_db)
 ):
@@ -127,7 +127,7 @@ async def get_word_themes(
 
 
 @router.get("/word-by-card/{card_id}", response_model=WordInsightResponse)
-async def get_word_insights_by_card(
+def get_word_insights_by_card(
     card_id: str,
     db: Session = Depends(get_db)
 ):
@@ -144,7 +144,7 @@ async def get_word_insights_by_card(
 
 
 @router.get("/user/{user_id}/themes", response_model=List[ThemePerformanceResponse])
-async def get_user_theme_performance(
+def get_user_theme_performance(
     user_id: str,
     db: Session = Depends(get_db)
 ):
@@ -205,7 +205,7 @@ async def get_user_theme_performance(
 
 
 @router.get("/user/{user_id}/daily", response_model=DailyStatsResponse)
-async def get_user_daily_progress(
+def get_user_daily_progress(
     user_id: str,
     days: Optional[int] = Query(30, ge=1, le=365, description="Number of days to include"),
     db: Session = Depends(get_db)
@@ -289,7 +289,7 @@ async def get_user_daily_progress(
 
 
 @router.get("/user/{user_id}/recent", response_model=RecentPerformanceResponse)
-async def get_recent_performance(
+def get_recent_performance(
     user_id: str,
     responses: Optional[int] = Query(30, ge=1, le=100, description="Number of recent responses to analyze"),
     db: Session = Depends(get_db)
@@ -316,16 +316,25 @@ async def get_recent_performance(
             )
 
         # Get recent review events
-        recent_events = db.query(ReviewEvent).filter(
-            ReviewEvent.user_id == user_uuid
-        ).order_by(ReviewEvent.created_at.desc()).limit(responses).all()
+        recent_events = (
+            db.query(ReviewEvent)
+            .options(
+                joinedload(ReviewEvent.card)
+                .joinedload(Card.sentence)
+                .joinedload(Sentence.word)
+            )
+            .filter(ReviewEvent.user_id == user_uuid)
+            .order_by(ReviewEvent.created_at.desc())
+            .limit(responses)
+            .all()
+        )
 
         # Build recent responses data
         recent_responses = []
         for event in recent_events:
             recent_responses.append({
                 "card_id": str(event.card_id),
-                "word": "word_placeholder",  # Would need to join with Card/Word
+                "word": event.card.sentence.word.text,
                 "was_correct": event.was_correct,
                 "response_time_ms": event.response_time_ms,
                 "quality": event.quality,

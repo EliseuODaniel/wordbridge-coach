@@ -97,11 +97,12 @@ com `331 passed`, `frontend_tooling.sh check`, configuração Compose padrão e 
 perfis, runtime recriado e `user-profile.spec.ts` integral (`10 passed`). A
 validação integrada mais recente está registrada no início deste documento.
 
-O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
+O hardening pós-Fase 11 também fechou os riscos residuais encontrados na auditoria técnica: sessões cancelam requests, timers e áudio obsoletos; o backend é fonte de verdade da correção; o Chat Coach isola eventos por conversa e confirma persistência antes de limpar o editor; e gráficos limitam escalas e valores não finitos. Insights passam a atualizar após cada tentativa e o histórico recente identifica a palavra real. Endpoints com SQLAlchemy síncrono rodam fora do event loop, e o Chat libera a conexão PostgreSQL antes de aguardar a LLM; o estresse descartável validou 4.000 leituras e 20 WebSockets simultâneos sem erros. O stack sem credencial continua em `mock`; o provider real recomendado é OpenCode Muse Spark 1.2 Contributor Free, opt-in e sem GPU. O seletor de modelo agora é funcional no OpenCode: Muse atende conversa e todas as análises laterais, enquanto Ox Alpha Free aparece apenas como alternativa rápida de conversa. Salvar a preferência reconecta o WebSocket atual. O payload remoto permanece textual, sem ferramentas ou arquivos; `llama.cpp` continua no perfil `ai` como alternativa local legada.
 
 O áudio local permanece privado e baseado em Piper, agora na API Python em processo:
-a voz ativa é reutilizada, o número de vozes e threads é limitado, o cache é versionado
-e escrito de forma atômica e os headers distinguem corretamente `MISS` de `HIT`. Kokoro
+a voz ativa é reutilizada, o número de vozes e threads é limitado, o cache é versionado,
+escrito de forma atômica e coalesce pedidos simultâneos da mesma frase; os headers
+distinguem corretamente `MISS` de `HIT`. Kokoro
 82M foi exercitado com o pacote oficial em CPU, mas não substituiu Piper porque elevou
 fortemente memória e latência no corpus curto multilíngue.
 
@@ -140,6 +141,13 @@ modelo verificado de ~148 MB é montado. A API limita cada gravação a 8 MiB/30
 processa uma por vez e não persiste áudio nem transcrição. No hardware local, o ASR
 ocupou ~186 MiB em repouso. Uma prova real Piper → WAV → API → whisper.cpp reconheceu
 corretamente as 8 palavras de “I take the bus to work every morning.”
+
+O estresse integrado de 2026-08-28 validou todos os quatro módulos em runtime
+descartável. Prática/Escuta concluíram 480 operações, o áudio entregou 532 WAVs,
+Fala concluiu 8 avaliações reais e Conversa fechou 12 WebSockets concorrentes sem
+erro. Um teste adicional com 20 avaliações de fala revelou e corrigiu retenção de
+conexões PostgreSQL durante a espera serial do Whisper: depois da correção foram
+20/20 respostas em 18,61 s, com `/health` em p95 10,96 ms e zero falhas.
 
 A validação dessa fatia passou em `npm run check`, 8 testes backend focais e 2
 cenários Chromium novos (laboratório e ditado revisável). A conversão WebM real,

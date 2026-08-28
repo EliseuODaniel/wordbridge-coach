@@ -2882,3 +2882,44 @@ excluir o perfil, e corrupção do catálogo padrão falha cedo no seed.
 - [Docker Compose — application model e project name](https://docs.docker.com/compose/intro/compose-application-model/)
 - [Docker Compose — volumes](https://docs.docker.com/reference/compose-file/volumes/)
 - [OWASP WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)
+
+## 2026-08-28 - Liberar conexões síncronas antes de esperas assíncronas
+
+Status: aceito
+
+### Contexto
+
+Um estresse com 40 leituras concorrentes de insights bloqueou inclusive `/health`.
+As rotas eram `async`, mas executavam SQLAlchemy síncrono; quando o pool esgotava,
+a espera bloqueava o event loop que precisava concluir as demais requisições. O
+mesmo padrão apareceu ao criar perfis/conversas em paralelo. WebSockets também
+podiam conservar uma transação de leitura enquanto aguardavam a LLM. Na Fala,
+requisições concorrentes conservavam conexões enquanto esperavam a fila serial do
+Whisper; acima do pool, isso bloqueava inclusive `/health`.
+
+### Decisão
+
+- declarar como síncronos os endpoints HTTP de insights, usuários, cartões e REST do Chat
+  que fazem somente trabalho SQLAlchemy síncrono
+- manter o WebSocket assíncrono, mas usar commits curtos de leitura com
+  `expire_on_commit=false` e liberar a conexão antes de cada espera de provider
+- aplicar a mesma fronteira transacional na Fala: validar a identidade do exercício,
+  concluir a leitura e só então aguardar o Whisper
+- tornar a criação preguiçosa do vínculo frase/competência idempotente com
+  `ON CONFLICT DO NOTHING`, evitando que seleções paralelas convertam a colisão
+  esperada da restrição única em HTTP 500
+- manter carga determinística no mock e limitar a prova Muse a um único turno
+- tornar o runner responsável por remover também fixtures de execuções interrompidas
+
+### Evidência e impacto
+
+As duas repetições finais entregaram 4.000/4.000 respostas de insights a
+332,39–347,37 req/s e 20/20 WebSockets completos, sem erros ou conexões ativas
+residuais. Cada turno comprovou também o snapshot do texto efetivamente enviado.
+O endpoint de limite recusou o evento 181. A prova Muse confirmou feedback
+estruturado, resposta e análise final; sua latência total de 68,3 s reforça que
+nenhuma conexão de banco deve permanecer ocupada durante a inferência. Na
+saturação local de Fala, o cenário que antes travava com 20 requisições passou a
+concluir 20/20 em 18,61 s, enquanto `/health` manteve p95 10,96 ms e zero falhas.
+Depois do upsert do vínculo pedagógico, uma execução limpa concluiu também 240/240
+operações de Prática e 240/240 de Escuta sem resposta 5xx.

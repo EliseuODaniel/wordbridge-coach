@@ -11,6 +11,11 @@ from typing import Awaitable, Callable
 from fastapi import WebSocket, WebSocketDisconnect
 
 from app.core.time import utc_now
+from app.services.db_session_service import (
+    complete_read_transaction,
+    configure_long_lived_session,
+    rollback_transaction,
+)
 
 
 @dataclass
@@ -66,6 +71,9 @@ async def run_chat_websocket_session(
     """Run the full websocket lifecycle for a chat conversation."""
     await websocket.accept()
     db = deps.session_factory()
+    # WebSocket sessions are long-lived. Keep loaded scalar state usable across
+    # commits so read transactions can release their pool connection promptly.
+    configure_long_lived_session(db)
     runtime = None
     draft_task: asyncio.Task[None] | None = None
     recent_event_times: deque[int] = deque()
@@ -108,7 +116,9 @@ async def run_chat_websocket_session(
     try:
         try:
             runtime = deps.build_runtime(db, conversation_id)
+            complete_read_transaction(db)
         except Exception as error:
+            rollback_transaction(db)
             deps.logger.error("[LLM_PROFILES] Failed to load preferences: %s", error)
             await deps.send_error(
                 websocket,

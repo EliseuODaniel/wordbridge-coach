@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import tempfile
 import unittest
 import wave
@@ -74,6 +75,20 @@ class TTSServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.load_calls["en"], 1)
         self.assertEqual(self.synthesis_calls["en"], 1)
         self.assertEqual(first.data[:4], b"RIFF")
+
+    async def test_coalesces_concurrent_requests_for_the_same_uncached_phrase(self) -> None:
+        results = await asyncio.gather(*(
+            self.service.generate_audio("The same phrase.", "en", "sentence")
+            for _ in range(20)
+        ))
+
+        self.assertTrue(all(result is not None for result in results))
+        completed = [result for result in results if result is not None]
+        self.assertEqual(sum(not result.cache_hit for result in completed), 1)
+        self.assertEqual(sum(result.cache_hit for result in completed), 19)
+        self.assertEqual(self.load_calls["en"], 1)
+        self.assertEqual(self.synthesis_calls["en"], 1)
+        self.assertEqual(len({result.data for result in completed}), 1)
 
     async def test_evicts_least_recently_used_voice(self) -> None:
         await self.service.generate_audio("First English phrase", "en", "sentence")

@@ -15,6 +15,40 @@ from app.llm.mock_provider import MockLLMProvider
 
 
 @pytest.mark.asyncio
+async def test_mock_feedback_detects_lowercase_first_person_pronoun():
+    provider = MockLLMProvider()
+
+    result = await provider.micro_eval(
+        context="",
+        lesson_frame={"topic": "daily life"},
+        draft="i work from home every day.",
+        student_profile={"feedback_language_code": "pt"},
+    )
+
+    assert any(
+        issue["category"] == "grammar" and issue["suggestions"] == ["I"]
+        for issue in result["top_issues"]
+    )
+
+
+@pytest.mark.asyncio
+async def test_mock_feedback_does_not_flag_correctly_capitalized_pronoun():
+    provider = MockLLMProvider()
+
+    result = await provider.micro_eval(
+        context="",
+        lesson_frame={"topic": "daily life"},
+        draft="I work from home every day.",
+        student_profile={"feedback_language_code": "pt"},
+    )
+
+    assert not any(
+        issue["suggestions"] == ["I"]
+        for issue in result["top_issues"]
+    )
+
+
+@pytest.mark.asyncio
 async def test_mock_provider_variety():
     """Test that MockLLMProvider generates varied, contextual responses."""
     provider = MockLLMProvider()

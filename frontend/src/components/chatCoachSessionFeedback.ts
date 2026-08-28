@@ -1,6 +1,7 @@
 import type { DraftFeedbackEvent, DraftIssue } from '../services/apiChat';
 
 export interface ChatFeedbackState {
+  draft: string;
   barScore: number;
   issues: DraftIssue[];
   ghostSuggestion: string | null;
@@ -19,6 +20,7 @@ export interface ChatFeedbackSnapshot {
 }
 
 export const initialChatFeedbackState: ChatFeedbackState = {
+  draft: '',
   barScore: 100,
   issues: [],
   ghostSuggestion: null,
@@ -33,6 +35,7 @@ export const initialChatFeedbackState: ChatFeedbackState = {
 
 export const buildChatFeedbackState = (event: DraftFeedbackEvent): ChatFeedbackState => {
   return {
+    draft: event.draft,
     barScore: event.bar_score_raw,
     issues: event.issues,
     ghostSuggestion: event.ghost_suggestion,

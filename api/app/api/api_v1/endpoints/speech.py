@@ -22,6 +22,10 @@ from app.services.card_response_service import resolve_request_user_id
 from app.services.card_submission_service import get_validated_card_or_404, resolve_presented_card
 from app.services.chat_profile_service import load_cross_mode_learning_context
 from app.services.competency_service import record_speech_observation
+from app.services.db_session_service import (
+    complete_read_transaction,
+    configure_long_lived_session,
+)
 from app.services.vocabulary_progression import VocabularyProgressionService
 
 
@@ -142,6 +146,7 @@ async def assess_speech(
                 detail="user_id, card_id e sentence_id devem ser enviados juntos.",
             )
         if supplied_identity:
+            configure_long_lived_session(db)
             resolved_user_id = resolve_request_user_id(db, user_id)
             scheduler_card = get_validated_card_or_404(db, card_id)
             presented_card = resolve_presented_card(db, scheduler_card, sentence_id)
@@ -155,6 +160,7 @@ async def assess_speech(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="A frase esperada não corresponde ao exercício selecionado.",
                 )
+            complete_read_transaction(db)
 
         assessment = await speech_service.assess(
             audio_bytes=audio_bytes,

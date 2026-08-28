@@ -126,11 +126,12 @@ Topologia operacional padrão:
 - stack com IA externa: `CHAT_LLM_PROVIDER=opencode CHAT_LLM_NETWORK_ENABLED=true ... docker compose up -d --build db api frontend`
 - stack com IA local legada: `docker compose --profile ai up -d --build`
 - o Chat Coach funciona com provider `mock` no stack padrão; OpenCode não exige perfil Compose; respostas por `llama.cpp` dependem do perfil `ai`; síntese depende de `audio` e transcrição depende de `speech`
-- o perfil `audio` usa uma imagem TTS dedicada e sob demanda; modelos Piper ficam no volume `tts_models`, devem ser baixados separadamente na primeira execução e fazem parte do health de prontidão; o modelo do idioma ativo é reutilizado em processo e vozes inativas são liberadas conforme `TTS_MAX_LOADED_VOICES`
+- o perfil `audio` usa uma imagem TTS dedicada e sob demanda; modelos Piper ficam no volume `tts_models`, devem ser baixados separadamente na primeira execução e fazem parte do health de prontidão; o modelo do idioma ativo é reutilizado em processo, vozes inativas são liberadas conforme `TTS_MAX_LOADED_VOICES` e misses simultâneos da mesma frase são coalescidos em uma única síntese
 
 ## Fronteiras operacionais atuais
 
 - a API usa configuração de engine dependente do backend: `StaticPool` fica restrito a SQLite em memória; PostgreSQL usa pool padrão com `pool_pre_ping`
+- endpoints HTTP que usam somente a sessão SQLAlchemy síncrona são funções síncronas e rodam no thread pool do FastAPI; isso impede espera de pool dentro do event loop. Fluxos necessariamente assíncronos concluem transações de leitura antes de aguardar providers: o Chat libera a conexão antes das LLMs e a Fala antes da fila do Whisper
 - a API usa `lifespan` do FastAPI para checks leves de startup e logs de ciclo de vida
 - configuração local é documentada em `.env.example`; `.env` real fica fora do Git, e ambientes `staging`/`production` devem rodar com `DEBUG=false`, `STRICT_CONFIG=true` e segredo real em `SECRET_KEY`
 - backup/restore local do banco usa `pg_dump`/`pg_restore` pelo container `db`; dumps ficam em `backups/` e não fazem parte do repositório

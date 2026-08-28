@@ -7,6 +7,7 @@ import { strings } from '../content/strings';
 
 interface UseLingvistSessionResult {
   autoAdvanceProgress: number;
+  insightsRefreshTrigger: number;
   attempts: number;
   audioError: string | null;
   currentCard: PracticeCardResponse | null;
@@ -46,6 +47,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
   const [isRoundComplete, setIsRoundComplete] = useState(false);
   const [isAutoAdvancePaused, setIsAutoAdvancePaused] = useState(false);
   const [autoAdvanceProgress, setAutoAdvanceProgress] = useState(1);
+  const [insightsRefreshTrigger, setInsightsRefreshTrigger] = useState(0);
   const [audioError, setAudioError] = useState<string | null>(null);
   const autoAdvanceRemainingMsRef = useRef(AUTO_ADVANCE_DELAY_MS);
   const requestEpochRef = useRef(0);
@@ -251,6 +253,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
       }
 
       setFeedback(response);
+      setInsightsRefreshTrigger((current) => current + 1);
       const newAttemptCount = attempts + 1;
       setAttempts(newAttemptCount);
 
@@ -331,6 +334,7 @@ export const useLingvistSession = (userId?: string): UseLingvistSessionResult =>
 
   return {
     autoAdvanceProgress,
+    insightsRefreshTrigger,
     attempts,
     audioError,
     currentCard,

@@ -204,30 +204,37 @@ class TTSService:
             return AudioResult(cache_path.read_bytes(), cache_hit=True)
 
         try:
-            audio_data = await asyncio.to_thread(
-                self._synthesize_audio,
+            return await asyncio.to_thread(
+                self._get_or_synthesize_audio,
                 normalized_text,
                 language,
+                cache_path,
             )
-            self._write_cache_atomically(cache_path, audio_data)
-            return AudioResult(audio_data, cache_hit=False)
         except Exception:
             logger.exception("Piper synthesis failed for language %s", language)
             return None
 
-    def _synthesize_audio(self, text: str, language: str) -> bytes:
-        """Run Piper outside the event loop and serialize access to inference state."""
+    def _get_or_synthesize_audio(
+        self,
+        text: str,
+        language: str,
+        cache_path: Path,
+    ) -> AudioResult:
+        """Coalesce concurrent cache misses while serializing Piper inference."""
         with self._engine_lock:
+            if cache_path.is_file():
+                return AudioResult(cache_path.read_bytes(), cache_hit=True)
+
             voice = self._get_loaded_voice(language)
             output = io.BytesIO()
             with wave.open(output, "wb") as wav_file:
                 voice.synthesize_wav(text, wav_file)
             audio_data = output.getvalue()
             self._release_native_memory()
-
-        if len(audio_data) <= 44:
-            raise RuntimeError("Piper returned an empty WAV")
-        return audio_data
+            if len(audio_data) <= 44:
+                raise RuntimeError("Piper returned an empty WAV")
+            self._write_cache_atomically(cache_path, audio_data)
+            return AudioResult(audio_data, cache_hit=False)
 
     @staticmethod
     def _write_cache_atomically(cache_path: Path, audio_data: bytes) -> None:

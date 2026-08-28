@@ -34,6 +34,7 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
     errorMessage,
     feedback,
     hintLevel,
+    insightsRefreshTrigger,
     isPlayingAudio,
     isRoundComplete,
     isInputLocked,
@@ -245,7 +246,12 @@ const LingvistSession: React.FC<LingvistSessionProps> = ({ userId, onExit, onMod
                 )}
 
                 <div data-testid="insights-container">
-                  <InsightsSection userId={userId!} cardId={currentCard.card_id} wordId={currentCard.word_id} />
+                  <InsightsSection
+                    userId={userId!}
+                    cardId={currentCard.card_id}
+                    wordId={currentCard.word_id}
+                    refreshTrigger={insightsRefreshTrigger}
+                  />
                 </div>
               </section>
 

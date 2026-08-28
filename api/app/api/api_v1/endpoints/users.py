@@ -87,7 +87,7 @@ def _serialize_user_response(user: User) -> dict:
 
 
 @router.get("/", response_model=List[UserResponse])
-async def list_users(db: Session = Depends(get_db)):
+def list_users(db: Session = Depends(get_db)):
     """
     List all users
     """
@@ -108,7 +108,7 @@ def list_user_summaries(db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=UserResponse)
-async def create_user(
+def create_user(
     user_data: CreateUserRequest,
     db: Session = Depends(get_db)
 ):
@@ -240,7 +240,7 @@ def initialize_user_card_states(db: Session, user_id: str, target_language_id: s
 
 
 @router.get("/{user_id}", response_model=UserResponse)
-async def get_user(
+def get_user(
     user_id: str,
     db: Session = Depends(get_db)
 ):
@@ -288,7 +288,7 @@ def export_user_data(
 
 
 @router.patch("/{user_id}", response_model=UserResponse)
-async def update_user(
+def update_user(
     user_id: str,
     user_data: UpdateUserRequest,
     db: Session = Depends(get_db)
@@ -432,7 +432,7 @@ async def update_user(
 
 
 @router.delete("/{user_id}")
-async def delete_user(
+def delete_user(
     user_id: str,
     db: Session = Depends(get_db)
 ):

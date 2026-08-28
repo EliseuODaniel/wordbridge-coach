@@ -201,7 +201,7 @@ _chat_handler_deps = build_chat_handler_deps(
 # ============================================================================
 
 @router.post("/conversations", response_model=ChatConversationResponse)
-async def create_conversation(
+def create_conversation(
     conversation_data: ChatConversationCreate,
     db: Session = Depends(get_db)
 ):
@@ -224,7 +224,7 @@ async def create_conversation(
 
 
 @router.get("/conversations")
-async def list_conversations(
+def list_conversations(
     user_id: str,
     db: Session = Depends(get_db)
 ):
@@ -244,7 +244,7 @@ async def list_conversations(
 
 
 @router.get("/conversations/{conversation_id}/messages")
-async def get_conversation_messages(
+def get_conversation_messages(
     conversation_id: str,
     limit: int = 100,
     offset: int = 0,
@@ -270,7 +270,7 @@ async def get_conversation_messages(
 
 
 @router.delete("/conversations/{conversation_id}")
-async def delete_conversation(
+def delete_conversation(
     conversation_id: str,
     db: Session = Depends(get_db)
 ):

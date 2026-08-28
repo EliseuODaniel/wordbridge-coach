@@ -16,9 +16,73 @@ O fluxo seguro de banco vazio é `db → alembic one-shot → api → seed → f
 Não execute `npm run test:ci` contra `localhost:3007` quando quiser isolamento do
 banco pessoal; esse comando continua sendo apenas o runner Playwright de baixo nível.
 
+## Insights e feedback do Chat
+
+O contrato funcional forte cria perfis descartáveis e comprova que uma tentativa
+na Prática atualiza frequência, desempenho recente, temas e progresso diário; no
+Chat ele cobre o rascunho mais recente, as cinco dimensões, a resposta e a análise
+do professor:
+
+```bash
+CHAT_LLM_PROVIDER=mock CHAT_LLM_NETWORK_ENABLED=false \
+WORDBRIDGE_OPENCODE_API_KEY_FILE=/dev/null \
+./scripts/e2e_local.sh -- tests/learning-feedback-contracts.spec.ts --workers=1
+```
+
+O estresse também deve usar um projeto Compose descartável. Com a API exposta em
+`18002`, o comando padrão produz 40 tentativas, 4.000 leituras com concorrência
+40, 20 WebSockets simultâneos e verifica o limite de 180 eventos/minuto:
+
+```bash
+api/.venv/bin/python scripts/stress_learning_feedback.py
+api/.venv/bin/python scripts/stress_learning_feedback.py --cleanup-only
+```
+
+Baseline de 2026-08-28 no provider `mock`, nas duas repetições finais: 4.000/4.000
+HTTP 200 em ambas, 332,39–347,37 req/s e p95 163,99–172,27 ms; 20/20 turnos
+WebSocket completos em ambas, p95 2.239,22–2.248,30 ms, snapshot do texto enviado,
+zero sockets ativos ao final e `RATE_LIMITED` no evento 181. Depois de aquecer o
+thread pool, a API permaneceu em 154,0–154,3 MiB entre as duas rodadas e o
+PostgreSQL terminou em 65,9 MiB. Esses números descrevem esta máquina e servem
+para detectar regressões grosseiras, não como SLA portátil.
+
+O Muse/OpenCode não recebe estresse. Uma prova opt-in com um rascunho e um turno
+confirmou acesso HTTP 200, contrato estruturado, snapshot do texto enviado e o
+fluxo completo em 68,3 s; o chat stream remoto consumiu 14,1 s e as duas avaliações
+estruturadas observadas levaram em média 34,1 s, com máximo de 49,2 s. CI e carga
+continuam no mock.
+
+## Carga integrada dos quatro módulos
+
+O runner seguro prepara um Compose descartável, reutiliza o volume de modelos
+Piper somente para leitura e remove banco, perfis, cache, containers e redes ao
+terminar. Ele cobre Prática, Escuta, TTS, Fala com Whisper real e Conversa em
+`mock`; nunca aponta para `8000/3007`:
+
+```bash
+./scripts/stress_all_modules_local.sh
+```
+
+Para saturar especificamente a fila de Fala acima do pool padrão de conexões:
+
+```bash
+./scripts/stress_all_modules_local.sh \
+  --study-users 1 --study-attempts 1 \
+  --tts-unique-requests 1 --tts-hot-requests 1 --tts-concurrency 2 \
+  --speech-requests 20 --chat-connections 1 --draft-updates 1
+```
+
+Baseline de 2026-08-28 nesta máquina: 480/480 operações de Prática/Escuta,
+532/532 WAVs válidos, 8/8 avaliações Whisper e 12/12 WebSockets completos, sem
+falha de heartbeat. A coalescência de cache entregou `1 MISS + 19 HIT` para uma
+rajada da mesma frase, contra 20 sínteses antes da correção. Na saturação de Fala,
+20/20 avaliações terminaram em 18,61 s; `/health` permaneceu em p95 10,96 ms e
+máximo 36,49 ms. Antes de liberar a transação de leitura pré-ASR, a mesma carga
+esgotava o pool e deixava `/health` sem resposta.
+
 ## Baseline integrado de 2026-08-28
 
-- backend completo: `367 passed`
+- backend completo: `373 passed`
 - frontend: `13` testes Vitest em `7` arquivos, lint, typecheck e build Vite aprovados
 - supply chain: `npm audit` com `0 vulnerabilities` no frontend e no Playwright
 - Compose padrão e perfis `audio`, `speech` e `ai`: configuração válida
@@ -209,7 +273,7 @@ O downgrade da migration `20260814000100` é reversível. Um downgrade completo 
 
 ## Regressão de latência do Chat Coach
 
-O fluxo WebSocket deve emitir `user_message_accepted` logo depois de persistir a mensagem e antes do primeiro `assistant_stream_token`; o evento carrega o mesmo `client_message_id` enviado pelo frontend. No modo OpenCode, atualizações do rascunho usam o Spark após 600 ms de inatividade. O cliente permite só uma avaliação em voo, retém apenas o rascunho mais recente e o autocomplete reutiliza o `draft_feedback` cacheado. Uma submissão cancela feedback de rascunho em voo e deve progredir sem esperar essa inferência. A suíte focal é:
+O fluxo WebSocket deve emitir `user_message_accepted` logo depois de persistir a mensagem e antes do primeiro `assistant_stream_token`; o evento carrega o mesmo `client_message_id` enviado pelo frontend. No modo OpenCode, atualizações do rascunho usam o Spark após 600 ms de inatividade. O cliente permite só uma avaliação em voo, retém apenas o rascunho mais recente e o autocomplete reutiliza o `draft_feedback` cacheado. Uma submissão cancela feedback de rascunho em voo e deve progredir sem esperar essa inferência; em paralelo ao streaming, o backend calcula e emite um snapshot do texto efetivamente enviado, inclusive quando o aluno envia antes dos 600 ms. A suíte focal é:
 
 ```bash
 cd api

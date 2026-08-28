@@ -158,7 +158,7 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
             })
 
             events = []
-            while len(events) < 5:
+            while len(events) < 6:
                 event = websocket.receive_json()
                 events.append(event)
                 if event["type"] == "teacher_analysis":
@@ -169,12 +169,14 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
             "assistant_stream_token",
             "assistant_stream_token",
             "assistant_done",
+            "draft_feedback",
             "teacher_analysis",
         ]
 
         assert events[0]["client_message_id"] == "integration-message-1"
         assistant_done = events[3]
-        teacher_analysis = events[4]
+        frozen_feedback = events[4]
+        teacher_analysis = events[5]
 
         assert events[1]["token"] == (
             "School days are shaped by routines, people, and small surprises. What happened next?"
@@ -182,6 +184,9 @@ def test_chat_websocket_user_message_flow(db_session, monkeypatch):
         assert assistant_done["full_content"] == (
             "School days are shaped by routines, people, and small surprises. What happened next?"
         )
+        assert frozen_feedback["draft"] == "I go to school yesterday"
+        assert frozen_feedback["rewrite"] == "I went to school yesterday"
+        assert frozen_feedback["issues"][0]["title"] == "Verb tense"
         assert teacher_analysis["analysis"]["rewrite"] == "I went to school yesterday."
         assert teacher_analysis["student_profile"]["feedback_language"] == "Portuguese"
         assert teacher_analysis["student_profile"]["pedagogical_metrics"]["recommended_pace"] in {

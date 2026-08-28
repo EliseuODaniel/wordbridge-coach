@@ -21,6 +21,7 @@ interface ChatCoachSessionProps {
 
 const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onModeChange }) => {
   const {
+    analysisDraftText,
     barScore,
     closeSettings,
     currentAssistantResponse,
@@ -82,7 +83,7 @@ const ChatCoachSession: React.FC<ChatCoachSessionProps> = ({ userId, onExit, onM
 
   const renderAnalysis = () => (
     <AnalysisPanel
-      draftText={draftText}
+      draftText={analysisDraftText}
       issues={issues}
       micro_tip={microTip}
       self_check_prompt={selfCheckPrompt}

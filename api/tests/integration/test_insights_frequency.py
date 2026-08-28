@@ -223,6 +223,36 @@ class TestInsightsFrequency:
         # The exact structure depends on the implementation
         assert isinstance(data, (list, dict))
 
+    def test_user_recent_performance_returns_the_real_target_word(
+        self, client: TestClient, test_user, sample_cards, db_session
+    ):
+        """Recent insight rows must identify the practiced word, never a placeholder."""
+        from app.models import ReviewEvent
+
+        card = sample_cards["en_book"]
+        db_session.add(ReviewEvent(
+            user_id=test_user.id,
+            card_id=card.id,
+            sentence_id=card.sentence_id,
+            quality=5,
+            response_time_ms=850,
+            user_answer="book",
+            correct_answer="book",
+            was_correct=True,
+            hints_used=0,
+            attempts=1,
+            mode="lingvist",
+            task_type="cloze_completion",
+        ))
+        db_session.commit()
+
+        response = client.get(f"/api/v1/insights/user/{test_user.id}/recent")
+
+        assert response.status_code == 200
+        item = response.json()["recent_responses"][0]
+        assert item["card_id"] == str(card.id)
+        assert item["word"] == "book"
+
     def test_word_themes_endpoint_returns_themes(
         self, client: TestClient, sample_words, sample_themes, db_session
     ):

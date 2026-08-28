@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 import math
 
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.orm import Session
 
 from app.core.time import utc_now
@@ -119,14 +120,14 @@ def resolve_card_skill(db: Session, card) -> LearningSkill | None:
     if definition is None:
         return None
     skill = ensure_skill(db, definition)
-    db.add(SentenceSkill(
+    statement = postgresql_insert(SentenceSkill).values(
         sentence_id=sentence.id,
         skill_id=skill.id,
         role="primary",
         weight=1.0,
         mapping_source="explicit_metadata" if explicit_codes else "catalog_heuristic_v1",
-    ))
-    db.flush()
+    ).on_conflict_do_nothing(constraint="uq_sentence_skill")
+    db.execute(statement)
     return skill
 
 

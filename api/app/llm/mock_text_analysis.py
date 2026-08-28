@@ -1,5 +1,8 @@
 """Text-analysis helpers for the mock LLM provider."""
 
+import re
+
+
 STOPWORDS = {
     "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
     "to", "of", "in", "on", "at", "by", "for", "with", "about", "as",
@@ -123,31 +126,17 @@ def _analyze_text(text: str, lesson_frame: dict) -> dict:
             })
 
     # 2.2c. Lowercase "i" (standalone, not part of another word)
-    # Check for " i " (surrounded by spaces) or at start/end of sentence
-    words = text_lower.split()
-    for i, word in enumerate(words):
-        if word == "i" and word not in STOPWORDS:
-            # This is a standalone lowercase "i"
-            # Find its position in original text
-            idx = text_lower.find(" i ")
-            if idx == -1:
-                # Check at start
-                if text_lower.startswith("i "):
-                    idx = 0
-                # Check at end
-                elif text_lower.endswith(" i"):
-                    idx = text_lower.rfind(" i")
-
-            if idx >= 0:
-                detected_errors.append({
-                    "type": "capitalization",
-                    "category": "grammar",
-                    "original": "i",
-                    "correction": "I",
-                    "span": {"start": idx, "end": idx + 1},
-                    "explanation": "The pronoun 'I' must always be capitalized."
-                })
-                break  # Only report first occurrence
+    # Inspect the original text: normalizing to lowercase would flag a correct "I".
+    lowercase_i = re.search(r"\bi\b", text_original)
+    if lowercase_i:
+        detected_errors.append({
+            "type": "capitalization",
+            "category": "grammar",
+            "original": "i",
+            "correction": "I",
+            "span": {"start": lowercase_i.start(), "end": lowercase_i.end()},
+            "explanation": "The pronoun 'I' must always be capitalized."
+        })
 
     # 2.3. Subject-verb agreement: "I lets" → "I let"
     if " i lets " in text_lower or text_lower.startswith("i lets "):
@@ -215,7 +204,6 @@ def _analyze_text(text: str, lesson_frame: dict) -> dict:
             wrong = error["original"]
             correct = error["correction"]
             # Replace whole-word matches only (case-insensitive)
-            import re
             pattern = r'\b' + re.escape(wrong) + r'\b'
             rewrite = re.sub(pattern, correct, rewrite, flags=re.IGNORECASE)
         elif error["type"] == "capitalization":

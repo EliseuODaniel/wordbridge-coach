@@ -70,6 +70,41 @@ def test_build_draft_feedback_generates_micro_tip_when_no_issues():
     assert payload["topic"] == "travel"
 
 
+def test_build_draft_feedback_composes_issue_replacements_into_full_sentence():
+    payload = build_draft_feedback(
+        conversation_id="conv-1",
+        eval_result={
+            "spelling_score": 100,
+            "grammar_score": 70,
+            "syntax_score": 90,
+            "lesson_alignment_score": 90,
+            "naturalness_score": 80,
+            "top_issues": [
+                {
+                    "category": "grammar",
+                    "title": "Capitalization",
+                    "explanation": "Capitalize I.",
+                    "highlight_spans": [{"start": 0, "end": 1}],
+                    "suggestions": ["I"],
+                },
+                {
+                    "category": "grammar",
+                    "title": "Verb tense",
+                    "explanation": "Use past tense.",
+                    "highlight_spans": [{"start": 2, "end": 4}],
+                    "suggestions": ["went"],
+                },
+            ],
+            "suggested_next_words": [],
+        },
+        now_ms=100,
+        draft="i go home yesterday.",
+        lesson_frame={"topic": "daily life"},
+    )
+
+    assert payload["rewrite"] == "I went home yesterday."
+
+
 def test_evaluate_draft_feedback_combines_muse_dimensions_with_language_tool(monkeypatch):
     conversation = SimpleNamespace(
         id="conv-1",

@@ -30,21 +30,25 @@ export const strings = {
     practice: {
       label: 'Prática contextual',
       shortLabel: 'Prática',
+      summary: 'Vocabulário em contexto',
       description: 'Recupere palavras no contexto com repetição espaçada e ajuda adaptativa.',
     },
     listening: {
       label: 'Laboratório de escuta',
       shortLabel: 'Escuta',
+      summary: 'Compreensão pelo áudio',
       description: 'Reconheça palavras em frases reais sem depender primeiro do texto escrito.',
     },
     chat: {
       label: 'Chat Coach',
       shortLabel: 'Conversa',
+      summary: 'Tutor em tempo real',
       description: 'Pratique produção livre com orientação em tempo real.',
     },
     speaking: {
       label: 'Laboratório de fala',
       shortLabel: 'Fala',
+      summary: 'Pronúncia e ritmo',
       description: 'Escute, grave e compare sua fala com transcrição privada no seu computador.',
     },
   } as const,
@@ -264,7 +268,7 @@ export const strings = {
   },
   profile: {
     heroTitle: 'Escolha como praticar.',
-    heroDescription: 'Prática, fala e conversa no seu ritmo.',
+    heroDescription: 'Prática, escuta, fala e conversa no seu ritmo.',
     chooseMode: 'Modo de estudo',
     localBadge: 'Local por padrão',
     chooseTitle: 'Escolha seu perfil',

@@ -1,11 +1,18 @@
 from types import SimpleNamespace
 
 from app.pedagogy.catalog import infer_primary_skill
-from app.models import LearningSkill, PedagogicalObservation, SkillPrerequisite, UserLexicalState
+from app.models import (
+    LearningSkill,
+    PedagogicalObservation,
+    SentenceSkill,
+    SkillPrerequisite,
+    UserLexicalState,
+)
 from app.schemas.card import AnswerRequest
 from app.services.competency_service import (
     ensure_catalog,
     record_card_observation,
+    resolve_card_skill,
     scaffold_level,
     update_lexical_state,
     update_skill_state,
@@ -39,6 +46,22 @@ def test_catalog_builds_hierarchy_and_prerequisite_graph_idempotently(db_session
         by_code["en.interaction.questions"].id,
     ) in prerequisites
     assert len(prerequisites) == db_session.query(SkillPrerequisite).count()
+
+
+def test_sentence_skill_mapping_is_idempotent(db_session, sample_cards):
+    card = sample_cards["en_book"]
+
+    first = resolve_card_skill(db_session, card)
+    second = resolve_card_skill(db_session, card)
+    db_session.flush()
+
+    assert first is not None
+    assert second is not None
+    assert first.id == second.id
+    assert db_session.query(SentenceSkill).filter(
+        SentenceSkill.sentence_id == card.sentence_id,
+        SentenceSkill.skill_id == first.id,
+    ).count() == 1
 
 
 def test_update_skill_state_discounts_supported_success():

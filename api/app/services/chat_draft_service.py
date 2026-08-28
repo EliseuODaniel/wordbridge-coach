@@ -7,6 +7,7 @@ from fastapi import WebSocket
 from sqlalchemy.orm import Session
 
 from app.models import ChatConversation
+from app.services.db_session_service import complete_read_transaction, rollback_transaction
 
 
 @dataclass
@@ -50,6 +51,21 @@ def _draft_context(
     return "\n\n".join(sections)
 
 
+def _build_context_and_release_connection(
+    conversation: ChatConversation,
+    db: Session,
+    build_context: Callable[..., list[dict]] | None,
+) -> str:
+    """Finish the short read transaction before awaiting an LLM provider."""
+    try:
+        context = _draft_context(conversation, db, build_context)
+        complete_read_transaction(db)
+        return context
+    except Exception:
+        rollback_transaction(db)
+        raise
+
+
 def should_run_micro_eval(
     last_draft_text: str,
     draft_text: str,
@@ -88,11 +104,12 @@ async def process_draft_update(
 
     if should_run:
         state.micro_eval_timestamps[conversation_id] = now_ms
+        context = _build_context_and_release_connection(conversation, db, helpers.build_context)
         feedback = await helpers.evaluate_draft_feedback(
             conversation=conversation,
             draft_text=draft_text,
             now_ms=now_ms,
-            context=_draft_context(conversation, db, helpers.build_context),
+            context=context,
             include_grammar_check=True,
         )
         helpers.cache_draft_feedback(conversation_id, draft_text, feedback)
@@ -116,7 +133,7 @@ async def process_request_autocomplete(
 ) -> None:
     """Add a Muse suggestion to cached feedback without reevaluating the same draft."""
     draft_text = data.get("draft_text", "")
-    context = _draft_context(conversation, db, helpers.build_context)
+    context = _build_context_and_release_connection(conversation, db, helpers.build_context)
     conversation_id = str(conversation.id)
     cached_feedback = state.feedback_cache.get(conversation_id)
     if (

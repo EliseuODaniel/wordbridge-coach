@@ -71,26 +71,26 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
     <main className="app-frame" onKeyDown={handleKeyDown}>
       <div className="page-grid pointer-events-none fixed inset-0" aria-hidden="true" />
       <div
-        className="adaptive-frame relative grid min-h-[100dvh] items-start gap-8 py-6 lg:grid-cols-[0.78fr_1.22fr] lg:items-center lg:gap-12 min-[1800px]:gap-16"
+        className="adaptive-frame relative grid min-h-[100dvh] items-start gap-6 py-4 sm:gap-8 sm:py-6 lg:grid-cols-[0.78fr_1.22fr] lg:items-center lg:gap-12 min-[1800px]:gap-16"
         data-testid="profile-selection-layout"
       >
-        <section className="pt-2 lg:sticky lg:top-6 lg:py-6">
+        <section className="pt-1 lg:sticky lg:top-4 lg:py-4 min-[1800px]:py-6">
           <AppBrand compact />
-          <h1 className="mt-8 max-w-xl font-display text-4xl font-semibold leading-[1.04] tracking-[-0.045em] text-white lg:text-5xl min-[1800px]:text-6xl">
+          <h1 className="mt-5 max-w-xl font-display text-4xl font-semibold leading-[1.04] tracking-[-0.045em] text-white lg:mt-6 lg:text-5xl min-[1800px]:text-6xl">
             {strings.profile.heroTitle}
           </h1>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-gray-300 sm:text-base">
+          <p className="mt-2 max-w-lg text-sm leading-6 text-gray-300 sm:text-base">
             {strings.profile.heroDescription}
           </p>
 
-          <div className="mt-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mt-4">
+            <div className="mb-2.5 flex items-center justify-between gap-3">
               <span className="text-sm font-semibold text-gray-200">{strings.profile.chooseMode}</span>
             </div>
             <ModePicker selectedMode={selectedMode} onModeSelect={onModeSelect} />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-400">
             <span className="status-pill">{strings.profile.localBadge}</span>
             <InfoTooltip label="Sobre a experiência local" align="left">
               {strings.profile.localExperienceNotice}
@@ -122,7 +122,7 @@ const UserSelection: React.FC<UserSelectionProps> = ({ onUserSelected, onModeSel
             ) : users.length > 0 ? (
               <div className="mb-5">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Continuar estudando</p>
-                <div className="max-h-[clamp(10.5rem,24vh,23rem)] space-y-3 overflow-y-auto pr-1">
+                <div className="max-h-[clamp(13.75rem,28vh,23rem)] space-y-3 overflow-y-auto pr-1">
                   {users.map((user, index) => (
                     <ProfileCard
                       key={user.id}

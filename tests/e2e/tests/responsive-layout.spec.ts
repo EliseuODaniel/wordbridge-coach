@@ -14,6 +14,28 @@ const expectNoHorizontalOverflow = async (page: Page) => {
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 };
 
+const expectModePickerFits = async (page: Page) => {
+  const modes = page.locator('[data-testid^="mode-picker-"]');
+  await expect(modes).toHaveCount(4);
+  const dimensions = await modes.evaluateAll((buttons) => buttons.map((button) => ({
+    clientWidth: button.clientWidth,
+    scrollWidth: button.scrollWidth,
+    clientHeight: button.clientHeight,
+    scrollHeight: button.scrollHeight,
+  })));
+  expect(dimensions.every((item) => (
+    item.scrollWidth <= item.clientWidth && item.scrollHeight <= item.clientHeight
+  ))).toBe(true);
+
+  const boxes = await Promise.all(
+    Array.from({ length: 4 }, (_, index) => modes.nth(index).boundingBox()),
+  );
+  expect(boxes.every(Boolean)).toBe(true);
+  expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(1);
+  expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
+  expect(Math.abs(boxes[2]!.y - boxes[3]!.y)).toBeLessThan(1);
+};
+
 const box = async (page: Page, selector: string) => {
   const bounds = await page.locator(selector).boundingBox();
   expect(bounds).not.toBeNull();
@@ -29,6 +51,7 @@ for (const viewport of VIEWPORTS) {
     const onboardingPanel = await box(page, '[data-testid="profile-selection-panel"]');
     expect(onboarding.width).toBeGreaterThan(viewport.wide ? 1750 : 1250);
     expect(onboardingPanel.y + onboardingPanel.height).toBeLessThanOrEqual(viewport.height + 5);
+    await expectModePickerFits(page);
     await expectNoHorizontalOverflow(page);
 
     const username = e2eUsername(viewport.wide ? 'ResponsiveWide' : 'ResponsiveNotebook');
