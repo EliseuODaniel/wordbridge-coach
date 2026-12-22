@@ -1,85 +1,68 @@
 # AGENTS.md
 
-Este repositório usa uma governança simples e única.
+Este repositório usa uma governança simples e única para o **WordBridge Coach v2** (binário único Rust + SQLite WAL/FTS5 + Frontend React/Vite embutido).
 
 ## Fonte de verdade
 
 Os arquivos oficiais do projeto são:
 
-- `AGENTS.md`: regras de trabalho no repositório
-- `README.md`: visão geral e onboarding rápido
-- `docs/PROJECT_STATUS.md`: estado real do produto em 2026-03-23
-- `docs/ARCHITECTURE.md`: arquitetura atual
-- `docs/ROADMAP.md`: prioridades e fases da refatoração
-- `docs/DECISIONS.md`: decisões arquiteturais registradas
-- `docs/TESTING.md`: estratégia e comandos de teste
-- `docs/LOCAL_LLM_SETUP.md`: setup local dos modelos
-- `docs/CODEX_SETUP.md`: setup recomendado para Codex, skills e MCPs
+- `AGENTS.md`: regras de trabalho e gates de validação no repositório
+- `README.md`: visão geral e onboarding rápido (sem Docker)
+- `docs/V2_CONTRACTS.md`: contrato autoritativo de schema SQLite, REST `/api/v1/*`, MCP e envelopes visuais
+- `docs/ARCHITECTURE.md`: arquitetura v2 (Rust workspace, SQLite WAL/FTS5, MCP, Adro AI Gateway, fala offline)
+- `docs/PROJECT_STATUS.md`: estado real verificado do produto em 2026-12-22
+- `docs/ROADMAP.md`: prioridades ativas pós-v2
+- `docs/DECISIONS.md`: ADRs e decisões arquiteturais registradas (mais recente no topo)
+- `docs/TESTING.md`: estratégia, comandos e baseline de validação v2
 
-Não usamos mais OpenSpec neste projeto. Não crie ou mantenha uma árvore paralela de specs.
+> A versão v1 legada (FastAPI + PostgreSQL + Docker Compose) permanece arquivada na branch `main` apenas como referência histórica. Não reintroduza serviços Python/Docker na branch v2.
 
-## Papel do agente
+## Estrutura do Workspace
 
-O agente principal deste repositório é o Codex.
-
-Responsabilidades:
-
-- entender o código antes de editar
-- implementar mudanças end to end quando possível
-- manter documentação e código alinhados
-- preferir mudanças pequenas, testáveis e reversíveis
-- registrar decisões que alterem arquitetura, workflow ou setup
-- respeitar `AGENTS.md` locais em subpastas quando existirem
+- `crates/wb-core`: domínio puro (FSRS-6, avaliação determinística, leitor/tokenização, política de estudo e pedagogia)
+- `crates/wb-storage`: SQLite WAL (`rusqlite` bundled), 15 tabelas + FTS5 (`lexicon_fts`), migrations, seeding idempotente e backup online (`VACUUM INTO` + `integrity_check`)
+- `crates/wb-speech`: TTS offline (Piper / Windows SAPI + cache determinístico) e ASR offline (`whisper.cpp` + WER/CER)
+- `crates/wb-server`: binário único `wordbridge` (`serve`, `mcp`, `seed`, `backup`, `setup-audio`, `export-openapi`), HTTP `/api/v1/*`, SPA embutida via `rust-embed`, MCP stdio + Streamable HTTP `/mcp` e Adro AI Gateway
+- `frontend/`: SPA React 18 + TypeScript + Vite + Tailwind v4 (Editorial Calm UI, 5 rotas: Hoje, Estudar, Leitor, Falar/Conversar, Progresso + Adro Assistant Dock)
+- `data/`: pacotes de conteúdo versionados (léxico NGSL, frases cotidianas `everyday_en_v3`, leituras iniciais, missões)
+- `scripts/windows/`: scripts nativos PowerShell (`Run-WordBridge.ps1`, `Invoke-WordBridgeBackup.ps1`)
 
 ## Workflow padrão
 
-1. Ler o contexto mínimo necessário no código e nos docs oficiais.
-2. Confirmar a área afetada e as restrições reais.
-3. Implementar a mudança.
-4. Rodar a validação proporcional ao escopo.
-5. Atualizar a documentação oficial se o comportamento, setup ou arquitetura mudou.
+1. Ler o contexto mínimo necessário no código e nos docs oficiais (especialmente `docs/V2_CONTRACTS.md`).
+2. Confirmar invariantes de segurança (bind loopback por padrão, fail-closed fora de loopback sem `WORDBRIDGE_AUTH_TOKEN`, logs apenas em `stderr` para manter `wordbridge mcp` 100% JSON-RPC em `stdout`, aprovações humanas explícitas no Adro Assistant).
+3. Implementar mudanças pequenas, testáveis e reversíveis.
+4. Rodar a validação proporcional ao escopo antes de concluir.
+5. Atualizar a documentação oficial se comportamento, contratos, setup ou arquitetura mudarem.
 
-## Regras de documentação
+## Regras de validação (Gates v2)
 
-- `README.md` deve continuar curto e orientado a onboarding.
-- `docs/PROJECT_STATUS.md` descreve o que existe de verdade, não o que gostaríamos que existisse.
-- `docs/ROADMAP.md` guarda prioridades ativas e próximos passos.
-- `docs/DECISIONS.md` registra decisões importantes com data e impacto.
-- Documentos antigos que competem com esses arquivos devem ser removidos ou consolidados.
+### Frontend (`frontend/`)
+```powershell
+Set-Location frontend
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+> **Importante:** `cargo build --release -p wb-server` embute `frontend/dist/` no binário via `rust-embed`. Sempre execute `npm run build` antes de compilar o release do servidor quando houver alteração de UI.
 
-## Regras de implementação
+### Rust (raiz do repositório)
+```powershell
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build --release -p wb-server
+```
 
-- Prefira `rg` para localizar arquivos e texto.
-- Prefira mudanças pequenas por área.
-- Não mantenha comentários apontando para documentação removida.
-- Não reintroduza instruções específicas de Claude, OpenSpec ou fluxos paralelos.
-- Para trabalho repetitivo, use skills repo-locais em `.agents/skills/`.
-- Configurações de MCP devem ser tratadas como setup do ambiente do agente, não como segredo commitado no repositório.
+### Runtime & Operações locais
+- Healthcheck: `GET http://127.0.0.1:3007/health`
+- Backup online verificado: `.\scripts\windows\Invoke-WordBridgeBackup.ps1` ou `.\target\release\wordbridge.exe backup --output <caminho.db>`
+- Diagnóstico de áudio offline: `.\target\release\wordbridge.exe setup-audio --check`
 
-## Regras de validação
+## Regras de higiene e segurança
 
-- Backend: `pytest` no escopo tocado e, quando relevante, lint/tipos.
-- Frontend: `npm run lint` e `npm run build` quando a mudança afetar UI ou tipos.
-- E2E: Playwright apenas para fluxos alterados ou regressões críticas.
-- Se algum check não puder ser executado, isso deve ser informado no fechamento.
-
-## Refatorações
-
-Para refatorações:
-
-- preservar comportamento observável antes de simplificar
-- explicitar invariantes e riscos
-- atacar acoplamentos por etapas
-- atualizar `docs/ROADMAP.md` e `docs/DECISIONS.md` quando a direção mudar
-
-## Skills repo-locais
-
-As skills em `.agents/skills/` existem para workflows repetitivos. Elas complementam este arquivo; não substituem a documentação oficial.
-
-## Setup Codex
-
-Para preparar o ambiente do agente:
-
-- leia `docs/CODEX_SETUP.md`
-- use `AGENTS.md` da raiz e, quando aplicável, os `AGENTS.md` de `api/`, `frontend/`, `tts/` e `tests/e2e/`
-- mantenha skills, docs e quality gates coerentes entre si
+- Nunca commite `.env`, segredos, bancos `.db`/`.sqlite`, `backups/`, `target/`, `node_modules/` ou modelos pesados (`asr_models/`, `tts_models/`).
+- `cargo test --workspace` deve permanecer 100% determinístico e livre de dependências Python ou Docker.
+- Não exponha o servidor fora de `127.0.0.1` sem `WORDBRIDGE_AUTH_TOKEN` (o binário falha fechado por design).
+- Mantenha documentação e código sincronizados; não mantenha referências a arquivos legados removidos.

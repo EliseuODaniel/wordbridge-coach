@@ -1,5 +1,29 @@
 # Decisions
 
+## 2026-12-22 - Migração para v2: binário único Rust + SQLite WAL/FTS5 + Adro AI Gateway + MCP
+
+Status: aceito
+
+### Contexto
+
+A geração v1 (FastAPI + PostgreSQL + Alembic + Nginx + Docker Compose + serviço TTS Python separado + container ASR) atingiu maturidade funcional, mas impunha atrito operacional desproporcional para um aplicativo pessoal local-first no Windows: múltiplos containers, boot lento, consumo elevado de RAM/disco, migrações acopladas a Postgres, dependência de Python em CI/local e ausência de integração nativa com agentes via MCP.
+
+### Decisão
+
+- substituir o stack v1 na branch `v2-rust` por um workspace Rust de 4 crates (`wb-core`, `wb-storage`, `wb-speech`, `wb-server`) compilado em um único binário `wordbridge.exe` (~9.9 MB em release) com a SPA React/Vite embutida via `rust-embed`
+- adotar SQLite embarcado (`rusqlite` bundled) em modo WAL + FTS5 (`lexicon_fts`) armazenado em `%LOCALAPPDATA%\WordBridgeCoach\wordbridge.db`, com backup online verificado (`VACUUM INTO` + `PRAGMA integrity_check`)
+- portar o agendador **FSRS-6** diretamente para Rust (`wb-core::fsrs`) como agendador produtivo padrão, validado contra traços de referência do `fsrs==6.3.0` (`<= 1e-3`) sem exigir Python em tempo de teste
+- unificar a assistência de IA no **Adro AI Gateway** (autodetectando `agy`, `codex`, chaves de API opcionais ou fallback determinístico `mock`) com propostas que exigem aprovação humana explícita antes de alterar o estado do aluno
+- embutir um servidor **MCP JSON-RPC 2.0** (12 ferramentas) disponível tanto via `wordbridge mcp` (stdio) quanto via Streamable HTTP `/mcp` em loopback
+- redesenhar o frontend no padrão **Editorial Calm** (Tailwind v4, 5 views + Adro Assistant Dock)
+- remover `api/`, `tts/`, `docker-compose.yml`, Nginx e scripts shell/Python legados da branch `v2-rust`, preservando a branch `main` intacta como arquivo histórico da v1
+
+### Trade-offs e Impacto
+
+- **Ganhos:** zero dependência de Docker/Postgres/Python para rodar ou testar; startup instantâneo; distribuição em executável único; backup atômico simples compatível com Restic/Litestream; interoperabilidade nativa com agentes MCP.
+- **Trade-offs:** concorrência de escrita é limitada ao modelo single-writer do SQLite WAL (adequado ao caso de uso local single-user/multi-perfil); mudanças de frontend exigem `npm run build` antes de `cargo build --release -p wb-server` para atualizar os assets embutidos; recursos específicos de multi-tenant remoto continuam fora de escopo sem camada adicional de auth por perfil.
+- **Governança:** `docs/V2_CONTRACTS.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/TESTING.md`, `AGENTS.md`, `README.md` e `.github/workflows/quality.yml` passam a refletir integralmente a v2.
+
 ## 2026-08-23 - Refatoração de UX guiada por inventário, sem novas dependências
 
 Status: aceito
