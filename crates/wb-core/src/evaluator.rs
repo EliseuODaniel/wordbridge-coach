@@ -1,6 +1,7 @@
 //! Concreteness Fading stage resolver, deterministic (<5ms) answer evaluator,
 //! progressive non-spoiler hints, `Why?` storyboard generator, and ASR word alignment.
 
+use crate::contrastive::{detect_l1_interference, L1InterferenceHit};
 use crate::fsrs::{derive_rating, Rating};
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
@@ -98,6 +99,7 @@ pub struct EvaluationResult {
     pub hint: Option<ProgressiveHint>,
     pub storyboard: Vec<StoryboardStep>,
     pub suggested_rating: Rating,
+    pub l1_trap: Option<L1InterferenceHit>,
 }
 
 /// Normalizes English text: NFKC, lowercase, contraction expansion, punctuation stripping,
@@ -408,6 +410,16 @@ pub fn evaluate_answer(input: &EvaluationInput) -> EvaluationResult {
         input.latency_ms,
     );
 
+    let l1_trap = if exact_match {
+        None
+    } else {
+        detect_l1_interference(
+            &input.response,
+            &input.expected,
+            input.full_sentence_en.as_deref(),
+        )
+    };
+
     EvaluationResult {
         accepted,
         exact_match,
@@ -420,7 +432,102 @@ pub fn evaluate_answer(input: &EvaluationInput) -> EvaluationResult {
         hint,
         storyboard,
         suggested_rating,
+        l1_trap,
     }
+}
+
+/// Builds deterministically shuffled, non-spoiler syntax tiles from an English sentence.
+pub fn build_chunk_tiles(sentence: &str, seed: u64) -> Vec<String> {
+    let raw_tokens: Vec<String> = sentence
+        .split_whitespace()
+        .map(|tok| tok.trim_matches(|c: char| matches!(c, '.' | '!' | '?' | ',' | ';' | ':' | '"')))
+        .filter(|tok| !tok.is_empty())
+        .map(String::from)
+        .collect();
+
+    if raw_tokens.len() <= 1 {
+        return raw_tokens;
+    }
+
+    // For longer sentences (> 8 words), pair short adjacent function words so tile count stays ergonomic.
+    let mut tiles: Vec<String> = if raw_tokens.len() > 8 {
+        let mut grouped = Vec::new();
+        let mut i = 0;
+        while i < raw_tokens.len() {
+            if i + 1 < raw_tokens.len()
+                && raw_tokens[i].len() <= 3
+                && raw_tokens[i + 1].len() <= 5
+            {
+                grouped.push(format!("{} {}", raw_tokens[i], raw_tokens[i + 1]));
+                i += 2;
+            } else {
+                grouped.push(raw_tokens[i].clone());
+                i += 1;
+            }
+        }
+        grouped
+    } else {
+        raw_tokens
+    };
+
+    let original = tiles.clone();
+    let mut state = seed ^ 0xA076_1D64_78BD_642F;
+    let next_u64 = |s: &mut u64| -> u64 {
+        *s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = *s;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    };
+
+    for i in (1..tiles.len()).rev() {
+        let j = (next_u64(&mut state) as usize) % (i + 1);
+        tiles.swap(i, j);
+    }
+
+    // Guarantee non-spoiler order when at least two distinct tiles exist.
+    if tiles == original && tiles.iter().any(|t| t != &tiles[0]) {
+        tiles.rotate_left(1);
+    }
+
+    tiles
+}
+
+/// Evaluates a Syntax Tile Assembly response against the expected English sentence.
+pub fn evaluate_chunk_assembly(
+    expected: &str,
+    response: &str,
+    attempt: u32,
+    support_used: bool,
+    latency_ms: u64,
+) -> EvaluationResult {
+    let mut result = evaluate_answer(&EvaluationInput {
+        expected: expected.to_string(),
+        response: response.to_string(),
+        full_sentence_en: Some(expected.to_string()),
+        pt_br_gloss: None,
+        attempt_number: attempt,
+        support_used,
+        latency_ms,
+    });
+
+    if !result.accepted {
+        let mut exp_sorted: Vec<&str> = result.normalized_expected.split_whitespace().collect();
+        let mut resp_sorted: Vec<&str> = result.normalized_response.split_whitespace().collect();
+        exp_sorted.sort_unstable();
+        resp_sorted.sort_unstable();
+        if !exp_sorted.is_empty() && exp_sorted == resp_sorted {
+            result.feedback =
+                "All words are present, but the English word order needs adjustment.".to_string();
+            result.constraints.push(ConstraintCheck {
+                label: "Ordem dos blocos".to_string(),
+                passed: false,
+                detail: "Todas as palavras estão corretas; reorganize a ordem sintática.".to_string(),
+            });
+        }
+    }
+
+    result
 }
 
 /// Per-word alignment status between expected text and ASR transcript.
@@ -671,5 +778,51 @@ mod tests {
             .iter()
             .any(|w| w.status == WordAlignmentStatus::Extra));
         assert!(res.disclaimer.contains("ASR"));
+    }
+
+    #[test]
+    fn evaluator_populates_l1_trap_and_handles_chunk_tile_assembly() {
+        let trapped = evaluate_answer(&EvaluationInput {
+            expected: "currently".to_string(),
+            response: "actually".to_string(),
+            full_sentence_en: Some("She is currently leading the team.".to_string()),
+            pt_br_gloss: Some("atualmente".to_string()),
+            attempt_number: 1,
+            support_used: false,
+            latency_ms: 3000,
+        });
+        assert!(!trapped.accepted);
+        let trap = trapped.l1_trap.expect("must detect PT-BR false cognate");
+        assert_eq!(trap.id, "l1-fc-actually-currently");
+
+        let sentence = "We look forward to your reply.";
+        let tiles1 = build_chunk_tiles(sentence, 77);
+        let tiles2 = build_chunk_tiles(sentence, 77);
+        assert_eq!(tiles1, tiles2);
+        assert_eq!(tiles1.len(), 6);
+        assert_ne!(
+            tiles1.join(" "),
+            "We look forward to your reply"
+        );
+
+        let wrong_order = evaluate_chunk_assembly(
+            sentence,
+            "We forward look to your reply",
+            1,
+            false,
+            4000,
+        );
+        assert!(!wrong_order.accepted);
+        assert!(wrong_order.feedback.contains("order"));
+
+        let right_order = evaluate_chunk_assembly(
+            sentence,
+            "We look forward to your reply",
+            1,
+            false,
+            3200,
+        );
+        assert!(right_order.accepted);
+        assert!(right_order.exact_match);
     }
 }

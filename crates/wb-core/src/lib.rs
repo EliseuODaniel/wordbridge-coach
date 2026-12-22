@@ -2,10 +2,13 @@
 //!
 //! Zero database, HTTP, or ML runtime dependencies.
 
+pub mod connected_speech;
 pub mod content;
+pub mod contrastive;
 pub mod evaluator;
 pub mod fsrs;
 pub mod pedagogy;
+pub mod placement;
 pub mod policy;
 pub mod reader;
 

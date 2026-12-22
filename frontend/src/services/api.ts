@@ -6,8 +6,20 @@ import type {
   AssistantThreadSummary,
   AssistantTurnResponse,
   BackupResponse,
+  ContrastiveDrillsResponse,
+  Fluency432Request,
+  Fluency432Response,
+  FluencySprintResponse,
+  FourStrandsBalance,
+  GenerateIPlus1Request,
+  GenerateIPlus1Response,
+  HarvestErrorRequest,
+  HarvestErrorResponse,
   HealthResponse,
   MissionItem,
+  PlacementAnswerRequest,
+  PlacementAnswerResponse,
+  PlacementStartResponse,
   Profile,
   ProfileCreateInput,
   ProfileExportResponse,
@@ -18,6 +30,7 @@ import type {
   ReadingMineRequest,
   ReadingMineResponse,
   RuntimeMetrics,
+  ShadowingQueueResponse,
   SpeechAssessRequest,
   SpeechAssessResponse,
   SpeechCapabilities,
@@ -163,7 +176,7 @@ export const api = {
   getStudyNext(
     params: {
       profileId?: string;
-      mode?: 'all' | 'review' | 'new' | 'mission';
+      mode?: 'all' | 'review' | 'new' | 'mission' | 'chunk_assembly' | 'fluency';
       missionId?: string;
       limit?: number;
     } = {},
@@ -185,6 +198,72 @@ export const api = {
     signal?: AbortSignal,
   ): Promise<StudyAnswerResponse> {
     return requestJson<StudyAnswerResponse>('/api/v1/study/answer', {
+      method: 'POST',
+      body: input,
+      signal,
+    });
+  },
+
+  // Placement (IRT Adaptive Diagnostic)
+  startPlacement(profileId: string, signal?: AbortSignal): Promise<PlacementStartResponse> {
+    return requestJson<PlacementStartResponse>('/api/v1/placement/start', {
+      method: 'POST',
+      body: { profile_id: profileId },
+      signal,
+    });
+  },
+
+  answerPlacement(
+    input: PlacementAnswerRequest,
+    signal?: AbortSignal,
+  ): Promise<PlacementAnswerResponse> {
+    return requestJson<PlacementAnswerResponse>('/api/v1/placement/answer', {
+      method: 'POST',
+      body: input,
+      signal,
+    });
+  },
+
+  // Nation's Four Strands Balance
+  getStrandsBalance(
+    profileId: string,
+    days = 7,
+    signal?: AbortSignal,
+  ): Promise<FourStrandsBalance> {
+    return requestJson<FourStrandsBalance>(
+      `/api/v1/strands/balance${buildQuery({ profile_id: profileId, days })}`,
+      { signal },
+    );
+  },
+
+  // Contrastive PT-BR -> EN Drills, Fluency Sprint & Error Harvesting
+  getContrastiveDrills(
+    profileId: string,
+    limit = 12,
+    signal?: AbortSignal,
+  ): Promise<ContrastiveDrillsResponse> {
+    return requestJson<ContrastiveDrillsResponse>(
+      `/api/v1/study/contrastive-drills${buildQuery({ profile_id: profileId, limit })}`,
+      { signal },
+    );
+  },
+
+  getFluencySprint(
+    profileId: string,
+    limit = 20,
+    signal?: AbortSignal,
+  ): Promise<FluencySprintResponse> {
+    return requestJson<FluencySprintResponse>(
+      `/api/v1/study/fluency-sprint${buildQuery({ profile_id: profileId, limit })}`,
+      { signal },
+    );
+  },
+
+  harvestErrorCard(
+    input: HarvestErrorRequest,
+    signal?: AbortSignal,
+  ): Promise<HarvestErrorResponse> {
+    return requestJson<HarvestErrorResponse>('/api/v1/study/harvest-error', {
       method: 'POST',
       body: input,
       signal,
@@ -253,6 +332,17 @@ export const api = {
     );
   },
 
+  generateIPlus1Story(
+    input: GenerateIPlus1Request,
+    signal?: AbortSignal,
+  ): Promise<GenerateIPlus1Response> {
+    return requestJson<GenerateIPlus1Response>('/api/v1/readings/generate-i-plus-1', {
+      method: 'POST',
+      body: input,
+      signal,
+    });
+  },
+
   // Speech (TTS & ASR)
   getSpeechCapabilities(signal?: AbortSignal): Promise<SpeechCapabilities> {
     return requestJson<SpeechCapabilities>('/api/v1/speech/capabilities', { signal });
@@ -288,6 +378,28 @@ export const api = {
     signal?: AbortSignal,
   ): Promise<SpeechAssessResponse> {
     return requestJson<SpeechAssessResponse>('/api/v1/speech/assess', {
+      method: 'POST',
+      body: input,
+      signal,
+    });
+  },
+
+  getShadowingQueue(
+    profileId: string,
+    limit = 8,
+    signal?: AbortSignal,
+  ): Promise<ShadowingQueueResponse> {
+    return requestJson<ShadowingQueueResponse>(
+      `/api/v1/speech/shadowing-queue${buildQuery({ profile_id: profileId, limit })}`,
+      { signal },
+    );
+  },
+
+  recordFluency432(
+    input: Fluency432Request,
+    signal?: AbortSignal,
+  ): Promise<Fluency432Response> {
+    return requestJson<Fluency432Response>('/api/v1/speech/fluency-432', {
       method: 'POST',
       body: input,
       signal,

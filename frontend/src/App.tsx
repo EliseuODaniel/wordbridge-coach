@@ -5,7 +5,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { ProgressView } from './components/ProgressView';
 import { ReaderView } from './components/ReaderView';
 import { SpeakConverseView } from './components/SpeakConverseView';
-import { StudyView } from './components/StudyView';
+import { StudyView, type StudySubMode } from './components/StudyView';
 import { TodayView, type IntensityPreset } from './components/TodayView';
 import { api } from './services/api';
 import {
@@ -21,6 +21,7 @@ import type {
   Profile,
   ProfileCreateInput,
   ProfileUpdateInput,
+  StrandId,
   TodayResponse,
 } from './types/contracts';
 
@@ -64,6 +65,7 @@ export function App() {
   const [assistantDraft, setAssistantDraft] = useState<string | undefined>(undefined);
   const [assistantExtra, setAssistantExtra] = useState<Partial<AssistantContextSnapshot>>({});
   const [selectedReadingId, setSelectedReadingId] = useState<string | null>(null);
+  const [studyMode, setStudyMode] = useState<StudySubMode>('adaptive');
 
   // Sync palette & reduced motion to documentElement
   useEffect(() => {
@@ -214,12 +216,32 @@ export function App() {
             loading={todayLoading}
             firstTryToday={firstTryToday}
             assistedToday={assistedToday}
-            onStartStudy={() => setActiveView('study')}
+            onStartStudy={() => {
+              setStudyMode('adaptive');
+              setActiveView('study');
+            }}
             onOpenReading={(rid) => {
               if (rid) setSelectedReadingId(rid);
               setActiveView('reader');
             }}
             onOpenSpeak={() => setActiveView('speak')}
+            onOpenStrand={(strand: StrandId) => {
+              if (strand === 'meaning_input') {
+                setActiveView('reader');
+              } else if (strand === 'meaning_output') {
+                setActiveView('speak');
+              } else if (strand === 'fluency') {
+                setStudyMode('fluency');
+                setActiveView('study');
+              } else {
+                setStudyMode('adaptive');
+                setActiveView('study');
+              }
+            }}
+            onPlacementCompleted={() => {
+              void refreshProfiles();
+              void refreshToday(activeProfile.id);
+            }}
             onChangeIntensity={handleChangeIntensity}
             onAskAssistant={(prompt) => openAssistantWithPrompt(prompt)}
           />
@@ -228,6 +250,7 @@ export function App() {
         {activeView === 'study' && (
           <StudyView
             profileId={activeProfile.id}
+            initialMode={studyMode}
             onItemCompleted={({ firstTry }) => {
               if (firstTry) {
                 setFirstTryToday((n) => n + 1);

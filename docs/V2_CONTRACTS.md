@@ -689,3 +689,33 @@ Assistant responses may attach structured visual blocks (either inside `assistan
   ]
 }
 ```
+
+---
+
+## 5. v2.1 SOTA Pedagogy & SLA Extensions (Additive)
+
+### 5.1 Additive SQLite Tables (`002_sota_pedagogy`)
+- `placement_sessions`: tracks adaptive 2PL IRT placement state (`state_json`, `estimated_cefr`, `recommended_rank_floor`, `words_marked_familiar`, `completed`, `created_at`, `completed_at`).
+- `strand_logs`: tracks Paul Nation's Four Strands telemetry (`profile_id`, `strand IN ('meaning_input','meaning_output','language_focused','fluency')`, `duration_seconds`, `source`, `created_at`) with index `(profile_id, created_at)`.
+- `fluency_runs`: tracks 4-3-2 speaking fluency runs (`topic`, `mode`, `rounds_json`, `wpm_delta_pct`, `pause_reduction_pct`, `created_at`).
+
+### 5.2 New & Upgraded REST Endpoints (v2.1)
+- `POST /api/v1/placement/start` → `200`: starts an IRT 2PL diagnostic session (`{ session_id, question_number, total_questions, theta, se, estimated_cefr, probe }`).
+- `POST /api/v1/placement/answer` → `200`: grades a probe (`{ session_id, probe_id, selected_option, latency_ms? }`), updates `theta`/`se`, and on completion updates profile CEFR + seeds unreviewed FSRS familiar frontier (`{ session_id, correct, correct_option, explanation_pt, theta, se, estimated_cefr, question_number, total_questions, completed, next_probe?, summary? }`).
+- `GET /api/v1/strands/balance?profile_id=&days=7` → `200`: Paul Nation's Four Strands 25/25/25/25 balance (`FourStrandsBalance`).
+- `GET /api/v1/study/contrastive-drills?profile_id=&limit=12` → `200`: curated PT-BR → EN L1 interference drills (`{ drills }`).
+- `GET /api/v1/study/fluency-sprint?profile_id=&limit=20` → `200`: familiar/high-stability automaticity queue (`{ items, target_seconds }`).
+- `POST /api/v1/study/harvest-error` → `201`: harvests a Roleplay or L1 error into a due-now FSRS-6 card (`{ card_id, lexicon_entry_id, sentence_id, target_lemma, natural_text, due_at }`).
+- `GET /api/v1/speech/shadowing-queue?profile_id=&limit=8` → `200`: personalized FSRS weak/due shadowing queue with `connected_speech` cues (`{ items }`).
+- `POST /api/v1/speech/fluency-432` → `201`: persists a 4-3-2 speaking run and logs `"fluency"` strand (`{ run_id, id, wpm_delta_pct, pause_reduction_pct, feedback_pt, ... }`).
+- `POST /api/v1/readings/generate-i-plus-1` → `201`: weaves 5–8 due/weak FSRS lemmas into a ~120-word English story via `AiGateway::generate_i_plus_1_story`, saves into `readings`, analyzes with `chunks`, logs `"meaning_input"`, and returns `{ reading, woven_lemmas, target_lemmas_used, coverage_pct, provider, rationale_pt, chunks }`.
+- Upgraded existing endpoints:
+  - `GET /api/v1/study/next`: adds `fading_stage`, `exercise_kind`, `chunk_tiles`, `why_now`, `connected_speech`, plus `mode=chunk_assembly|fluency`.
+  - `POST /api/v1/study/answer`: adds `constraints`, `hint`, `storyboard`, `l1_trap`, atomic `strand_logs`, and `±5%` interval fuzzing for `>= 7d`.
+  - `GET /api/v1/readings/{id}/analyze`: adds `chunks` and logs `"meaning_input"` strand.
+  - `GET /api/v1/progress`: adds `four_strands`, `fsrs_workload_curve`, and `placement_summary`.
+  - `POST /api/v1/assistant/threads/{id}/turn`: adds `harvestable_errors` (deterministic PT-BR L1 trap detection + optional `wb-recast` extraction) and logs `"meaning_output"` on roleplay/mission turns.
+
+### 5.3 MCP Tool Expansion (12 → 14 Allowlisted Tools)
+- `get_four_strands_balance` (`Read`): returns Paul Nation's Four Strands balance over `days` (default 7).
+- `generate_i_plus_1_story` (`LocalWrite`, respects `propose_only` & `assistant_origin`): generates and persists a personalized `i+1` reading weaving 5–8 due/weak FSRS lemmas, with `mcp_audit_logs` receipt.

@@ -4,12 +4,12 @@ use serde_json::{json, Value};
 
 /// Generates the authoritative OpenAPI 3.1.0 JSON document for WordBridge Coach v2.
 pub fn build_openapi_spec() -> Value {
-    json!({
+    let mut spec = json!({
         "openapi": "3.1.0",
         "info": {
-            "title": "WordBridge Coach v2 Local API",
+            "title": "WordBridge Coach v2.1 Local API",
             "version": env!("CARGO_PKG_VERSION"),
-            "description": "Local-first English learning API (FSRS-6, i+1 readings, offline TTS/ASR, Adro Diamond AI Coach, and MCP JSON-RPC 2.0)."
+            "description": "Local-first English learning API (FSRS-6, IRT Placement, Nation's Four Strands, PT-BR Contrastive Clinic, i+1 readings, offline TTS/ASR, Adro Diamond AI Coach, and 14-tool MCP JSON-RPC 2.0)."
         },
         "servers": [
             { "url": "http://127.0.0.1:3007", "description": "Local loopback server" }
@@ -120,7 +120,7 @@ pub fn build_openapi_spec() -> Value {
             "/api/v1/study/answer": {
                 "post": {
                     "operationId": "studyAnswer",
-                    "summary": "Grade answer and atomically update FSRS-6 state and telemetry",
+                    "summary": "Grade answer with constraints, progressive hints, L1 interference detection, and atomic FSRS-6 update",
                     "responses": { "200": { "description": "Graded FSRS result" } }
                 }
             },
@@ -255,5 +255,116 @@ pub fn build_openapi_spec() -> Value {
                 }
             }
         }
-    })
+    });
+
+    if let Some(paths) = spec.get_mut("paths").and_then(Value::as_object_mut) {
+        paths.insert(
+            "/api/v1/placement/start".to_string(),
+            json!({
+                "post": {
+                    "operationId": "startPlacement",
+                    "summary": "Start an adaptive 2PL IRT diagnostic placement session",
+                    "responses": { "200": { "description": "Initial placement probe and IRT state" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/placement/answer".to_string(),
+            json!({
+                "post": {
+                    "operationId": "answerPlacement",
+                    "summary": "Grade a placement probe, update IRT theta/se, and seed FSRS frontier on completion",
+                    "responses": { "200": { "description": "Next probe or final placement summary" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/strands/balance".to_string(),
+            json!({
+                "get": {
+                    "operationId": "getStrandsBalance",
+                    "summary": "Paul Nation's Four Strands 25/25/25/25 balance over a rolling day window",
+                    "parameters": [
+                        { "name": "profile_id", "in": "query", "schema": { "type": "string" } },
+                        { "name": "days", "in": "query", "schema": { "type": "integer", "default": 7 } }
+                    ],
+                    "responses": { "200": { "description": "Four Strands balance report" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/study/contrastive-drills".to_string(),
+            json!({
+                "get": {
+                    "operationId": "getContrastiveDrills",
+                    "summary": "List curated PT-BR -> EN contrastive L1 interference drills",
+                    "parameters": [
+                        { "name": "profile_id", "in": "query", "schema": { "type": "string" } },
+                        { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 12 } }
+                    ],
+                    "responses": { "200": { "description": "Contrastive drills list" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/study/fluency-sprint".to_string(),
+            json!({
+                "get": {
+                    "operationId": "getFluencySprint",
+                    "summary": "Fetch familiar high-stability items for 60s automaticity sprint",
+                    "parameters": [
+                        { "name": "profile_id", "in": "query", "schema": { "type": "string" } },
+                        { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } }
+                    ],
+                    "responses": { "200": { "description": "Fluency sprint queue" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/study/harvest-error".to_string(),
+            json!({
+                "post": {
+                    "operationId": "harvestErrorCard",
+                    "summary": "Harvest a Roleplay or L1 contrastive error into a due-now FSRS-6 card",
+                    "responses": { "201": { "description": "Harvested FSRS card receipt" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/readings/generate-i-plus-1".to_string(),
+            json!({
+                "post": {
+                    "operationId": "generateIPlus1Story",
+                    "summary": "Generate and save a personalized ~120-word i+1 story weaving 5-8 due/weak FSRS lemmas",
+                    "responses": { "201": { "description": "Generated reading with woven lemmas, coverage, and chunks" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/speech/shadowing-queue".to_string(),
+            json!({
+                "get": {
+                    "operationId": "getShadowingQueue",
+                    "summary": "Dynamic personalized shadowing queue with connected-speech annotations",
+                    "parameters": [
+                        { "name": "profile_id", "in": "query", "schema": { "type": "string" } },
+                        { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 8 } }
+                    ],
+                    "responses": { "200": { "description": "Shadowing queue items" } }
+                }
+            }),
+        );
+        paths.insert(
+            "/api/v1/speech/fluency-432".to_string(),
+            json!({
+                "post": {
+                    "operationId": "recordFluency432",
+                    "summary": "Persist a 4-3-2 speaking fluency run and log Nation's fluency strand activity",
+                    "responses": { "201": { "description": "Fluency 4-3-2 delta summary" } }
+                }
+            }),
+        );
+    }
+
+    spec
 }

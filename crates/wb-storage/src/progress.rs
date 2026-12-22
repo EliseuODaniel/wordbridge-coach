@@ -5,9 +5,14 @@
 use chrono::{Duration, Utc};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use wb_core::fsrs::{simulate_workload_curve, WorkloadPoint};
+use wb_core::pedagogy::FourStrandsBalance;
+use wb_core::placement::PlacementSummary;
 
 use crate::db::{new_id, now_iso, Database};
 use crate::error::Result;
+use crate::placement::get_latest_placement_summary;
+use crate::strands::get_four_strands_balance;
 use crate::study::{get_weak_words, WeakWordItem};
 
 /// Active mission snapshot embedded in `TodaySummary`.
@@ -171,7 +176,13 @@ pub struct ProgressReport {
     pub curriculum_coverage: CurriculumCoverage,
     pub calibration: CalibrationSummary,
     pub content_packs: Vec<ContentPackInfo>,
+    pub four_strands: FourStrandsBalance,
+    pub fsrs_workload_curve: Vec<WorkloadPoint>,
+    pub placement_summary: Option<PlacementSummary>,
 }
+
+/// Alias for `ProgressReport` used by v2.1 API handlers.
+pub type ProgressResponse = ProgressReport;
 
 /// Input for creating a custom mission.
 #[derive(Debug, Clone, Deserialize)]
@@ -248,7 +259,9 @@ pub fn get_today_summary(db: &Database, profile_id: &str) -> Result<TodaySummary
 
         let created_today: i64 = conn.query_row(
             "SELECT COUNT(*) FROM fsrs_cards
-             WHERE profile_id = ?1 AND created_at LIKE ?2",
+             WHERE profile_id = ?1
+               AND created_at LIKE ?2
+               AND NOT (state = 'review' AND reps = 0 AND last_review_at IS NULL)",
             params![profile_id, format!("{today}%")],
             |r| r.get(0),
         )?;
@@ -620,6 +633,8 @@ pub fn get_progress_report(db: &Database, profile_id: &str, days: i64) -> Result
     let curriculum_coverage = get_curriculum_coverage(db, profile_id)?;
     let calibration = compute_calibration_summary(db, profile_id, clamped_days)?;
     let content_packs = list_content_packs(db)?;
+    let four_strands = get_four_strands_balance(db, profile_id, 7)?;
+    let placement_summary = get_latest_placement_summary(db, profile_id)?;
 
     db.with_conn(|conn| {
         let total_reviews: i64 = conn.query_row(
@@ -700,6 +715,17 @@ pub fn get_progress_report(db: &Database, profile_id: &str, days: i64) -> Result
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
 
+        // FSRS-6 retention vs. daily review workload curve.
+        let mut stab_stmt = conn.prepare(
+            "SELECT stability FROM fsrs_cards
+             WHERE profile_id = ?1 AND suspended = 0 AND stability > 0.0",
+        )?;
+        let stabilities: Vec<f64> = stab_stmt
+            .query_map([profile_id], |r| r.get::<_, f64>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let fsrs_workload_curve =
+            simulate_workload_curve(&stabilities, &[0.80, 0.85, 0.90, 0.93, 0.95]);
+
         Ok(ProgressReport {
             profile_id: profile_id.to_string(),
             days: clamped_days,
@@ -715,6 +741,9 @@ pub fn get_progress_report(db: &Database, profile_id: &str, days: i64) -> Result
             curriculum_coverage,
             calibration,
             content_packs,
+            four_strands,
+            fsrs_workload_curve,
+            placement_summary,
         })
     })
 }

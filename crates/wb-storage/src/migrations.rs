@@ -16,11 +16,18 @@ pub struct Migration {
 }
 
 /// Ordered list of all embedded schema migrations.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "001_initial_v2_schema",
-    sql: SCHEMA_V1_SQL,
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "001_initial_v2_schema",
+        sql: SCHEMA_V1_SQL,
+    },
+    Migration {
+        version: 2,
+        name: "002_sota_pedagogy",
+        sql: SCHEMA_V2_SOTA_PEDAGOGY_SQL,
+    },
+];
 
 /// Ensure `schema_migrations` exists and apply all pending migrations inside transactions.
 /// Returns the number of newly applied migrations.
@@ -444,4 +451,58 @@ CREATE TABLE IF NOT EXISTS mcp_audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_mcp_audit_created
     ON mcp_audit_logs(created_at DESC);
+"#;
+
+const SCHEMA_V2_SOTA_PEDAGOGY_SQL: &str = r#"
+-- =============================================================================
+-- Migration 002: v2.1 SOTA Pedagogy & SLA Tables (strictly additive)
+-- =============================================================================
+
+-- 1. Adaptive IRT Placement Sessions
+CREATE TABLE IF NOT EXISTS placement_sessions (
+    id TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL,
+    state_json TEXT NOT NULL,
+    estimated_cefr TEXT,
+    recommended_rank_floor INTEGER,
+    words_marked_familiar INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_placement_sessions_profile_created
+    ON placement_sessions(profile_id, created_at DESC);
+
+-- 2. Nation's Four Strands Activity Logs
+CREATE TABLE IF NOT EXISTS strand_logs (
+    id TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL,
+    strand TEXT NOT NULL,
+    duration_seconds REAL NOT NULL,
+    source TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_strand_logs_profile_created
+    ON strand_logs(profile_id, created_at);
+
+-- 3. 4-3-2 Speaking Fluency Runs & Timed Fluency Drills
+CREATE TABLE IF NOT EXISTS fluency_runs (
+    id TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL,
+    run_type TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    rounds_json TEXT NOT NULL,
+    wpm_delta_pct REAL NOT NULL,
+    pause_reduction_pct REAL NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_fluency_runs_profile_created
+    ON fluency_runs(profile_id, created_at DESC);
 "#;

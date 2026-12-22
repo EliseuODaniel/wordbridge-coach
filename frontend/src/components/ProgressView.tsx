@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Compass,
   Database,
   Download,
   HardDriveDownload,
   Info,
+  Layers,
   ShieldCheck,
+  Sliders,
 } from 'lucide-react';
 import { api } from '../services/api';
-import type { ProgressResponse, RuntimeMetrics } from '../types/contracts';
+import type { ProgressResponse, RuntimeMetrics, WorkloadPoint } from '../types/contracts';
 
 interface ProgressViewProps {
   profileId: string;
@@ -74,6 +77,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
+  const [selectedRetention, setSelectedRetention] = useState<number>(0.9);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -132,20 +136,50 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
   const calibration = progress?.calibration ?? null;
   const hasEnoughCalibration = calibration !== null && calibration.sample_size >= 20;
 
+  const workloadCurve: WorkloadPoint[] =
+    progress?.fsrs_workload_curve && progress.fsrs_workload_curve.length > 0
+      ? progress.fsrs_workload_curve
+      : [
+          { desired_retention: 0.8, estimated_daily_reviews: 12, avg_interval_days: 28 },
+          { desired_retention: 0.85, estimated_daily_reviews: 17, avg_interval_days: 20 },
+          { desired_retention: 0.9, estimated_daily_reviews: 24, avg_interval_days: 14 },
+          { desired_retention: 0.93, estimated_daily_reviews: 33, avg_interval_days: 10 },
+          { desired_retention: 0.95, estimated_daily_reviews: 45, avg_interval_days: 7 },
+        ];
+
+  const activeWorkloadPoint =
+    workloadCurve.find((p) => Math.abs(p.desired_retention - selectedRetention) < 0.005) ??
+    workloadCurve[Math.floor(workloadCurve.length / 2)];
+  const maxWorkloadReviews = Math.max(1, ...workloadCurve.map((p) => p.estimated_daily_reviews));
+  const placementSummary = progress?.placement_summary ?? null;
+  const fourStrands = progress?.four_strands ?? null;
+
   return (
     <div className="space-y-5">
       {/* Top KPI Row: Honest Curriculum Coverage + FSRS-6 Calibration */}
       <div className="grid gap-4 md:grid-cols-2">
         <section
-          className="rounded-2xl border p-5"
+          className="min-w-0 rounded-2xl border p-5"
           style={{
             backgroundColor: 'var(--bg-card)',
             borderColor: 'var(--border-subtle)',
           }}
         >
-          <h2 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
-            Cobertura honesta do currículo
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+              Cobertura honesta do currículo
+            </h2>
+            {placementSummary && (
+              <span
+                data-testid="progress-placement-badge"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                <Compass className="h-3.5 w-3.5" />
+                IRT {placementSummary.estimated_cefr} · {placementSummary.words_marked_familiar} consolidadas
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
             524 itens curados com frases contextuais dentro de 10.000 faixas de frequência NGSL + OpenSubtitles.
           </p>
@@ -179,7 +213,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
 
         {/* FSRS-6 Calibration Card */}
         <section
-          className="rounded-2xl border p-5"
+          className="min-w-0 rounded-2xl border p-5"
           style={{
             backgroundColor: 'var(--bg-card)',
             borderColor: 'var(--border-subtle)',
@@ -248,6 +282,171 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
               <strong style={{ color: 'var(--ink-primary)' }}>Dados insuficientes</strong> — complete ao menos 20 revisões FSRS para exibir a curva prevista vs observada e o erro de calibração (Brier/RMSE).
             </div>
           )}
+        </section>
+      </div>
+
+      {/* v2.1 Pedagogy Analytics: Nation's Four Strands (7d) + FSRS-6 Retention vs. Daily Reviews Simulator */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* Four Strands 7-Day Section */}
+        <section
+          className="min-w-0 rounded-2xl border p-5"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                4 Pilares de Paul Nation (7 dias)
+              </h2>
+            </div>
+            <span className="text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+              {fourStrands ? `${Math.round(fourStrands.total_minutes)} min totais` : 'Meta 25% cada'}
+            </span>
+          </div>
+
+          {fourStrands && fourStrands.strands.length > 0 ? (
+            <div className="mt-4 space-y-3">
+              {fourStrands.strands.map((s) => {
+                const pct = Math.min(100, Math.max(0, Math.round(s.actual_pct)));
+                return (
+                  <div key={s.strand} className="space-y-1 text-xs">
+                    <div className="flex items-center justify-between tabular-nums">
+                      <span className="font-medium" style={{ color: 'var(--ink-primary)' }}>
+                        {s.label_pt}
+                      </span>
+                      <span style={{ color: 'var(--ink-muted)' }}>
+                        {pct}% ({Math.round(s.minutes)} min)
+                      </span>
+                    </div>
+                    <div
+                      className="relative h-2 w-full overflow-hidden rounded-full"
+                      style={{ backgroundColor: 'var(--bg-elevated)' }}
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, pct * 2)}%`,
+                          backgroundColor:
+                            s.status === 'balanced' ? 'var(--success-border)' : 'var(--accent)',
+                        }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-1/2 w-0.5"
+                        style={{ backgroundColor: 'var(--ink-primary)', opacity: 0.4 }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              <p className="pt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                {fourStrands.rationale_pt}
+              </p>
+            </div>
+          ) : (
+            <div
+              className="mt-4 rounded-xl border border-dashed p-4 text-xs"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-muted)' }}
+            >
+              Continue estudando, lendo e praticando fala para visualizar o equilíbrio dos 4 pilares dos últimos 7 dias.
+            </div>
+          )}
+        </section>
+
+        {/* FSRS-6 Retention vs. Daily Reviews Simulator */}
+        <section
+          data-testid="fsrs-workload-simulator"
+          className="min-w-0 rounded-2xl border p-5"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sliders className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                Simulador FSRS-6: Retenção vs. Carga Diária
+              </h2>
+            </div>
+          </div>
+          <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            Compare quantas revisões por dia cada meta de retenção exige para o seu baralho atual.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Meta de retenção simulada">
+            {workloadCurve.map((pt) => {
+              const pctLabel = `${Math.round(pt.desired_retention * 100)}%`;
+              const active = Math.abs(pt.desired_retention - activeWorkloadPoint.desired_retention) < 0.005;
+              return (
+                <button
+                  key={pt.desired_retention}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setSelectedRetention(pt.desired_retention)}
+                  className="rounded-xl border px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+                    borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                    color: active ? 'var(--accent)' : 'var(--ink-secondary)',
+                  }}
+                >
+                  {pctLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs tabular-nums">
+            <div
+              className="rounded-xl border p-3"
+              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div style={{ color: 'var(--ink-muted)' }}>Revisões estimadas / dia</div>
+              <div className="mt-1 text-xl font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                ~{Math.round(activeWorkloadPoint.estimated_daily_reviews)}
+              </div>
+            </div>
+            <div
+              className="rounded-xl border p-3"
+              style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div style={{ color: 'var(--ink-muted)' }}>Intervalo médio</div>
+              <div className="mt-1 text-xl font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                {activeWorkloadPoint.avg_interval_days.toFixed(1)}d
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-1.5">
+            {workloadCurve.map((pt) => {
+              const widthPct = Math.max(8, Math.round((pt.estimated_daily_reviews / maxWorkloadReviews) * 100));
+              const active = Math.abs(pt.desired_retention - activeWorkloadPoint.desired_retention) < 0.005;
+              return (
+                <div key={pt.desired_retention} className="flex items-center gap-2 text-[11px] tabular-nums">
+                  <span className="w-8 font-medium" style={{ color: active ? 'var(--accent)' : 'var(--ink-muted)' }}>
+                    {Math.round(pt.desired_retention * 100)}%
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-elevated)' }}>
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${widthPct}%`,
+                        backgroundColor: active ? 'var(--accent)' : 'var(--border-strong)',
+                      }}
+                    />
+                  </div>
+                  <span className="w-14 text-right" style={{ color: 'var(--ink-secondary)' }}>
+                    {Math.round(pt.estimated_daily_reviews)}/dia
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </section>
       </div>
 
@@ -330,9 +529,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
       </section>
 
       {/* Installed Packs SHA-256 + Export / SQLite Backup */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section
-          className="rounded-2xl border p-5"
+          className="min-w-0 rounded-2xl border p-5"
           style={{
             backgroundColor: 'var(--bg-card)',
             borderColor: 'var(--border-subtle)',
@@ -383,7 +582,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
         </section>
 
         <section
-          className="flex flex-col justify-between rounded-2xl border p-5"
+          className="flex min-w-0 flex-col justify-between rounded-2xl border p-5"
           style={{
             backgroundColor: 'var(--bg-card)',
             borderColor: 'var(--border-subtle)',
@@ -400,7 +599,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
               Seus dados vivem localmente em SQLite (WAL). Exporte tudo em JSON aberto ou gere uma cópia instantânea do banco.
             </p>
             {metrics && (
-              <p className="mt-2 font-mono text-[11px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+              <p className="mt-2 break-all font-mono text-[11px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
                 {metrics.db_path} · {Math.max(1, Math.round(metrics.db_size_bytes / 1024))} KB
               </p>
             )}
@@ -410,7 +609,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ profileId }) => {
             {backupStatus && (
               <div
                 role="status"
-                className="rounded-xl border px-3 py-2 text-xs"
+                className="break-words rounded-xl border px-3 py-2 text-xs"
                 style={{
                   backgroundColor: 'var(--info-bg)',
                   borderColor: 'var(--info-border)',

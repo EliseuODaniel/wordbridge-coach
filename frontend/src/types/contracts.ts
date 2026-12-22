@@ -135,6 +135,40 @@ export interface CalibrationReport {
   log_loss: number;
 }
 
+export type StrandId = 'meaning_input' | 'meaning_output' | 'language_focused' | 'fluency';
+
+export interface StrandMetric {
+  strand: StrandId;
+  label_pt: string;
+  target_pct: number;
+  actual_pct: number;
+  minutes: number;
+  events: number;
+  status: 'balanced' | 'under' | 'over' | string;
+}
+
+export interface FourStrandsBalance {
+  window_days: number;
+  total_minutes: number;
+  strands: StrandMetric[];
+  recommended_strand: StrandId;
+  rationale_pt: string;
+}
+
+export interface WorkloadPoint {
+  desired_retention: number;
+  estimated_daily_reviews: number;
+  avg_interval_days: number;
+}
+
+export interface PlacementSummary {
+  estimated_cefr: string;
+  recommended_rank_floor: number;
+  words_marked_familiar: number;
+  weakest_domains: string[];
+  rationale_pt: string;
+}
+
 export interface ProgressResponse {
   profile_id: string;
   days: number;
@@ -147,6 +181,9 @@ export interface ProgressResponse {
   cefr_breakdown: CefrBreakdownItem[];
   skill_graph: SkillGraphItem[];
   calibration: CalibrationReport | null;
+  four_strands?: FourStrandsBalance;
+  fsrs_workload_curve?: WorkloadPoint[];
+  placement_summary?: PlacementSummary | null;
 }
 
 export interface ProfileExportResponse {
@@ -174,11 +211,61 @@ export interface IntervalPreviews {
   easy_days: number;
 }
 
+export interface DistractorOption {
+  lexicon_entry_id: string;
+  lemma: string;
+  display_text: string;
+  pt_br_gloss: string;
+}
+
+export interface ReductionCue {
+  written: string;
+  spoken: string;
+  note_pt: string;
+}
+
+export interface ConnectedSpeechSummary {
+  linking_cues: string[];
+  weak_forms: string[];
+  reductions: ReductionCue[];
+  ed_pronunciations: string[];
+  pt_br_watchouts: string[];
+}
+
+export interface ConstraintCheck {
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface ProgressiveHint {
+  level: number;
+  text: string;
+  reveals_answer: boolean;
+}
+
+export interface StoryboardStep {
+  step: number;
+  title: string;
+  visual_cue: string;
+  explanation_pt: string;
+}
+
+export interface L1InterferenceHit {
+  id: string;
+  category: string;
+  pt_br_pattern: string;
+  wrong_example: string;
+  natural_en: string;
+  explanation_pt: string;
+  tip_pt: string;
+}
+
 export interface StudyItem {
   card_id: string;
   lexicon_entry_id: string;
   sentence_id: string | null;
-  card_type: 'recognition' | 'recall' | 'cloze' | 'listening' | 'speaking';
+  card_type: 'recognition' | 'recall' | 'cloze' | 'listening' | 'speaking' | 'chunk_assembly';
   state: 'new' | 'learning' | 'review' | 'relearning';
   lemma: string;
   display_text: string;
@@ -197,6 +284,12 @@ export interface StudyItem {
   reps: number;
   lapses: number;
   interval_previews: IntervalPreviews;
+  distractors?: DistractorOption[];
+  fading_stage?: number;
+  exercise_kind?: string;
+  chunk_tiles?: string[];
+  why_now?: string;
+  connected_speech?: ConnectedSpeechSummary;
 }
 
 export interface StudyNextResponse {
@@ -211,6 +304,8 @@ export interface StudyAnswerRequest {
   response_text: string;
   rating?: 1 | 2 | 3 | 4;
   latency_ms: number;
+  hints_used?: number;
+  attempts?: number;
 }
 
 export interface StudyAnswerResponse {
@@ -225,6 +320,98 @@ export interface StudyAnswerResponse {
   stability: number;
   difficulty: number;
   scheduled_days: number;
+  due_at: string;
+  constraints?: ConstraintCheck[];
+  hint?: ProgressiveHint | null;
+  storyboard?: StoryboardStep[];
+  l1_trap?: L1InterferenceHit | null;
+}
+
+// Adaptive IRT Placement (v2.1)
+export interface PlacementProbe {
+  probe_id: string;
+  rank_band: string;
+  skill_code: string;
+  difficulty_b: number;
+  discrimination_a: number;
+  prompt_en: string;
+  sentence_en: string;
+  options: string[];
+  pt_br_hint?: string;
+  explanation_pt?: string;
+}
+
+export interface PlacementStartResponse {
+  session_id: string;
+  question_number: number;
+  total_questions: number;
+  theta: number;
+  se: number;
+  estimated_cefr: string;
+  probe: PlacementProbe;
+}
+
+export interface PlacementAnswerRequest {
+  session_id: string;
+  probe_id: string;
+  selected_option: string;
+  latency_ms?: number;
+}
+
+export interface PlacementAnswerResponse {
+  session_id: string;
+  correct: boolean;
+  correct_option: string;
+  explanation_pt: string;
+  theta: number;
+  se: number;
+  estimated_cefr: string;
+  question_number: number;
+  total_questions: number;
+  completed: boolean;
+  next_probe?: PlacementProbe | null;
+  summary?: PlacementSummary | null;
+}
+
+// Contrastive PT-BR -> EN Drills & Error Harvesting (v2.1)
+export interface ContrastiveDrill {
+  id: string;
+  category: string;
+  title_pt: string;
+  pt_br_trap: string;
+  prompt_en: string;
+  wrong_sentence: string;
+  correct_sentence: string;
+  options: string[];
+  answer: string;
+  explanation_pt: string;
+  tip_pt: string;
+}
+
+export interface ContrastiveDrillsResponse {
+  drills: ContrastiveDrill[];
+}
+
+export interface FluencySprintResponse {
+  items: StudyItem[];
+  target_seconds?: number;
+}
+
+export interface HarvestErrorRequest {
+  profile_id: string;
+  wrong_text: string;
+  natural_text: string;
+  target_lemma: string;
+  pt_br_gloss?: string;
+  explanation_pt?: string;
+  l1_category?: string;
+}
+
+export interface HarvestErrorResponse {
+  card_id: string;
+  lexicon_entry_id: string;
+  sentence_id: string;
+  target_lemma: string;
   due_at: string;
 }
 
@@ -256,6 +443,15 @@ export interface ReadingSentence {
   unknown_lemmas: string[];
 }
 
+export interface ReaderChunk {
+  phrase: string;
+  lemma_key: string;
+  sentence_index: number;
+  start_char: number;
+  end_char: number;
+  pt_br_gloss: string;
+}
+
 export interface ReadingAnalyzeResponse {
   reading: {
     id: string;
@@ -270,6 +466,20 @@ export interface ReadingAnalyzeResponse {
   i_plus_one_score: number;
   tokens: ReadingToken[];
   sentences: ReadingSentence[];
+  chunks?: ReaderChunk[];
+}
+
+export interface GenerateIPlus1Request {
+  profile_id: string;
+  domain?: string;
+  cefr_level?: string;
+  topic?: string;
+}
+
+export interface GenerateIPlus1Response {
+  reading: ReadingListItem;
+  woven_lemmas: string[];
+  rationale_pt?: string;
 }
 
 export interface ReadingMineRequest {
@@ -326,6 +536,45 @@ export interface SpeechAssessResponse {
   cer: number;
   pronunciation_score: number;
   word_diffs: WordDiffItem[];
+}
+
+export interface ShadowingItem {
+  id: string;
+  card_id?: string | null;
+  cefr_level: string;
+  domain?: string;
+  text_en: string;
+  translation_pt: string;
+  target_lemma?: string;
+  ipa?: string | null;
+  connected_speech: ConnectedSpeechSummary;
+}
+
+export interface ShadowingQueueResponse {
+  items: ShadowingItem[];
+}
+
+export interface Fluency432Round {
+  round: 1 | 2 | 3;
+  target_seconds: number;
+  actual_seconds: number;
+  estimated_wpm: number;
+  pause_ratio: number;
+  voiced_pct: number;
+}
+
+export interface Fluency432Request {
+  profile_id: string;
+  topic: string;
+  mode: 'compact' | 'classic';
+  rounds: Fluency432Round[];
+}
+
+export interface Fluency432Response {
+  run_id: string;
+  wpm_delta_pct: number;
+  pause_reduction_pct: number;
+  feedback_pt: string;
 }
 
 export interface MissionItem {
@@ -459,10 +708,19 @@ export interface AssistantThreadDetail {
   proposals: AssistantProposal[];
 }
 
+export interface HarvestableError {
+  wrong_text: string;
+  natural_text: string;
+  target_lemma: string;
+  explanation_pt: string;
+  l1_category: string;
+}
+
 export interface AssistantTurnResponse {
   user_message: AssistantMessage;
   assistant_message: AssistantMessage;
   proposals: AssistantProposal[];
+  harvestable_errors?: HarvestableError[];
 }
 
 export interface AssistantContextSnapshot {

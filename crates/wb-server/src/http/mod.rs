@@ -3,6 +3,7 @@
 
 pub mod assistant;
 pub mod health;
+pub mod placement;
 pub mod profiles;
 pub mod progress;
 pub mod readings;
@@ -31,6 +32,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/today", get(progress::today))
         .route("/api/v1/progress", get(progress::progress))
         .route("/api/v1/missions", get(progress::missions))
+        .route("/api/v1/placement/start", post(placement::start))
+        .route("/api/v1/placement/answer", post(placement::answer))
+        .route("/api/v1/strands/balance", get(placement::strands_balance))
         .route(
             "/api/v1/profiles",
             get(profiles::list).post(profiles::create),
@@ -44,14 +48,29 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/study/next", get(study::next_items))
         .route("/api/v1/study/answer", post(study::answer))
         .route(
+            "/api/v1/study/contrastive-drills",
+            get(study::contrastive_drills),
+        )
+        .route("/api/v1/study/fluency-sprint", get(study::fluency_sprint))
+        .route("/api/v1/study/harvest-error", post(study::harvest_error))
+        .route(
             "/api/v1/readings",
             get(readings::list).post(readings::create),
+        )
+        .route(
+            "/api/v1/readings/generate-i-plus-1",
+            post(readings::generate_i_plus_1),
         )
         .route("/api/v1/readings/{id}/analyze", get(readings::analyze))
         .route("/api/v1/readings/{id}/mine", post(readings::mine))
         .route("/api/v1/speech/capabilities", get(speech::capabilities))
         .route("/api/v1/speech/tts", get(speech::tts))
         .route("/api/v1/speech/assess", post(speech::assess))
+        .route(
+            "/api/v1/speech/shadowing-queue",
+            get(speech::shadowing_queue),
+        )
+        .route("/api/v1/speech/fluency-432", post(speech::fluency_432))
         .route(
             "/api/v1/assistant/capabilities",
             get(assistant::capabilities),

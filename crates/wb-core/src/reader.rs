@@ -48,6 +48,17 @@ pub struct ExtractedSentence {
     pub unknown_lemmas: Vec<String>,
 }
 
+/// Detected multi-word English collocation or phrasal verb inside a reading passage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReaderChunk {
+    pub phrase: String,
+    pub lemma_key: String,
+    pub sentence_index: usize,
+    pub start_char: usize,
+    pub end_char: usize,
+    pub pt_br_gloss: String,
+}
+
 /// Complete `i+1` coverage analysis for a reading passage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadingAnalysis {
@@ -65,7 +76,11 @@ pub struct ReadingAnalysis {
     pub band: IPlusOneBand,
     pub tokens: Vec<AnalyzedToken>,
     pub sentences: Vec<ExtractedSentence>,
+    pub chunks: Vec<ReaderChunk>,
 }
+
+/// Convenience alias for `ReadingAnalysis`.
+pub type ReaderAnalysis = ReadingAnalysis;
 
 /// Extracts sentence spans `(start_byte, end_byte)` from an English passage.
 pub fn extract_sentence_spans(text: &str) -> Vec<(usize, usize)> {
@@ -293,6 +308,7 @@ pub fn analyze_reading_text(
 
     // Peak score (1.0) at 0.94 known coverage, falling off smoothly away from 0.94.
     let i_plus_one_score = (1.0 - (known_ratio - 0.94).abs() * 3.0).clamp(0.0, 1.0);
+    let chunks = detect_reader_chunks(text, &tokens);
 
     ReadingAnalysis {
         total_words,
@@ -306,7 +322,246 @@ pub fn analyze_reading_text(
         band,
         tokens,
         sentences,
+        chunks,
     }
+}
+
+struct ChunkPattern {
+    lemma_key: &'static str,
+    variants: &'static [&'static [&'static str]],
+    pt_br_gloss: &'static str,
+}
+
+const CHUNK_PATTERNS: &[ChunkPattern] = &[
+    ChunkPattern {
+        lemma_key: "look_forward_to",
+        variants: &[
+            &["look", "forward", "to"],
+            &["looks", "forward", "to"],
+            &["looking", "forward", "to"],
+            &["looked", "forward", "to"],
+        ],
+        pt_br_gloss: "aguardar ansiosamente por",
+    },
+    ChunkPattern {
+        lemma_key: "take_care_of",
+        variants: &[
+            &["take", "care", "of"],
+            &["takes", "care", "of"],
+            &["taking", "care", "of"],
+            &["took", "care", "of"],
+            &["taken", "care", "of"],
+        ],
+        pt_br_gloss: "cuidar de",
+    },
+    ChunkPattern {
+        lemma_key: "in_charge_of",
+        variants: &[&["in", "charge", "of"]],
+        pt_br_gloss: "responsável por",
+    },
+    ChunkPattern {
+        lemma_key: "as_soon_as",
+        variants: &[&["as", "soon", "as"]],
+        pt_br_gloss: "assim que",
+    },
+    ChunkPattern {
+        lemma_key: "run_out_of",
+        variants: &[
+            &["run", "out", "of"],
+            &["runs", "out", "of"],
+            &["running", "out", "of"],
+            &["ran", "out", "of"],
+        ],
+        pt_br_gloss: "ficar sem / esgotar",
+    },
+    ChunkPattern {
+        lemma_key: "make_sure",
+        variants: &[
+            &["make", "sure"],
+            &["makes", "sure"],
+            &["making", "sure"],
+            &["made", "sure"],
+        ],
+        pt_br_gloss: "garantir / certificar-se",
+    },
+    ChunkPattern {
+        lemma_key: "find_out",
+        variants: &[
+            &["find", "out"],
+            &["finds", "out"],
+            &["finding", "out"],
+            &["found", "out"],
+        ],
+        pt_br_gloss: "descobrir",
+    },
+    ChunkPattern {
+        lemma_key: "figure_out",
+        variants: &[
+            &["figure", "out"],
+            &["figures", "out"],
+            &["figuring", "out"],
+            &["figured", "out"],
+        ],
+        pt_br_gloss: "entender / resolver",
+    },
+    ChunkPattern {
+        lemma_key: "get_up",
+        variants: &[
+            &["get", "up"],
+            &["gets", "up"],
+            &["getting", "up"],
+            &["got", "up"],
+        ],
+        pt_br_gloss: "levantar-se",
+    },
+    ChunkPattern {
+        lemma_key: "set_up",
+        variants: &[&["set", "up"], &["sets", "up"], &["setting", "up"]],
+        pt_br_gloss: "configurar / montar",
+    },
+    ChunkPattern {
+        lemma_key: "pick_up",
+        variants: &[
+            &["pick", "up"],
+            &["picks", "up"],
+            &["picking", "up"],
+            &["picked", "up"],
+        ],
+        pt_br_gloss: "buscar / pegar / aprender rapidamente",
+    },
+    ChunkPattern {
+        lemma_key: "work_out",
+        variants: &[
+            &["work", "out"],
+            &["works", "out"],
+            &["working", "out"],
+            &["worked", "out"],
+        ],
+        pt_br_gloss: "dar certo / exercitar-se / resolver",
+    },
+    ChunkPattern {
+        lemma_key: "at_least",
+        variants: &[&["at", "least"]],
+        pt_br_gloss: "pelo menos",
+    },
+    ChunkPattern {
+        lemma_key: "on_time",
+        variants: &[&["on", "time"]],
+        pt_br_gloss: "pontualmente / na hora certa",
+    },
+    ChunkPattern {
+        lemma_key: "in_time",
+        variants: &[&["in", "time"]],
+        pt_br_gloss: "a tempo",
+    },
+    ChunkPattern {
+        lemma_key: "catch_up",
+        variants: &[
+            &["catch", "up"],
+            &["catches", "up"],
+            &["catching", "up"],
+            &["caught", "up"],
+        ],
+        pt_br_gloss: "colocar em dia / alcançar",
+    },
+    ChunkPattern {
+        lemma_key: "follow_up",
+        variants: &[
+            &["follow", "up"],
+            &["follows", "up"],
+            &["following", "up"],
+            &["followed", "up"],
+        ],
+        pt_br_gloss: "dar continuidade / fazer acompanhamento",
+    },
+    ChunkPattern {
+        lemma_key: "break_down",
+        variants: &[
+            &["break", "down"],
+            &["breaks", "down"],
+            &["breaking", "down"],
+            &["broke", "down"],
+            &["broken", "down"],
+        ],
+        pt_br_gloss: "quebrar / dividir em partes",
+    },
+    ChunkPattern {
+        lemma_key: "give_up",
+        variants: &[
+            &["give", "up"],
+            &["gives", "up"],
+            &["giving", "up"],
+            &["gave", "up"],
+            &["given", "up"],
+        ],
+        pt_br_gloss: "desistir",
+    },
+    ChunkPattern {
+        lemma_key: "deal_with",
+        variants: &[
+            &["deal", "with"],
+            &["deals", "with"],
+            &["dealing", "with"],
+            &["dealt", "with"],
+        ],
+        pt_br_gloss: "lidar com",
+    },
+];
+
+fn byte_to_char_index(text: &str, byte_idx: usize) -> usize {
+    text[..byte_idx].chars().count()
+}
+
+/// Detects common English multi-word collocations and phrasal verbs from tokenized text.
+pub fn detect_reader_chunks(text: &str, tokens: &[AnalyzedToken]) -> Vec<ReaderChunk> {
+    let lowers: Vec<String> = tokens
+        .iter()
+        .map(|t| t.surface.to_ascii_lowercase())
+        .collect();
+    let mut chunks = Vec::new();
+    let mut i = 0usize;
+
+    while i < tokens.len() {
+        let mut matched: Option<(usize, &ChunkPattern)> = None;
+        for pattern in CHUNK_PATTERNS {
+            for variant in pattern.variants {
+                let len = variant.len();
+                if i + len > tokens.len() {
+                    continue;
+                }
+                let sent_idx = tokens[i].sentence_index;
+                if tokens[i..i + len].iter().any(|t| t.sentence_index != sent_idx) {
+                    continue;
+                }
+                if lowers[i..i + len]
+                    .iter()
+                    .zip(variant.iter())
+                    .all(|(actual, expected)| actual == expected)
+                    && matched.is_none_or(|(best_len, _)| len > best_len)
+                {
+                    matched = Some((len, pattern));
+                }
+            }
+        }
+
+        if let Some((len, pattern)) = matched {
+            let start_byte = tokens[i].start_byte;
+            let end_byte = tokens[i + len - 1].end_byte;
+            chunks.push(ReaderChunk {
+                phrase: text[start_byte..end_byte].to_string(),
+                lemma_key: pattern.lemma_key.to_string(),
+                sentence_index: tokens[i].sentence_index,
+                start_char: byte_to_char_index(text, start_byte),
+                end_char: byte_to_char_index(text, end_byte),
+                pt_br_gloss: pattern.pt_br_gloss.to_string(),
+            });
+            i += len;
+        } else {
+            i += 1;
+        }
+    }
+
+    chunks
 }
 
 #[cfg(test)]
@@ -338,5 +593,31 @@ mod tests {
         }
         assert_eq!(analysis.sentences[0].unknown_lemmas, vec!["weekday"]);
         assert!(analysis.sentences[1].unknown_lemmas.is_empty());
+    }
+
+    #[test]
+    fn detects_collocations_and_phrasal_verbs_with_char_offsets() {
+        let text = "We look forward to meeting you on time. Please make sure we don't run out of coffee and figure out how to deal with delays.";
+        let known: HashSet<String> = HashSet::new();
+        let learning: HashSet<String> = HashSet::new();
+        let analysis = analyze_reading_text(text, &known, &learning);
+
+        let keys: Vec<&str> = analysis.chunks.iter().map(|c| c.lemma_key.as_str()).collect();
+        assert!(keys.contains(&"look_forward_to"));
+        assert!(keys.contains(&"on_time"));
+        assert!(keys.contains(&"make_sure"));
+        assert!(keys.contains(&"run_out_of"));
+        assert!(keys.contains(&"figure_out"));
+        assert!(keys.contains(&"deal_with"));
+
+        for chunk in &analysis.chunks {
+            let sliced: String = text
+                .chars()
+                .skip(chunk.start_char)
+                .take(chunk.end_char - chunk.start_char)
+                .collect();
+            assert_eq!(sliced, chunk.phrase);
+            assert!(!chunk.pt_br_gloss.is_empty());
+        }
     }
 }

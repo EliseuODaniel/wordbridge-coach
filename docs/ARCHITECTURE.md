@@ -30,10 +30,12 @@ flowchart LR
 ## Workspace Rust (`crates/`)
 
 ### 1. `wb-core` (Domínio puro, sem I/O)
-- **`fsrs.rs`:** implementação nativa do algoritmo **FSRS-6** (`FsrsScheduler`, `FsrsCardState`, `Rating`), validada com tolerância `<= 1e-3` contra traços de referência do `fsrs==6.3.0`.
-- **`evaluator.rs`:** avaliação determinística de respostas textuais/cloze e cálculo de métricas de fala (WER/CER).
-- **`reader.rs`:** tokenização de textos em inglês, análise de cobertura lexical (`known_ratio`) e suporte a *sentence mining*.
-- **`policy.rs` e `pedagogy.rs`:** política de seleção de fila diária, atualização de grafo de habilidades (`skill_edges`) e calibração.
+- **`fsrs.rs`:** implementação nativa do algoritmo **FSRS-6** (`FsrsScheduler`, `FsrsCardState`, `Rating`), validada com tolerância `<= 1e-3` contra traços de referência do `fsrs==6.3.0`, além de *interval fuzzing* determinístico (`±5%` para `>= 7d`) e simulador de carga (`simulate_workload_curve`).
+- **`placement.rs`:** teste diagnóstico adaptativo **IRT 2PL** (banco de 24 itens A1–B2, estimador Bayesiano EAP, seleção por máxima informação de Fisher).
+- **`contrastive.rs` e `connected_speech.rs`:** catálogo contrastivo **PT-BR → EN** (32 armadilhas L1 em 5 categorias), detecção de interferência em respostas e *roleplay* (`detect_l1_traps_in_utterance`), e anotações de fala conectada (*linking*, formas fracas, reduções, `-ed`).
+- **`evaluator.rs`:** avaliação determinística de respostas/cloze/montagem de chunks (`build_chunk_tiles`, `evaluate_chunk_assembly`), restrições, dicas progressivas, *storyboard* e detecção L1 (`l1_trap`).
+- **`reader.rs`:** tokenização de textos em inglês, análise de cobertura lexical (`known_ratio`), detecção de colocações/phrasal verbs (`chunks`) e suporte a *sentence mining*.
+- **`policy.rs` e `pedagogy.rs`:** equilíbrio dos **Quatro Pilares de Paul Nation** (`compute_four_strands_balance`), política fail-closed de ferramentas MCP, validação `wb-visual` e supervisor Socrático.
 - **`content.rs`:** parsers e validadores dos pacotes de conteúdo versionados em `data/`.
 
 ### 2. `wb-storage` (SQLite WAL + FTS5)
@@ -42,7 +44,7 @@ flowchart LR
   - `PRAGMA journal_mode = WAL;`
   - `PRAGMA synchronous = NORMAL;`
   - `PRAGMA busy_timeout = 5000;`
-- **15 tabelas core** + tabela virtual **`lexicon_fts`** (FTS5 `unicode61 remove_diacritics 2` sincronizada via triggers). Contrato completo em [`docs/V2_CONTRACTS.md`](V2_CONTRACTS.md).
+- **18 tabelas** (15 core v2.0 + 3 tabelas aditivas v2.1 em `002_sota_pedagogy`: `placement_sessions`, `strand_logs`, `fluency_runs`) + tabela virtual **`lexicon_fts`** (FTS5 `unicode61 remove_diacritics 2` sincronizada via triggers). Contrato completo em [`docs/V2_CONTRACTS.md`](V2_CONTRACTS.md).
 - **Seeding idempotente (`seed.rs`):** carrega automaticamente o léxico, frases cotidianas (`everyday_en_v3`), leituras iniciais e missões quando o banco inicia vazio.
 - **Backup online verificado (`db.rs`):** executa `VACUUM INTO` seguido de `PRAGMA integrity_check == ok` sem derrubar o servidor.
 
@@ -61,10 +63,10 @@ flowchart LR
   - `wordbridge export-openapi [--check] [--output <spec.json>]`
 - **Segurança fail-closed:** bind padrão em `127.0.0.1`. Qualquer tentativa de bind fora de loopback sem `--auth-token` / `WORDBRIDGE_AUTH_TOKEN` aborta antes de abrir sockets ou banco.
 - **SPA embutida (`assets.rs`):** serve `frontend/dist/` diretamente do executável com fallback de rota para `index.html`.
-- **MCP nativo (`mcp/mod.rs`):** expõe 12 ferramentas via `stdio` e Streamable HTTP (`/mcp`):
-  - Leitura: `get_learner_snapshot`, `get_due_queue`, `get_weak_words`, `get_skill_graph`, `search_lexicon_fts`, `get_calibration_report`, `list_missions`
-  - Ações/Propostas: `build_custom_session`, `create_study_mission`, `import_reading_text`, `mine_sentence_card`, `propose_sentence_variants`
-- **Adro AI Gateway (`ai_gateway/mod.rs`):** camada unificada de assistência pedagógica com autodetecção de `agy`, `codex`, APIs externas opcionais (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENCODE_API_KEY`) e fallback determinístico offline (`mock`). Suporta blocos visuais (`wb-visual`) e fluxo de propostas (`assistant_proposals`) que exigem aprovação explícita do usuário antes de mutar dados de estudo.
+- **MCP nativo (`mcp/mod.rs`):** expõe 14 ferramentas via `stdio` e Streamable HTTP (`/mcp`):
+  - Leitura: `get_learner_snapshot`, `get_due_queue`, `get_weak_words`, `get_skill_graph`, `search_lexicon_fts`, `get_calibration_report`, `list_missions`, `get_four_strands_balance`
+  - Ações/Propostas: `build_custom_session`, `create_study_mission`, `import_reading_text`, `generate_i_plus_1_story`, `mine_sentence_card`, `propose_sentence_variants`
+- **Adro AI Gateway (`ai_gateway/mod.rs`):** camada unificada de assistência pedagógica com autodetecção de `agy`, `codex`, APIs externas opcionais (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENCODE_API_KEY`) e fallback determinístico offline (`mock`). Inclui análise contrastiva PT-BR → EN, geração de histórias personalizadas *i+1* (`generate_i_plus_1_story`), extração de `harvestable_errors` em turnos de *roleplay*, blocos visuais (`wb-visual`) e fluxo de propostas (`assistant_proposals`) com aprovação explícita do usuário.
 
 ## Frontend (`frontend/`)
 

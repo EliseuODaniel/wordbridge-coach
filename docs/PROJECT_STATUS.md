@@ -11,26 +11,26 @@ O stack legado v1 (FastAPI, PostgreSQL, Alembic, Nginx, serviço TTS Python e Do
 ## Estado verificado por camada
 
 ### 1. Domínio (`crates/wb-core`)
-- **FSRS-6 nativo:** implementado em Rust com paridade numérica `< 1e-3` frente aos traços de referência `fsrs==6.3.0`, coberto por asserções golden 100% independentes de Python.
-- **Avaliador e Leitor:** avaliação determinística de respostas/cloze, métricas de fala (WER/CER), tokenização de leituras, cobertura lexical e políticas de fila diária.
+- **FSRS-6 nativo:** implementado em Rust com paridade numérica `< 1e-3` frente aos traços de referência `fsrs==6.3.0`, *interval fuzzing* (`±5%` para `>= 7d`) e simulador de carga diária (`80%–95%`).
+- **Pedagogia SOTA v2.1:** teste adaptativo **IRT 2PL** (`placement.rs`, 24 probes A1–B2), catálogo contrastivo **PT-BR → EN** (`contrastive.rs`, 32 armadilhas L1), anotações de fala conectada (`connected_speech.rs`), **Quatro Pilares de Paul Nation** (`pedagogy.rs`), montagem de chunks (`evaluator.rs`) e extração de colocações no leitor (`reader.rs`).
 
 ### 2. Persistência (`crates/wb-storage`)
-- **SQLite WAL + FTS5:** 15 tabelas core + `lexicon_fts` (com triggers de sincronização), `PRAGMA foreign_keys = ON`, `journal_mode = WAL`, `synchronous = NORMAL`, `busy_timeout = 5000`.
-- **Seeding idempotente:** auto-seed automático no boot quando o léxico está vazio, a partir de `data/` (léxico NGSL, frases cotidianas `everyday_en_v3`, leituras iniciais e missões).
-- **Portabilidade e backup:** exportação JSON versionada (`wordbridge-export-v2`) e backup online verificado (`VACUUM INTO` + `PRAGMA integrity_check == ok`).
+- **SQLite WAL + FTS5:** 18 tabelas (15 core v2.0 + migração aditiva `002_sota_pedagogy` com `placement_sessions`, `strand_logs` e `fluency_runs`) + `lexicon_fts`, `PRAGMA foreign_keys = ON`, `journal_mode = WAL`, `synchronous = NORMAL`, `busy_timeout = 5000`.
+- **Fila & FSRS v2.1:** distratores semânticos por POS + banda CEFR, dispersão de lemas, fronteira familiar pós-placement, sprint de fluência, fila dinâmica de *shadowing* e colheita de erros (`harvest_error_card`).
+- **Seeding idempotente e backup:** auto-seed automático a partir de `data/`, exportação JSON (`wordbridge-export-v2`) e backup online verificado (`VACUUM INTO` + `PRAGMA integrity_check == ok`).
 
 ### 3. Fala offline (`crates/wb-speech`)
 - **TTS:** detecção automática de Piper ou Windows SAPI com cache determinístico em disco.
 - **ASR:** integração local opcional com `whisper.cpp`, sem persistência de áudio bruto, com relatório de diagnóstico em `wordbridge setup-audio --check`.
 
 ### 4. Servidor, MCP e Adro AI Gateway (`crates/wb-server`)
-- **CLI e HTTP:** subcomandos `serve`, `mcp`, `seed`, `backup`, `setup-audio`, `export-openapi`; API `/api/v1/*`, `/health`, `/api/v1/runtime/metrics` e SPA embutida via `rust-embed`.
+- **CLI e HTTP v2.1:** subcomandos `serve`, `mcp`, `seed`, `backup`, `setup-audio`, `export-openapi`; API `/api/v1/*` (incluindo placement IRT, Four Strands, clínica contrastiva, sprint de fluência, colheita de erros, fila dinâmica de shadowing, fluência 4-3-2 e geração de histórias *i+1*), `/health`, `/api/v1/runtime/metrics` e SPA embutida via `rust-embed`.
 - **Segurança fail-closed:** bind padrão `127.0.0.1:3007`; bind não-loopback exige `--auth-token` / `WORDBRIDGE_AUTH_TOKEN`.
-- **MCP:** 12 ferramentas JSON-RPC 2.0 via `stdio` (`wordbridge mcp`, logs estritamente em `stderr`) e Streamable HTTP (`/mcp`).
-- **Adro AI Gateway:** autodetecção de `agy`, `codex`, APIs externas opcionais ou fallback `mock`, com suporte a blocos visuais (`wb-visual`) e aprovação humana explícita para propostas (`assistant_proposals`).
+- **MCP:** 14 ferramentas JSON-RPC 2.0 via `stdio` (`wordbridge mcp`, logs estritamente em `stderr`) e Streamable HTTP (`/mcp`), incluindo `get_four_strands_balance` e `generate_i_plus_1_story`.
+- **Adro AI Gateway:** autodetecção de `agy`, `codex`, APIs externas opcionais ou fallback `mock`, com análise contrastiva PT-BR → EN, geração de histórias *i+1*, extração de `harvestable_errors`, blocos visuais (`wb-visual`) e aprovação humana explícita para propostas (`assistant_proposals`).
 
 ### 5. Frontend (`frontend/`)
-- **Editorial Calm UI:** 5 superfícies (**Hoje**, **Estudar**, **Leitor**, **Falar / Conversar**, **Progresso**), gestão de perfis (`ProfileModal`), tema claro/escuro (`ThemePopover`) e **Adro Assistant Dock** (`AssistantDock` + `WbVisualCard`).
+- **Editorial Calm UI v2.1:** 5 superfícies (**Hoje** com Quatro Pilares + modal de Placement IRT, **Estudar** com 4 modos incluindo Chunks, Clínica PT→EN e Fluência 60s, **Leitor** com player sincronizado por frase, destaque de chunks e gerador *i+1*, **Falar / Conversar** com Shadowing dinâmico + fala conectada, Fluência 4-3-2 e Roleplay com colheita de erros em 1 clique, **Progresso** com Quatro Pilares e simulador de carga FSRS-6), gestão de perfis (`ProfileModal`), tema claro/escuro (`ThemePopover`) e **Adro Assistant Dock** (`AssistantDock` + `WbVisualCard`).
 
 ### 6. Operações e CI
 - **Scripts Windows (`scripts/windows/`):** `Run-WordBridge.ps1` (com `-OpenBrowser`) e `Invoke-WordBridgeBackup.ps1` (retenção de 30 snapshots verificados, compatível com Restic/Litestream).

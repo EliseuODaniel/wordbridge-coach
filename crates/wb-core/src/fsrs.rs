@@ -680,6 +680,75 @@ pub fn promotes_independent_mastery(rating: Rating, support_used: bool) -> bool 
     !support_used && matches!(rating, Rating::Good | Rating::Easy)
 }
 
+/// Applies deterministic hash-based interval fuzzing (`±5%`) for intervals `>= 7.0` days
+/// to prevent review bunching while keeping short intervals and golden tests deterministic.
+pub fn apply_interval_fuzz(days: f64, seed: u64) -> f64 {
+    if !days.is_finite() || days < 7.0 {
+        return days;
+    }
+    // SplitMix64 mixing on seed + days bit pattern
+    let mut z = seed
+        .wrapping_add(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add(days.to_bits());
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+
+    // Map to [-0.05, +0.05]
+    let unit = (z as f64) / (u64::MAX as f64); // [0.0, 1.0]
+    let delta = (unit * 2.0 - 1.0) * 0.05;
+    (days * (1.0 + delta)).max(1.0)
+}
+
+/// Single point on the FSRS retention-vs-workload tradeoff curve.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WorkloadPoint {
+    pub desired_retention: f64,
+    pub estimated_daily_reviews: f64,
+    pub avg_interval_days: f64,
+}
+
+/// Simulates steady-state daily review workload and average interval across candidate
+/// `desired_retention` targets for a deck's current card `stabilities`.
+pub fn simulate_workload_curve(stabilities: &[f64], retentions: &[f64]) -> Vec<WorkloadPoint> {
+    let decay = -FSRS_DEFAULT_DECAY;
+    let factor = 0.9_f64.powf(1.0 / decay) - 1.0;
+
+    let valid_stabilities: Vec<f64> = stabilities
+        .iter()
+        .copied()
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .collect();
+
+    retentions
+        .iter()
+        .copied()
+        .map(|raw_r| {
+            let r = raw_r.clamp(0.50, 0.99);
+            if valid_stabilities.is_empty() {
+                return WorkloadPoint {
+                    desired_retention: r,
+                    estimated_daily_reviews: 0.0,
+                    avg_interval_days: 0.0,
+                };
+            }
+            let multiplier = (r.powf(1.0 / decay) - 1.0) / factor;
+            let mut total_daily_reviews = 0.0;
+            let mut total_interval = 0.0;
+            for &s in &valid_stabilities {
+                let interval = (s * multiplier).clamp(1.0, 36_500.0);
+                total_daily_reviews += 1.0 / interval;
+                total_interval += interval;
+            }
+            WorkloadPoint {
+                desired_retention: r,
+                estimated_daily_reviews: total_daily_reviews,
+                avg_interval_days: total_interval / valid_stabilities.len() as f64,
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -767,5 +836,31 @@ mod tests {
         assert_eq!(o4.card.state, CardState::Relearning);
         assert_eq!(o4.card.lapses, 1);
         assert!(o4.stability_after < o3.stability_after);
+    }
+
+    #[test]
+    fn interval_fuzz_is_deterministic_bounded_and_skips_short_intervals() {
+        assert_eq!(apply_interval_fuzz(3.0, 42), 3.0);
+        assert_eq!(apply_interval_fuzz(6.99, 42), 6.99);
+
+        let f1 = apply_interval_fuzz(30.0, 12345);
+        let f2 = apply_interval_fuzz(30.0, 12345);
+        assert_eq!(f1, f2);
+        assert!((28.5..=31.5).contains(&f1));
+
+        let f3 = apply_interval_fuzz(30.0, 99999);
+        assert!((28.5..=31.5).contains(&f3));
+        assert_ne!(f1, f3);
+    }
+
+    #[test]
+    fn workload_curve_increases_reviews_with_higher_retention() {
+        let stabilities = vec![5.0, 12.0, 30.0, 60.0, 90.0];
+        let curve = simulate_workload_curve(&stabilities, &[0.80, 0.90, 0.95]);
+        assert_eq!(curve.len(), 3);
+        assert!(curve[0].avg_interval_days > curve[1].avg_interval_days);
+        assert!(curve[1].avg_interval_days > curve[2].avg_interval_days);
+        assert!(curve[0].estimated_daily_reviews < curve[1].estimated_daily_reviews);
+        assert!(curve[1].estimated_daily_reviews < curve[2].estimated_daily_reviews);
     }
 }

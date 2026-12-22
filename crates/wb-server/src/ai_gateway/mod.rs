@@ -27,7 +27,7 @@ use wb_core::policy::{
     redact_secrets, validate_socratic_response, validate_visual_block_json, SocraticMode,
 };
 
-/// Allowlisted WordBridge MCP tool names exposed to Codex Agent mode.
+/// Allowlisted WordBridge MCP tool names exposed to Codex Agent mode (14 tools in v2.1).
 pub const WORDBRIDGE_MCP_TOOLS: &[&str] = &[
     "get_learner_snapshot",
     "get_due_queue",
@@ -36,18 +36,29 @@ pub const WORDBRIDGE_MCP_TOOLS: &[&str] = &[
     "search_lexicon_fts",
     "get_calibration_report",
     "list_missions",
+    "get_four_strands_balance",
     "build_custom_session",
     "create_study_mission",
     "import_reading_text",
+    "generate_i_plus_1_story",
     "mine_sentence_card",
     "propose_sentence_variants",
 ];
 
 /// System preamble injected on fresh WordBridge AI Coach sessions.
 pub const WORDBRIDGE_SYSTEM_PREAMBLE: &str = "\
-You are the WordBridge Coach v2 AI Tutor helping a Brazilian Portuguese (pt-BR) learner master English (EN). \
+You are the WordBridge Coach v2.1 AI Tutor helping a Brazilian Portuguese (pt-BR) learner master English (EN). \
 Respond concisely in clear pt-BR (with natural English examples and collocations). \
 Format responses in clean Markdown (headings, **bold**, bullet lists, tables, > [!TIP] / > [!NOTE] callouts). \
+PT-BR -> EN L1 Contrastive Analysis & Delayed-Feedback guidance: \
+- Watch specifically for Brazilian Portuguese L1 transfer traps: false cognates (actually/currently, pretend/intend, push/pull, parents/relatives, lunch/snack), \
+collocations (make vs do, take a decision -> make a decision, have 25 years -> be 25 years old), \
+prepositions (depend on, interested in, married to, good at, listen to), \
+syntax transfer (dummy 'it' in 'it is raining', double negatives, missing auxiliary 'do' in questions, 'people are'), \
+and phonology watchouts (word-final epenthesis, TH /theta/, initial R vs H, dark L). \
+- In conversation/roleplay mode, prioritize communicative flow: use gentle natural recasts and delayed feedback at the end of the turn rather than interrupting mid-thought. \
+- When you spot a clear L1 mistake in the learner's English, you may optionally append a fenced ```wb-recast JSON array of objects \
+[{\"wrong_text\":\"...\",\"natural_text\":\"...\",\"target_lemma\":\"...\",\"explanation_pt\":\"...\",\"l1_category\":\"false_cognate|collocation|preposition|syntax_transfer|phonology\"}] so the learner can turn it into an FSRS-6 card in one click. \
 Pedagogical Socratic rules: \
 1) In guided practice on try 1, NEVER reveal the exact target answer directly — give a focused clue or constraint instead. \
 2) In conversation/roleplay mode, ask AT MOST ONE question per turn. \
@@ -133,6 +144,46 @@ pub struct AiTurnRequest {
     pub history: Vec<(String, String)>,
 }
 
+/// Flat harvestable L1 error DTO matching `frontend/src/types/contracts.ts` (`HarvestableError`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct HarvestableErrorDto {
+    pub wrong_text: String,
+    pub natural_text: String,
+    pub target_lemma: String,
+    pub explanation_pt: String,
+    pub l1_category: String,
+}
+
+/// Target FSRS lemma + optional PT-BR gloss passed into `generate_i_plus_1_story`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoryTargetLemma {
+    pub lemma: String,
+    pub pt_br_gloss: String,
+}
+
+/// Request payload for `AiGateway::generate_i_plus_1_story`.
+#[derive(Debug, Clone)]
+pub struct GenerateStoryRequest {
+    pub cefr_level: String,
+    pub domain: String,
+    pub topic: Option<String>,
+    pub target_lemmas: Vec<StoryTargetLemma>,
+    pub provider_override: Option<String>,
+}
+
+/// Generated `i+1` English story ready to persist into `reading_texts`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GeneratedStory {
+    pub title: String,
+    pub cefr_level: String,
+    pub domain: String,
+    pub body: String,
+    pub glossary: HashMap<String, String>,
+    pub target_lemmas_used: Vec<String>,
+    pub rationale_pt: String,
+    pub provider: String,
+}
+
 /// Validated output of an AI Coach turn.
 #[derive(Debug, Clone)]
 pub struct AiTurnResponse {
@@ -140,6 +191,7 @@ pub struct AiTurnResponse {
     pub visual_blocks: Vec<Value>,
     pub tool_calls: Vec<Value>,
     pub proposals: Vec<ProposedAction>,
+    pub harvestable_errors: Vec<HarvestableErrorDto>,
     pub provider: String,
     pub model: String,
     pub latency_ms: i64,
@@ -425,7 +477,141 @@ impl AiGateway {
             resp.socratic_violations.clear();
         }
 
+        // 4. Extract harvestable PT-BR -> EN L1 errors from the learner's utterance + any structured model recast.
+        let mut harvestable = detect_harvestable_errors(&req.user_message);
+        for extra in extract_recast_blocks(&resp.content) {
+            if !harvestable.iter().any(|h| {
+                h.target_lemma.eq_ignore_ascii_case(&extra.target_lemma)
+                    && h.wrong_text.eq_ignore_ascii_case(&extra.wrong_text)
+            }) {
+                harvestable.push(extra);
+            }
+        }
+        resp.harvestable_errors = harvestable;
+
         resp
+    }
+
+    /// Generates a personalized ~120-word `i+1` English story weaving 5–8 due/weak FSRS lemmas.
+    /// Supports `agy`, `codex`, `api`, and rich deterministic `mock` (with automatic fallback to `mock`).
+    pub async fn generate_i_plus_1_story(&self, req: &GenerateStoryRequest) -> GeneratedStory {
+        let requested_provider = req
+            .provider_override
+            .as_deref()
+            .map(AiProviderKind::parse)
+            .unwrap_or(self.config.default_provider);
+
+        let prompt = build_i_plus_1_story_prompt(req);
+        let raw_attempt: Result<(String, String), String> = match requested_provider {
+            AiProviderKind::Mock => Err("use_mock".to_string()),
+            AiProviderKind::Agy => {
+                if let Some(agy_bin) = self.config.agy_bin.as_ref().filter(|p| p.is_file()) {
+                    invoke_agy_once(
+                        agy_bin,
+                        &self.config.workspace_dir,
+                        &self.config.agy_model,
+                        &self.config.agy_effort,
+                        self.config.timeout_seconds,
+                        None,
+                        &prompt,
+                    )
+                    .await
+                    .and_then(|out| {
+                        if !out.status.success() {
+                            return Err("agy story generation failed".to_string());
+                        }
+                        let parsed = parse_agy_json(&String::from_utf8_lossy(&out.stdout))?;
+                        let text = parsed
+                            .get("response")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .ok_or_else(|| "empty agy story response".to_string())?
+                            .to_string();
+                        Ok(("agy".to_string(), text))
+                    })
+                } else {
+                    Err("agy not available".to_string())
+                }
+            }
+            AiProviderKind::Codex => {
+                if let Some(codex_bin) = self.config.codex_bin.as_ref().filter(|p| p.is_file()) {
+                    let args = build_codex_args(
+                        false,
+                        &self.config.wordbridge_bin,
+                        self.config.db_path.as_deref(),
+                    );
+                    let mut cmd = Command::new(codex_bin);
+                    cmd.args(&args)
+                        .current_dir(&self.config.workspace_dir)
+                        .stdin(Stdio::piped())
+                        .stdout(Stdio::piped())
+                        .stderr(Stdio::null())
+                        .kill_on_drop(true);
+                    apply_scrubbed_env(&mut cmd, true);
+                    #[cfg(windows)]
+                    {
+                        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                        cmd.creation_flags(CREATE_NO_WINDOW);
+                    }
+                    match cmd.spawn() {
+                        Ok(mut child) => {
+                            let res = if let (Some(mut stdin), Some(stdout)) =
+                                (child.stdin.take(), child.stdout.take())
+                            {
+                                let mut reader = BufReader::new(stdout);
+                                tokio::time::timeout(
+                                    Duration::from_secs(self.config.timeout_seconds),
+                                    codex_jsonrpc_exchange(
+                                        &mut stdin,
+                                        &mut reader,
+                                        &prompt,
+                                        &self.config.codex_effort,
+                                        false,
+                                    ),
+                                )
+                                .await
+                                .map_err(|_| "codex story timeout".to_string())
+                                .and_then(|r| r.map(|(_, ans)| ("codex".to_string(), ans)))
+                            } else {
+                                Err("codex stdio unavailable".to_string())
+                            };
+                            let _ = child.kill().await;
+                            res
+                        }
+                        Err(e) => Err(format!("codex spawn error: {e}")),
+                    }
+                } else {
+                    Err("codex not available".to_string())
+                }
+            }
+            AiProviderKind::Api => {
+                let dummy = AiTurnRequest {
+                    thread_id: "story-gen".to_string(),
+                    profile_id: "story-gen".to_string(),
+                    user_message: prompt.clone(),
+                    mode: "coach".to_string(),
+                    provider_override: Some("api".to_string()),
+                    model_override: None,
+                    codex_agent: false,
+                    attempt: 1,
+                    expected_answer: None,
+                    learner_context: format!("cefr={}, domain={}", req.cefr_level, req.domain),
+                    history: Vec::new(),
+                };
+                self.run_api(&dummy)
+                    .await
+                    .map(|r| (r.provider, r.content))
+            }
+        };
+
+        if let Ok((provider, raw_text)) = raw_attempt {
+            if let Some(story) = parse_generated_story_json(&raw_text, req, &provider) {
+                return story;
+            }
+        }
+
+        build_mock_i_plus_1_story(req)
     }
 
     // -------------------------------------------------------------------------
@@ -518,6 +704,7 @@ impl AiGateway {
             visual_blocks: Vec::new(),
             tool_calls: Vec::new(),
             proposals: Vec::new(),
+            harvestable_errors: Vec::new(),
             provider: "agy".to_string(),
             model,
             latency_ms: 0,
@@ -603,6 +790,7 @@ impl AiGateway {
             visual_blocks: Vec::new(),
             tool_calls: Vec::new(),
             proposals: Vec::new(),
+            harvestable_errors: Vec::new(),
             provider: if agent { "codex_agent" } else { "codex_chat" }.to_string(),
             model,
             latency_ms: 0,
@@ -704,6 +892,7 @@ impl AiGateway {
             visual_blocks: Vec::new(),
             tool_calls: Vec::new(),
             proposals: Vec::new(),
+            harvestable_errors: Vec::new(),
             provider: format!("api_{kind}"),
             model,
             latency_ms: 0,
@@ -728,6 +917,7 @@ impl AiGateway {
                 visual_blocks: Vec::new(),
                 tool_calls: Vec::new(),
                 proposals: Vec::new(),
+                harvestable_errors: Vec::new(),
                 provider: "mock".to_string(),
                 model: "wordbridge-socratic-mock-v2".to_string(),
                 latency_ms: 1,
@@ -749,6 +939,7 @@ impl AiGateway {
                     "ok": true
                 })],
                 proposals: Vec::new(),
+                harvestable_errors: Vec::new(),
                 provider: "mock".to_string(),
                 model: "wordbridge-socratic-mock-v2".to_string(),
                 latency_ms: 1,
@@ -843,6 +1034,7 @@ impl AiGateway {
             visual_blocks: vec![visual_block],
             tool_calls,
             proposals,
+            harvestable_errors: Vec::new(),
             provider: "mock".to_string(),
             model: "wordbridge-socratic-mock-v2".to_string(),
             latency_ms: 1,
@@ -1356,4 +1548,260 @@ fn detect_api_provider() -> Option<(&'static str, String, String)> {
         }
     }
     None
+}
+
+// =============================================================================
+// v2.1 Pedagogy Helpers: Harvestable L1 Errors & i+1 Story Generation
+// =============================================================================
+
+/// Maps `wb_core::contrastive::detect_l1_traps_in_utterance` hits into flat frontend DTOs.
+pub fn detect_harvestable_errors(user_message: &str) -> Vec<HarvestableErrorDto> {
+    wb_core::contrastive::detect_l1_traps_in_utterance(user_message)
+        .into_iter()
+        .map(|err| {
+            let category = serde_json::to_value(err.hit.category)
+                .ok()
+                .and_then(|v| v.as_str().map(String::from))
+                .unwrap_or_else(|| "l1_contrastive".to_string());
+            let target_lemma = infer_target_lemma_from_hit(&err.hit.id, &err.hit.natural_en);
+            HarvestableErrorDto {
+                wrong_text: err.matched_fragment,
+                natural_text: err.hit.natural_en,
+                target_lemma,
+                explanation_pt: err.hit.explanation_pt,
+                l1_category: category,
+            }
+        })
+        .collect()
+}
+
+fn infer_target_lemma_from_hit(hit_id: &str, natural_en: &str) -> String {
+    // e.g. "l1-fc-actually-currently" -> "currently", "l1-prep-depend-on" -> "depend on"
+    let parts: Vec<&str> = hit_id.split('-').collect();
+    if parts.len() >= 4 {
+        match parts[1] {
+            "fc" => return parts[3..].join(" "),
+            "prep" | "col" => return parts[2..].join(" "),
+            _ => {}
+        }
+    }
+    natural_en
+        .split_whitespace()
+        .find(|w| w.len() >= 3 && w.chars().all(|c| c.is_ascii_alphabetic()))
+        .map(|w| w.to_ascii_lowercase())
+        .unwrap_or_else(|| "usage".to_string())
+}
+
+/// Extracts optional fenced ```wb-recast JSON blocks returned by an AI provider.
+pub fn extract_recast_blocks(content: &str) -> Vec<HarvestableErrorDto> {
+    let Ok(re) = Regex::new(r"(?s)```wb-recast\s*\r?\n(.*?)\r?\n```") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for cap in re.captures_iter(content) {
+        let Some(raw) = cap.get(1).map(|m| m.as_str().trim()) else {
+            continue;
+        };
+        if let Ok(items) = serde_json::from_str::<Vec<HarvestableErrorDto>>(raw) {
+            for item in items {
+                if !item.natural_text.trim().is_empty() && !item.target_lemma.trim().is_empty() {
+                    out.push(item);
+                }
+            }
+        } else if let Ok(single) = serde_json::from_str::<HarvestableErrorDto>(raw) {
+            if !single.natural_text.trim().is_empty() && !single.target_lemma.trim().is_empty() {
+                out.push(single);
+            }
+        }
+    }
+    out
+}
+
+fn build_i_plus_1_story_prompt(req: &GenerateStoryRequest) -> String {
+    let lemma_list: Vec<String> = req
+        .target_lemmas
+        .iter()
+        .map(|t| format!("{} ({})", t.lemma, t.pt_br_gloss))
+        .collect();
+    let topic_hint = req
+        .topic
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("everyday progress and teamwork");
+    format!(
+        "Write a natural ~120-word English reading passage at CEFR {} in domain '{}' about '{}'. \
+        Weave ALL of these target FSRS vocabulary words naturally into the story: {}. \
+        Keep ~92-95% of the remaining vocabulary familiar (i+1 comprehensible input) and include natural collocations. \
+        Return ONLY valid JSON with keys: \
+        {{\"title\":\"...\",\"body\":\"...\",\"glossary\":{{\"word\":\"pt-BR gloss\"}},\"rationale_pt\":\"...\"}}.",
+        req.cefr_level,
+        req.domain,
+        topic_hint,
+        lemma_list.join(", ")
+    )
+}
+
+fn parse_generated_story_json(
+    raw: &str,
+    req: &GenerateStoryRequest,
+    provider: &str,
+) -> Option<GeneratedStory> {
+    let trimmed = raw.trim();
+    let json_slice = if let (Some(start), Some(end)) = (trimmed.find('{'), trimmed.rfind('}')) {
+        &trimmed[start..=end]
+    } else {
+        trimmed
+    };
+    let val: Value = serde_json::from_str(json_slice).ok()?;
+    let title = val.get("title")?.as_str()?.trim().to_string();
+    let body = val.get("body")?.as_str()?.trim().to_string();
+    if title.is_empty() || body.split_whitespace().count() < 30 {
+        return None;
+    }
+
+    let mut glossary = HashMap::new();
+    for t in &req.target_lemmas {
+        if !t.pt_br_gloss.trim().is_empty() {
+            glossary.insert(t.lemma.to_ascii_lowercase(), t.pt_br_gloss.clone());
+        }
+    }
+    if let Some(obj) = val.get("glossary").and_then(|v| v.as_object()) {
+        for (k, v) in obj {
+            if let Some(gloss) = v.as_str() {
+                glossary.insert(k.to_ascii_lowercase(), gloss.trim().to_string());
+            }
+        }
+    }
+
+    let body_lower = body.to_ascii_lowercase();
+    let target_lemmas_used: Vec<String> = req
+        .target_lemmas
+        .iter()
+        .filter(|t| body_lower.contains(&t.lemma.to_ascii_lowercase()))
+        .map(|t| t.lemma.clone())
+        .collect();
+
+    let rationale_pt = val
+        .get("rationale_pt")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .unwrap_or_else(|| {
+            format!(
+                "História i+1 ({}) tecida com {} palavras prioritárias da sua fila FSRS-6.",
+                req.cefr_level,
+                target_lemmas_used.len()
+            )
+        });
+
+    Some(GeneratedStory {
+        title,
+        cefr_level: req.cefr_level.clone(),
+        domain: req.domain.clone(),
+        body,
+        glossary,
+        target_lemmas_used,
+        rationale_pt,
+        provider: provider.to_string(),
+    })
+}
+
+/// Deterministic ~120-word `i+1` story builder weaving the learner's exact 5–8 FSRS target lemmas.
+pub fn build_mock_i_plus_1_story(req: &GenerateStoryRequest) -> GeneratedStory {
+    let default_targets = [
+        ("schedule", "agenda / cronograma"),
+        ("update", "atualização"),
+        ("clarify", "esclarecer"),
+        ("focus", "focar"),
+        ("review", "revisar"),
+        ("deadline", "prazo final"),
+    ];
+
+    let targets: Vec<StoryTargetLemma> = if req.target_lemmas.is_empty() {
+        default_targets
+            .iter()
+            .map(|(l, g)| StoryTargetLemma {
+                lemma: (*l).to_string(),
+                pt_br_gloss: (*g).to_string(),
+            })
+            .collect()
+    } else {
+        req.target_lemmas.iter().take(8).cloned().collect()
+    };
+
+    let get_lemma = |idx: usize| -> String {
+        targets
+            .get(idx % targets.len())
+            .map(|t| t.lemma.clone())
+            .unwrap_or_else(|| "plan".to_string())
+    };
+
+    let l0 = get_lemma(0);
+    let l1 = get_lemma(1);
+    let l2 = get_lemma(2);
+    let l3 = get_lemma(3);
+    let l4 = get_lemma(4);
+    let l5 = get_lemma(5);
+    let extra_sentence = if targets.len() > 6 {
+        let extras: Vec<String> = targets[6..].iter().map(|t| t.lemma.clone()).collect();
+        format!(
+            " Before wrapping up, they also took time to check {} and make sure every detail was clear.",
+            extras.join(" and ")
+        )
+    } else {
+        String::new()
+    };
+
+    let topic_label = req
+        .topic
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("A Focused Morning Plan");
+
+    let domain_scene = match req.domain.trim().to_ascii_lowercase().as_str() {
+        "work" | "work_standup" | "meetings" => "at the office before the morning standup",
+        "travel" => "at the airport terminal before boarding the flight",
+        "tech" | "engineering" => "in the product team room before the sprint demo",
+        _ => "at a quiet neighborhood cafe before starting the day",
+    };
+
+    let title = format!("i+1 Story: {topic_label} ({})", req.cefr_level);
+    let body = format!(
+        "Early on Tuesday morning, Clara and Lucas met {domain_scene} to prepare for a busy week. \
+        First, Clara opened her notebook and talked about {l0}, because she wanted everyone to feel calm and ready. \
+        Lucas listened carefully and shared a quick note about {l1} while they drank fresh coffee together. \
+        After five minutes, they decided to look closely at {l2} so they would not miss any small details later. \
+        During the conversation, Clara smiled and said that paying attention to {l3} always saves time when things move fast. \
+        Before leaving, Lucas wrote down a short reminder about {l4} and asked Clara to double-check {l5} in the afternoon.{extra_sentence} \
+        By the end of the day, they felt proud of their steady progress and ready for the next step."
+    );
+
+    let mut glossary = HashMap::new();
+    let mut target_lemmas_used = Vec::new();
+    for t in &targets {
+        glossary.insert(t.lemma.to_ascii_lowercase(), t.pt_br_gloss.clone());
+        if !target_lemmas_used.contains(&t.lemma) {
+            target_lemmas_used.push(t.lemma.clone());
+        }
+    }
+
+    let rationale_pt = format!(
+        "História i+1 ({}) gerada com {} palavras prioritárias da sua fila FSRS-6 ({}) em contexto natural.",
+        req.cefr_level,
+        target_lemmas_used.len(),
+        target_lemmas_used.join(", ")
+    );
+
+    GeneratedStory {
+        title,
+        cefr_level: req.cefr_level.clone(),
+        domain: req.domain.clone(),
+        body,
+        glossary,
+        target_lemmas_used,
+        rationale_pt,
+        provider: "mock".to_string(),
+    }
 }

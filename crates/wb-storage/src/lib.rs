@@ -4,10 +4,12 @@ pub mod assistant;
 pub mod db;
 pub mod error;
 pub mod migrations;
+pub mod placement;
 pub mod profiles;
 pub mod progress;
 pub mod readings;
 pub mod seed;
+pub mod strands;
 pub mod study;
 
 pub use db::{BackupReceipt, Database};
@@ -535,5 +537,422 @@ mod tests {
         assert!(get_mcp_audit_by_idempotency_key(&db, "idem-123")
             .expect("lookup")
             .is_some());
+    }
+
+    #[test]
+    fn additive_migration_002_upgrades_existing_v2_0_db_with_zero_data_loss() {
+        let db_path = temp_db_path("upgrade-v20-to-v21");
+        {
+            // Simulate an existing v2.0 database where only migration 1 has been applied.
+            let conn = rusqlite::Connection::open(&db_path).expect("open raw sqlite");
+            crate::db::configure_connection(&conn).expect("pragmas");
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    applied_at TEXT NOT NULL
+                );",
+            )
+            .expect("schema_migrations");
+            let v1 = &migrations::MIGRATIONS[0];
+            assert_eq!(v1.version, 1);
+            conn.execute_batch(v1.sql).expect("apply v1");
+            conn.execute(
+                "INSERT INTO schema_migrations (version, name, applied_at)
+                 VALUES (1, '001_initial_v2_schema', '2026-12-22T00:00:00Z')",
+                [],
+            )
+            .expect("record v1");
+            conn.execute(
+                "INSERT INTO profiles (id, name, is_active, created_at, updated_at)
+                 VALUES ('prof-legacy', 'Eliseu Legacy', 1, '2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
+                [],
+            )
+            .expect("insert legacy profile");
+        }
+
+        // Opening through Database::open must apply migration 2 cleanly without losing legacy data.
+        let db = Database::open(&db_path).expect("upgrade open");
+        db.with_conn(|conn| {
+            let versions = migrations::applied_versions(conn)?;
+            assert_eq!(versions, vec![1, 2]);
+
+            let legacy_name: String = conn.query_row(
+                "SELECT name FROM profiles WHERE id = 'prof-legacy'",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(legacy_name, "Eliseu Legacy");
+
+            // All three v2.1 tables must exist and be queryable.
+            for table in ["placement_sessions", "strand_logs", "fluency_runs"] {
+                let count: i64 =
+                    conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;
+                assert_eq!(count, 0);
+            }
+            Ok(())
+        })
+        .expect("verify upgraded db");
+
+        drop(db);
+        cleanup_sqlite_files(&db_path);
+    }
+
+    #[test]
+    fn irt_placement_completes_and_seeds_familiar_frontier_without_touching_reviewed_cards() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        seed_from_dir(&db, &repo_data_dir()).expect("seed");
+        let profile = get_active_profile(&db).expect("active profile");
+
+        // Review one high-frequency word BEFORE placement so we can prove placement does NOT overwrite it.
+        let pre_queue = get_study_next(
+            &db,
+            &StudyNextRequest {
+                profile_id: profile.id.clone(),
+                mode: StudyMode::Auto,
+                mission_id: None,
+                custom_session_id: None,
+                last_sentence_id: None,
+                limit: 1,
+            },
+        )
+        .expect("pre queue");
+        let reviewed_card_id = pre_queue.items[0].card_id.clone();
+        let _ = submit_answer(
+            &db,
+            &SubmitAnswerRequest {
+                profile_id: profile.id.clone(),
+                card_id: reviewed_card_id.clone(),
+                mode: "cloze".to_string(),
+                response_text: Some(pre_queue.items[0].cloze_target.clone()),
+                rating: Some(2),
+                latency_ms: 2000,
+                hints_used: 0,
+                attempts: 1,
+            },
+        )
+        .expect("pre review");
+        let (pre_reps, pre_stab): (i64, f64) = db
+            .with_conn(|c| {
+                Ok(c.query_row(
+                    "SELECT reps, stability FROM fsrs_cards WHERE id = ?1",
+                    [&reviewed_card_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?)
+            })
+            .expect("read pre card");
+        assert_eq!(pre_reps, 1);
+
+        // Start placement and answer every probe correctly until completion.
+        let started = crate::placement::start_placement(&db, &profile.id).expect("start placement");
+        let mut current_probe = Some(started.probe);
+        let mut final_summary = None;
+        let mut steps = 0usize;
+
+        while let Some(probe) = current_probe {
+            steps += 1;
+            let ans = crate::placement::answer_placement(
+                &db,
+                &crate::placement::AnswerPlacementRequest {
+                    session_id: started.session_id.clone(),
+                    profile_id: profile.id.clone(),
+                    probe_id: probe.probe_id,
+                    selected_option: probe.correct_option,
+                },
+            )
+            .expect("answer placement");
+            assert!(ans.correct);
+            if ans.completed {
+                final_summary = ans.summary;
+                current_probe = None;
+            } else {
+                current_probe = ans.next_probe;
+            }
+            assert!(steps <= 10, "placement must finish within 10 questions");
+        }
+
+        let summary = final_summary.expect("placement summary must be returned on completion");
+        assert!(
+            matches!(summary.estimated_cefr.as_str(), "B1" | "B2"),
+            "all-correct placement should estimate B1/B2, got {}",
+            summary.estimated_cefr
+        );
+        assert!(summary.words_marked_familiar > 0);
+
+        // Profile CEFR updated and latest placement summary retrievable.
+        let updated_profile = get_active_profile(&db).expect("updated profile");
+        assert_eq!(updated_profile.cefr_target, summary.estimated_cefr);
+        let latest = crate::placement::get_latest_placement_summary(&db, &profile.id)
+            .expect("latest summary")
+            .expect("some summary");
+        assert_eq!(latest.estimated_cefr, summary.estimated_cefr);
+        assert_eq!(latest.words_marked_familiar, summary.words_marked_familiar);
+
+        // Pre-reviewed card must remain untouched (same reps & stability).
+        let (post_reps, post_stab): (i64, f64) = db
+            .with_conn(|c| {
+                Ok(c.query_row(
+                    "SELECT reps, stability FROM fsrs_cards WHERE id = ?1",
+                    [&reviewed_card_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?)
+            })
+            .expect("read post card");
+        assert_eq!(post_reps, pre_reps);
+        assert!((post_stab - pre_stab).abs() < 1e-6);
+
+        // Progress report now exposes placement_summary and non-empty fsrs_workload_curve.
+        let report = get_progress_report(&db, &profile.id, 30).expect("progress report");
+        assert!(report.placement_summary.is_some());
+        assert_eq!(report.fsrs_workload_curve.len(), 5);
+        assert!(report.fsrs_workload_curve[4].estimated_daily_reviews > 0.0);
+
+        // Regression: placement-seeded familiar cards must NOT exhaust daily_new_limit!
+        let today_after = get_today_summary(&db, &profile.id).expect("today after placement");
+        assert!(
+            today_after.new_available > 0,
+            "new_available must remain > 0 immediately after placement"
+        );
+        let post_queue = get_study_next(
+            &db,
+            &StudyNextRequest {
+                profile_id: profile.id.clone(),
+                mode: StudyMode::All,
+                mission_id: None,
+                custom_session_id: None,
+                last_sentence_id: None,
+                limit: 5,
+            },
+        )
+        .expect("study next immediately after placement");
+        assert!(
+            !post_queue.items.is_empty(),
+            "study queue must return i+1 frontier items immediately after placement"
+        );
+    }
+
+    #[test]
+    fn four_strands_balance_and_432_fluency_run() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        seed_from_dir(&db, &repo_data_dir()).expect("seed");
+        let profile = get_active_profile(&db).expect("active profile");
+
+        crate::strands::log_strand_activity(
+            &db,
+            &profile.id,
+            wb_core::pedagogy::Strand::MeaningInput,
+            600.0,
+            "reader",
+        )
+        .expect("log input");
+        crate::strands::log_strand_activity(
+            &db,
+            &profile.id,
+            wb_core::pedagogy::Strand::LanguageFocused,
+            1200.0,
+            "study:cloze",
+        )
+        .expect("log lang focused");
+
+        let flu = crate::strands::record_fluency_432(
+            &db,
+            &crate::strands::RecordFluency432Request {
+                profile_id: profile.id.clone(),
+                topic: "My morning routine".to_string(),
+                mode: "compact_90_60_45".to_string(),
+                rounds: vec![
+                    crate::strands::FluencyRoundInput {
+                        round: 1,
+                        target_seconds: 90.0,
+                        actual_seconds: 90.0,
+                        word_count: 120,
+                        wpm: 80.0,
+                        pause_ratio: 0.30,
+                        transcript: Some("Round 1".to_string()),
+                    },
+                    crate::strands::FluencyRoundInput {
+                        round: 2,
+                        target_seconds: 60.0,
+                        actual_seconds: 60.0,
+                        word_count: 95,
+                        wpm: 95.0,
+                        pause_ratio: 0.22,
+                        transcript: Some("Round 2".to_string()),
+                    },
+                    crate::strands::FluencyRoundInput {
+                        round: 3,
+                        target_seconds: 45.0,
+                        actual_seconds: 45.0,
+                        word_count: 84,
+                        wpm: 112.0,
+                        pause_ratio: 0.15,
+                        transcript: Some("Round 3".to_string()),
+                    },
+                ],
+            },
+        )
+        .expect("record 432");
+
+        assert!((flu.wpm_delta_pct - 40.0).abs() < 0.01);
+        assert!((flu.pause_reduction_pct - 50.0).abs() < 0.01);
+        assert!((flu.total_minutes - 3.25).abs() < 0.01);
+        assert!(!flu.feedback_pt.is_empty());
+
+        let balance = crate::strands::get_four_strands_balance(&db, &profile.id, 7)
+            .expect("four strands balance");
+        assert_eq!(balance.window_days, 7);
+        assert!(balance.total_minutes > 33.0);
+        // MeaningOutput has 0 minutes, so it must be recommended.
+        assert_eq!(
+            balance.recommended_strand,
+            wb_core::pedagogy::Strand::MeaningOutput
+        );
+    }
+
+    #[test]
+    fn pos_matched_distractors_sibling_dispersion_and_study_v21_fields() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        seed_from_dir(&db, &repo_data_dir()).expect("seed");
+        let profile = get_active_profile(&db).expect("active profile");
+
+        let queue = get_study_next(
+            &db,
+            &StudyNextRequest {
+                profile_id: profile.id.clone(),
+                mode: StudyMode::ChunkAssembly,
+                mission_id: None,
+                custom_session_id: None,
+                last_sentence_id: None,
+                limit: 5,
+            },
+        )
+        .expect("chunk assembly queue");
+
+        assert_eq!(queue.items.len(), 5);
+
+        // Verify distinct lexicon_entry_ids (sibling dispersion) and POS-matched distractors.
+        let mut seen_lex = std::collections::HashSet::new();
+        for item in &queue.items {
+            assert!(seen_lex.insert(item.lexicon_entry_id.clone()));
+            assert_eq!(item.exercise_kind, "chunk_assembly");
+            assert!((1..=4).contains(&item.fading_stage));
+            assert!(!item.chunk_tiles.is_empty());
+            assert!(!item.why_now.is_empty());
+            assert_eq!(item.distractors.len(), 3);
+
+            // Check that distractors match target POS when >= 3 same-POS words exist.
+            let target_pos: String = db
+                .with_conn(|c| {
+                    Ok(c.query_row(
+                        "SELECT LOWER(pos) FROM lexicon_entries WHERE id = ?1",
+                        [&item.lexicon_entry_id],
+                        |r| r.get(0),
+                    )?)
+                })
+                .expect("target pos");
+            let same_pos_count: i64 = db
+                .with_conn(|c| {
+                    Ok(c.query_row(
+                        "SELECT COUNT(*) FROM lexicon_entries WHERE LOWER(pos) = ?1 AND id != ?2",
+                        rusqlite::params![target_pos, item.lexicon_entry_id],
+                        |r| r.get(0),
+                    )?)
+                })
+                .expect("count same pos");
+            if same_pos_count >= 3 {
+                for dist in &item.distractors {
+                    let dpos: String = db
+                        .with_conn(|c| {
+                            Ok(c.query_row(
+                                "SELECT LOWER(pos) FROM lexicon_entries WHERE id = ?1",
+                                [&dist.lexicon_entry_id],
+                                |r| r.get(0),
+                            )?)
+                        })
+                        .expect("dist pos");
+                    assert_eq!(dpos, target_pos, "distractor POS must match target POS");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn submit_answer_returns_constraints_and_l1_trap_and_harvest_error_creates_fsrs_card() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        seed_from_dir(&db, &repo_data_dir()).expect("seed");
+        let profile = get_active_profile(&db).expect("active profile");
+
+        // Harvest an L1 false-cognate error ("actually" vs "currently").
+        let harvested = crate::study::harvest_error_card(
+            &db,
+            &crate::study::HarvestErrorRequest {
+                profile_id: profile.id.clone(),
+                wrong_text: "Actually I work as an engineer.".to_string(),
+                natural_text: "Currently I work as an engineer.".to_string(),
+                target_lemma: "currently".to_string(),
+                pt_br_gloss: "atualmente".to_string(),
+                explanation_pt: "'Actually' significa 'na verdade'; use 'currently' para 'atualmente'.".to_string(),
+                l1_category: Some("false_cognate".to_string()),
+            },
+        )
+        .expect("harvest error card");
+
+        assert_eq!(harvested.target_lemma, "currently");
+        assert!(!harvested.card_id.is_empty());
+
+        // Verify sentence source is 'harvested_error'.
+        let src: String = db
+            .with_conn(|c| {
+                Ok(c.query_row(
+                    "SELECT source FROM sentences WHERE id = ?1",
+                    [&harvested.sentence_id],
+                    |r| r.get(0),
+                )?)
+            })
+            .expect("sentence source");
+        assert_eq!(src, "harvested_error");
+
+        // Submit the PT-BR false cognate trap "actually" and verify constraints + l1_trap!
+        let res = submit_answer(
+            &db,
+            &SubmitAnswerRequest {
+                profile_id: profile.id.clone(),
+                card_id: harvested.card_id,
+                mode: "cloze".to_string(),
+                response_text: Some("actually".to_string()),
+                rating: None,
+                latency_ms: 2600,
+                hints_used: 0,
+                attempts: 1,
+            },
+        )
+        .expect("submit trapped answer");
+
+        assert!(!res.accepted);
+        assert!(!res.constraints.is_empty());
+        assert!(res.hint.is_some());
+        assert!(!res.storyboard.is_empty());
+        let trap = res.l1_trap.expect("expected PT-BR L1 false cognate trap");
+        assert_eq!(trap.id, "l1-fc-actually-currently");
+    }
+
+    #[test]
+    fn dynamic_shadowing_queue_and_fluency_sprint_queue() {
+        let db = Database::open_in_memory().expect("in-memory db");
+        seed_from_dir(&db, &repo_data_dir()).expect("seed");
+        let profile = get_active_profile(&db).expect("active profile");
+
+        // Shadowing queue falls back cleanly to curated A1-B1 everyday sentences with connected speech.
+        let shadowing = crate::study::get_shadowing_queue(&db, &profile.id, 5)
+            .expect("shadowing queue");
+        assert_eq!(shadowing.len(), 5);
+        assert!(shadowing.iter().all(|s| !s.text_en.is_empty()));
+
+        // Fluency sprint queue returns familiar/easy items even for a fresh profile,
+        // and prioritizes stability >= 5.0 items once present.
+        let sprint = crate::study::get_fluency_sprint_queue(&db, &profile.id, 4)
+            .expect("fluency sprint");
+        assert_eq!(sprint.len(), 4);
+        assert!(sprint.iter().all(|item| item.exercise_kind == "fluency"));
     }
 }

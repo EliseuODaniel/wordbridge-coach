@@ -449,7 +449,7 @@ async fn mcp_initialize_tools_list_and_tools_call_with_policy() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(init["result"]["serverInfo"]["name"], "wordbridge-coach");
 
-    // 2. tools/list -> all 12 tools
+    // 2. tools/list -> all 14 v2.1 tools
     let (status, _, list) = send_json(
         &fx.app,
         Method::POST,
@@ -463,7 +463,7 @@ async fn mcp_initialize_tools_list_and_tools_call_with_policy() {
     .await;
     assert_eq!(status, StatusCode::OK);
     let tools = list["result"]["tools"].as_array().expect("tools");
-    assert_eq!(tools.len(), 12);
+    assert_eq!(tools.len(), 14);
 
     // 3. tools/call -> search_lexicon_fts
     let (status, _, search) = send_json(
@@ -560,12 +560,336 @@ async fn security_fail_closed_bind_bearer_auth_cors_and_openapi() {
         .iter()
         .any(|a| a.starts_with("mcp_servers.wordbridge.enabled_tools=")));
 
-    // OpenAPI 3.1 spec covers key endpoints
+    // OpenAPI 3.1 spec covers key v2.0 + v2.1 endpoints
     let spec = build_openapi_spec();
     assert_eq!(spec["openapi"], "3.1.0");
     let paths = spec["paths"].as_object().expect("paths");
     assert!(paths.contains_key("/health"));
     assert!(paths.contains_key("/api/v1/study/next"));
     assert!(paths.contains_key("/api/v1/assistant/threads/{id}/turn"));
+    assert!(paths.contains_key("/api/v1/placement/start"));
+    assert!(paths.contains_key("/api/v1/placement/answer"));
+    assert!(paths.contains_key("/api/v1/strands/balance"));
+    assert!(paths.contains_key("/api/v1/study/contrastive-drills"));
+    assert!(paths.contains_key("/api/v1/study/fluency-sprint"));
+    assert!(paths.contains_key("/api/v1/study/harvest-error"));
+    assert!(paths.contains_key("/api/v1/readings/generate-i-plus-1"));
+    assert!(paths.contains_key("/api/v1/speech/shadowing-queue"));
+    assert!(paths.contains_key("/api/v1/speech/fluency-432"));
     assert!(paths.contains_key("/mcp"));
+}
+
+#[tokio::test]
+async fn v21_placement_strands_contrastive_fluency_harvest_shadowing_and_i_plus_1_e2e() {
+    let fx = setup_fixture("v21-pedagogy", None);
+
+    // Resolve default profile id
+    let (status, _, profiles_val) = send_json(&fx.app, Method::GET, "/api/v1/profiles", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let profile_id = profiles_val["profiles"][0]["id"]
+        .as_str()
+        .expect("default profile id")
+        .to_string();
+
+    // 1. Upgraded study/next (chunk_assembly mode) & study/answer (constraints, hint, storyboard, l1_trap)
+    let (status, _, next_resp) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/study/next?profile_id={profile_id}&mode=chunk_assembly&limit=2"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let item = &next_resp["items"][0];
+    assert_eq!(item["exercise_kind"], "chunk_assembly");
+    assert!(item["chunk_tiles"].as_array().is_some_and(|a| !a.is_empty()));
+    assert!(item["why_now"].is_string());
+    assert!(item["connected_speech"]["linking_cues"].is_array());
+
+    let card_id = item["card_id"].as_str().expect("card_id");
+    let (status, _, ans_resp) = send_json(
+        &fx.app,
+        Method::POST,
+        "/api/v1/study/answer",
+        Some(json!({
+            "profile_id": profile_id,
+            "card_id": card_id,
+            "mode": "cloze",
+            "response_text": "actually i work here",
+            "latency_ms": 2100
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(ans_resp["constraints"].is_array());
+    assert!(ans_resp["storyboard"].is_array());
+    assert!(ans_resp["l1_trap"].is_object());
+
+    // 2. Adaptive IRT Placement start -> answer (without profile_id, just like frontend!) -> complete
+    let (status, _, start) = send_json(
+        &fx.app,
+        Method::POST,
+        "/api/v1/placement/start",
+        Some(json!({ "profile_id": profile_id })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let session_id = start["session_id"].as_str().expect("session_id").to_string();
+    assert_eq!(start["question_number"], 1);
+    assert_eq!(start["total_questions"], 10);
+    assert!(start["estimated_cefr"].is_string());
+    let mut current_probe = start["probe"].clone();
+    let mut completed = false;
+    let mut final_summary = Value::Null;
+    for _ in 0..10 {
+        let probe_id = current_probe["probe_id"].as_str().expect("probe_id");
+        let chosen = current_probe["correct_option"]
+            .as_str()
+            .or_else(|| current_probe["options"][0].as_str())
+            .expect("option");
+        let (st, _, ans) = send_json(
+            &fx.app,
+            Method::POST,
+            "/api/v1/placement/answer",
+            Some(json!({
+                "session_id": session_id,
+                "probe_id": probe_id,
+                "selected_option": chosen,
+                "latency_ms": 1400
+            })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(ans["estimated_cefr"].is_string());
+        if ans["completed"].as_bool().unwrap_or(false) {
+            completed = true;
+            final_summary = ans["summary"].clone();
+            break;
+        }
+        current_probe = ans["next_probe"].clone();
+    }
+    assert!(completed, "placement session must complete within 10 probes");
+    assert!(final_summary["estimated_cefr"].is_string());
+
+    // 3. Contrastive PT-BR -> EN drills
+    let (status, _, drills_resp) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/study/contrastive-drills?profile_id={profile_id}&limit=12"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let drills = drills_resp["drills"].as_array().expect("drills array");
+    assert_eq!(drills.len(), 12);
+    assert!(drills[0]["pt_br_trap"].is_string());
+
+    // 4. Fluency Sprint queue
+    let (status, _, sprint_resp) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/study/fluency-sprint?profile_id={profile_id}&limit=5"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let sprint_items = sprint_resp["items"].as_array().expect("sprint items");
+    assert!(!sprint_items.is_empty());
+    assert_eq!(sprint_resp["target_seconds"], 60);
+    assert!(sprint_items[0]["fading_stage"].is_number());
+    assert!(sprint_items[0]["connected_speech"].is_object());
+
+    // 5. Harvest Error Card (201 Created)
+    let (status, _, harvested) = send_json(
+        &fx.app,
+        Method::POST,
+        "/api/v1/study/harvest-error",
+        Some(json!({
+            "profile_id": profile_id,
+            "wrong_text": "depends of",
+            "natural_text": "It depends on our timeline.",
+            "target_lemma": "depend on",
+            "pt_br_gloss": "depender de",
+            "explanation_pt": "Em inglês usa-se depend ON.",
+            "l1_category": "preposition"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(harvested["card_id"].is_string());
+    assert!(harvested["due_at"].is_string());
+    assert_eq!(harvested["target_lemma"], "depend on");
+
+    // 6. Dynamic Shadowing Queue
+    let (status, _, shadow_resp) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/speech/shadowing-queue?profile_id={profile_id}&limit=6"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let shadow_items = shadow_resp["items"].as_array().expect("shadowing items");
+    assert!(!shadow_items.is_empty());
+    assert!(shadow_items[0]["translation_pt"].is_string());
+    assert!(shadow_items[0]["connected_speech"].is_object());
+
+    // 7. Fluency 4-3-2 run (201 Created, frontend payload with estimated_wpm & voiced_pct)
+    let (status, _, flu432) = send_json(
+        &fx.app,
+        Method::POST,
+        "/api/v1/speech/fluency-432",
+        Some(json!({
+            "profile_id": profile_id,
+            "topic": "My typical workday in tech",
+            "mode": "compact",
+            "rounds": [
+                { "round": 1, "target_seconds": 90, "actual_seconds": 88, "estimated_wpm": 95.0, "pause_ratio": 0.25, "voiced_pct": 75.0 },
+                { "round": 2, "target_seconds": 60, "actual_seconds": 59, "estimated_wpm": 112.0, "pause_ratio": 0.18, "voiced_pct": 82.0 },
+                { "round": 3, "target_seconds": 45, "actual_seconds": 44, "estimated_wpm": 124.0, "pause_ratio": 0.12, "voiced_pct": 88.0 }
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(flu432["run_id"].is_string());
+    assert!(flu432["wpm_delta_pct"].as_f64().unwrap_or(0.0) > 20.0);
+    assert!(flu432["pause_reduction_pct"].as_f64().unwrap_or(0.0) > 40.0);
+
+    // 8. Generate i+1 Story (201 Created) + Analyze Reading with chunks & meaning_input strand
+    let (status, _, gen_story) = send_json(
+        &fx.app,
+        Method::POST,
+        "/api/v1/readings/generate-i-plus-1",
+        Some(json!({
+            "profile_id": profile_id,
+            "domain": "work_standup",
+            "cefr_level": "A2",
+            "topic": "Morning Sync"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let reading_id = gen_story["reading"]["id"].as_str().expect("reading id");
+    assert!(gen_story["woven_lemmas"].as_array().is_some_and(|a| !a.is_empty()));
+    assert!(gen_story["target_lemmas_used"].as_array().is_some_and(|a| !a.is_empty()));
+    assert!(gen_story["coverage_pct"].is_number());
+    assert_eq!(gen_story["provider"], "mock");
+
+    let (status, _, analyzed) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/readings/{reading_id}/analyze?profile_id={profile_id}"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(analyzed["chunks"].is_array());
+
+    // 9. Assistant Roleplay turn -> harvestable_errors + meaning_output strand
+    let (status, _, thread_resp) = send_json(
+        &fx.app,
+        Method::POST,
+        "/api/v1/assistant/threads",
+        Some(json!({ "profile_id": profile_id, "title": "Standup Roleplay" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let thread_id = thread_resp["thread"]["id"].as_str().expect("thread id");
+
+    let (status, _, turn_resp) = send_json(
+        &fx.app,
+        Method::POST,
+        &format!("/api/v1/assistant/threads/{thread_id}/turn"),
+        Some(json!({
+            "content": "Actually I work on the backend and it depends of the database team.",
+            "mode": "mission_roleplay",
+            "provider": "mock"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let harvestable = turn_resp["harvestable_errors"]
+        .as_array()
+        .expect("harvestable_errors array");
+    assert!(
+        harvestable.len() >= 2,
+        "expected >=2 L1 traps harvested, got {:?}",
+        harvestable
+    );
+    assert!(harvestable[0]["wrong_text"].is_string());
+    assert!(harvestable[0]["natural_text"].is_string());
+    assert!(harvestable[0]["target_lemma"].is_string());
+
+    // 10. Four Strands Balance & upgraded /api/v1/progress
+    let (status, _, strands) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/strands/balance?profile_id={profile_id}&days=7"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(strands["window_days"], 7);
+    assert_eq!(strands["strands"].as_array().expect("4 strands").len(), 4);
+    assert!(strands["total_minutes"].as_f64().unwrap_or(0.0) > 0.0);
+
+    let (status, _, progress) = send_json(
+        &fx.app,
+        Method::GET,
+        &format!("/api/v1/progress?profile_id={profile_id}&days=30"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(progress["four_strands"].is_object());
+    assert!(progress["fsrs_workload_curve"].as_array().is_some_and(|a| !a.is_empty()));
+    assert!(progress["placement_summary"].is_object());
+
+    // 11. New v2.1 MCP tools: get_four_strands_balance & generate_i_plus_1_story
+    let (status, _, mcp_strands) = send_json(
+        &fx.app,
+        Method::POST,
+        "/mcp",
+        Some(json!({
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "tools/call",
+            "params": {
+                "name": "get_four_strands_balance",
+                "arguments": { "profile_id": profile_id, "days": 7 }
+            }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(mcp_strands["result"]["isError"], false);
+    assert_eq!(mcp_strands["result"]["structuredContent"]["window_days"], 7);
+
+    let (status, _, mcp_story) = send_json(
+        &fx.app,
+        Method::POST,
+        "/mcp",
+        Some(json!({
+            "jsonrpc": "2.0",
+            "id": 22,
+            "method": "tools/call",
+            "params": {
+                "name": "generate_i_plus_1_story",
+                "arguments": {
+                    "profile_id": profile_id,
+                    "domain": "everyday",
+                    "cefr_level": "A2",
+                    "topic": "Coffee Shop Chat"
+                }
+            }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(mcp_story["result"]["isError"], false);
+    assert!(mcp_story["result"]["structuredContent"]["reading"]["id"].is_string());
+    assert!(mcp_story["result"]["structuredContent"]["target_lemmas_used"]
+        .as_array()
+        .is_some_and(|a| !a.is_empty()));
 }

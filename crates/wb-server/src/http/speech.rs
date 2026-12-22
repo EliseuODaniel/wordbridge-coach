@@ -13,6 +13,8 @@ use wb_speech::{
 };
 use wb_storage::profiles::resolve_profile_id;
 use wb_storage::progress::{save_speech_assessment, SaveSpeechAssessmentInput};
+use wb_storage::strands::{record_fluency_432, FluencyRoundInput, RecordFluency432Request};
+use wb_storage::study::get_shadowing_queue;
 
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
@@ -176,4 +178,128 @@ pub async fn assess(
         "phoneme_scoring": false,
         "textpa_evidence": textpa,
     })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShadowingQueueQuery {
+    pub profile_id: Option<String>,
+    pub limit: Option<usize>,
+}
+
+/// `GET /api/v1/speech/shadowing-queue`
+pub async fn shadowing_queue(
+    State(state): State<AppState>,
+    Query(query): Query<ShadowingQueueQuery>,
+) -> ApiResult<Json<Value>> {
+    let profile_id = resolve_profile_id(&state.db, query.profile_id.as_deref())?;
+    let limit = query.limit.unwrap_or(8).clamp(1, 30);
+    let items = get_shadowing_queue(&state.db, &profile_id, limit)?;
+    let mapped: Vec<Value> = items
+        .into_iter()
+        .map(|item| {
+            json!({
+                "id": item.id,
+                "card_id": item.card_id,
+                "sentence_id": item.sentence_id,
+                "cefr_level": item.cefr_level,
+                "domain": item.domain,
+                "text_en": item.text_en,
+                "translation_pt": item.text_pt,
+                "text_pt": item.text_pt,
+                "target_lemma": item.lemma,
+                "lemma": item.lemma,
+                "ipa": Value::Null,
+                "source": item.source,
+                "connected_speech": item.connected_speech,
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "items": mapped })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Fluency432RoundBody {
+    pub round: u8,
+    pub target_seconds: f64,
+    pub actual_seconds: f64,
+    pub word_count: Option<u32>,
+    pub wpm: Option<f64>,
+    pub estimated_wpm: Option<f64>,
+    #[serde(default)]
+    pub pause_ratio: f64,
+    #[allow(dead_code)]
+    pub voiced_pct: Option<f64>,
+    #[serde(default)]
+    pub transcript: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Fluency432Body {
+    pub profile_id: Option<String>,
+    pub topic: String,
+    #[serde(default = "default_fluency_mode")]
+    pub mode: String,
+    pub rounds: Vec<Fluency432RoundBody>,
+}
+
+fn default_fluency_mode() -> String {
+    "compact".to_string()
+}
+
+/// `POST /api/v1/speech/fluency-432` (`201 Created`)
+pub async fn fluency_432(
+    State(state): State<AppState>,
+    Json(body): Json<Fluency432Body>,
+) -> ApiResult<impl IntoResponse> {
+    let profile_id = resolve_profile_id(&state.db, body.profile_id.as_deref())?;
+    let rounds: Vec<FluencyRoundInput> = body
+        .rounds
+        .into_iter()
+        .map(|r| {
+            let wpm = r.wpm.or(r.estimated_wpm).unwrap_or(0.0);
+            let word_count = r.word_count.unwrap_or_else(|| {
+                if wpm > 0.0 && r.actual_seconds > 0.0 {
+                    ((wpm * r.actual_seconds) / 60.0).round().max(0.0) as u32
+                } else {
+                    0
+                }
+            });
+            FluencyRoundInput {
+                round: r.round,
+                target_seconds: r.target_seconds,
+                actual_seconds: r.actual_seconds,
+                word_count,
+                wpm,
+                pause_ratio: r.pause_ratio,
+                transcript: r.transcript,
+            }
+        })
+        .collect();
+
+    let result = record_fluency_432(
+        &state.db,
+        &RecordFluency432Request {
+            profile_id,
+            topic: body.topic,
+            mode: body.mode,
+            rounds,
+        },
+    )?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "run_id": result.id,
+            "id": result.id,
+            "profile_id": result.profile_id,
+            "topic": result.topic,
+            "mode": result.mode,
+            "rounds": result.rounds,
+            "wpm_delta_pct": result.wpm_delta_pct,
+            "pause_reduction_pct": result.pause_reduction_pct,
+            "total_minutes": result.total_minutes,
+            "feedback_pt": result.feedback_pt,
+            "created_at": result.created_at,
+        })),
+    ))
 }

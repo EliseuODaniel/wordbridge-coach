@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Compass,
   Flame,
   GraduationCap,
+  Layers,
   Sparkles,
   Target,
   Zap,
 } from 'lucide-react';
-import type { Profile, TodayResponse } from '../types/contracts';
+import { api } from '../services/api';
+import { PlacementModal } from './PlacementModal';
+import type {
+  FourStrandsBalance,
+  PlacementSummary,
+  Profile,
+  StrandId,
+  TodayResponse,
+} from '../types/contracts';
 
 export type IntensityPreset = 'light' | 'balanced' | 'intensive';
 
@@ -21,9 +31,31 @@ interface TodayViewProps {
   onStartStudy: () => void;
   onOpenReading: (readingId?: string) => void;
   onOpenSpeak: () => void;
+  onOpenStrand?: (strand: StrandId) => void;
+  onPlacementCompleted?: (summary: PlacementSummary) => void;
   onChangeIntensity: (preset: IntensityPreset) => Promise<void>;
   onAskAssistant: (prompt: string) => void;
 }
+
+const DEFAULT_STRANDS: FourStrandsBalance = {
+  window_days: 7,
+  total_minutes: 0,
+  recommended_strand: 'meaning_input',
+  rationale_pt: 'Equilibre leitura/escuta, fala, estudo de padrões e fluência (~25% cada).',
+  strands: [
+    { strand: 'meaning_input', label_pt: 'Input com Sentido', target_pct: 25, actual_pct: 0, minutes: 0, events: 0, status: 'under' },
+    { strand: 'meaning_output', label_pt: 'Produção com Sentido', target_pct: 25, actual_pct: 0, minutes: 0, events: 0, status: 'under' },
+    { strand: 'language_focused', label_pt: 'Foco na Língua', target_pct: 25, actual_pct: 0, minutes: 0, events: 0, status: 'under' },
+    { strand: 'fluency', label_pt: 'Fluência', target_pct: 25, actual_pct: 0, minutes: 0, events: 0, status: 'under' },
+  ],
+};
+
+const STRAND_CTA_LABELS: Record<StrandId, string> = {
+  meaning_input: 'Praticar Input (Ler & Ouvir i+1)',
+  meaning_output: 'Praticar Produção (Roleplay)',
+  language_focused: 'Praticar Foco na Língua (FSRS)',
+  fluency: 'Praticar Fluência (Sprint 60s)',
+};
 
 const INTENSITY_OPTIONS: Array<{
   id: IntensityPreset;
@@ -53,11 +85,36 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onStartStudy,
   onOpenReading,
   onOpenSpeak,
+  onOpenStrand,
+  onPlacementCompleted,
   onChangeIntensity,
   onAskAssistant,
 }) => {
   const [updatingPreset, setUpdatingPreset] = useState(false);
+  const [strands, setStrands] = useState<FourStrandsBalance>(DEFAULT_STRANDS);
+  const [placementOpen, setPlacementOpen] = useState(false);
+  const [lastPlacement, setLastPlacement] = useState<PlacementSummary | null>(null);
   const currentPreset = inferPreset(profile);
+
+  useEffect(() => {
+    if (!profile?.id || profile.id === 'default-profile') return;
+    const controller = new AbortController();
+    api
+      .getStrandsBalance(profile.id, 7, controller.signal)
+      .then((res) => setStrands(res))
+      .catch(() => setStrands(DEFAULT_STRANDS));
+    return () => controller.abort();
+  }, [profile?.id, today?.reviewed_today]);
+
+  const handleJumpStrand = (strand: StrandId) => {
+    if (onOpenStrand) {
+      onOpenStrand(strand);
+      return;
+    }
+    if (strand === 'meaning_input') onOpenReading();
+    else if (strand === 'meaning_output') onOpenSpeak();
+    else onStartStudy();
+  };
 
   const dueCount = today?.due_count ?? 0;
   const newAvail = today?.new_available ?? 0;
@@ -182,6 +239,131 @@ export const TodayView: React.FC<TodayViewProps> = ({
               }}
             />
           </div>
+        </div>
+      </section>
+
+      {/* IRT Adaptive Placement Banner */}
+      <section
+        className="flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        style={{
+          backgroundColor: 'var(--bg-card)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <Compass className="h-4 w-4" />
+          </span>
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+              {lastPlacement
+                ? `Nível calibrado: ${lastPlacement.estimated_cefr} (${lastPlacement.words_marked_familiar} palavras consolidadas)`
+                : 'Calibrar meu nível (IRT · 2 min)'}
+            </h3>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {lastPlacement
+                ? 'Seu currículo i+1 foi ajustado à sua fronteira real. Você pode recalibrar quando quiser.'
+                : 'Teste adaptativo de 10 sondas que pula o que você já sabe e começa no seu i+1 real.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPlacementOpen(true)}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors"
+          style={{
+            backgroundColor: 'var(--accent-soft)',
+            borderColor: 'var(--accent)',
+            color: 'var(--accent)',
+          }}
+        >
+          <Compass className="h-3.5 w-3.5" />
+          {lastPlacement ? 'Recalibrar nível (IRT)' : 'Calibrar meu nível (IRT · 2 min)'}
+        </button>
+      </section>
+
+      {/* Nation's Four Strands Balance Card */}
+      <section
+        className="rounded-2xl border p-5"
+        style={{
+          backgroundColor: 'var(--bg-card)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                Equilíbrio dos 4 Pilares · {strands.window_days} dias
+              </h3>
+            </div>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {strands.rationale_pt}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleJumpStrand(strands.recommended_strand)}
+            className="btn-tactile inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white"
+            style={{ backgroundColor: 'var(--accent)' }}
+          >
+            {STRAND_CTA_LABELS[strands.recommended_strand]}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {strands.strands.map((s) => {
+            const isRecommended = s.strand === strands.recommended_strand;
+            const pct = Math.min(100, Math.max(0, Math.round(s.actual_pct)));
+            const barColor =
+              s.status === 'balanced'
+                ? 'var(--success-border)'
+                : isRecommended
+                  ? 'var(--amber-border)'
+                  : 'var(--accent)';
+
+            return (
+              <div
+                key={s.strand}
+                className="rounded-xl border p-3 text-xs"
+                style={{
+                  backgroundColor: isRecommended ? 'var(--amber-bg)' : 'var(--bg-elevated)',
+                  borderColor: isRecommended ? 'var(--amber-border)' : 'var(--border-subtle)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                    {s.label_pt}
+                  </span>
+                  <span className="font-semibold tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
+                    {pct}%
+                  </span>
+                </div>
+                <div className="relative mt-2 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--border-subtle)' }}>
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${Math.min(100, pct * 2)}%`, backgroundColor: barColor }}
+                  />
+                  {/* 25% target marker (placed at 50% of 0-50% visual scale) */}
+                  <span
+                    aria-hidden="true"
+                    title="Meta ideal: 25%"
+                    className="absolute inset-y-0 left-1/2 w-0.5"
+                    style={{ backgroundColor: 'var(--ink-primary)', opacity: 0.45 }}
+                  />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                  <span>{Math.round(s.minutes)} min</span>
+                  <span>Meta {s.target_pct}%</span>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -449,6 +631,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </p>
         )}
       </section>
+      {profile && (
+        <PlacementModal
+          open={placementOpen}
+          profileId={profile.id}
+          onClose={() => setPlacementOpen(false)}
+          onCompleted={(summary) => {
+            setLastPlacement(summary);
+            onPlacementCompleted?.(summary);
+          }}
+        />
+      )}
     </div>
   );
 };

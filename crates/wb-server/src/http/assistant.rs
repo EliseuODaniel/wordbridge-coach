@@ -6,6 +6,7 @@ use axum::response::IntoResponse;
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use wb_core::pedagogy::Strand;
 use wb_storage::assistant::{
     append_message, approve_proposal, create_proposal, create_thread, delete_thread,
     get_thread_detail, list_threads, reject_proposal, AppendMessageInput, CreateProposalInput,
@@ -13,6 +14,7 @@ use wb_storage::assistant::{
 };
 use wb_storage::profiles::resolve_profile_id;
 use wb_storage::progress::get_today_summary;
+use wb_storage::strands::log_strand_activity;
 
 use crate::ai_gateway::{AiTurnRequest, AssistantCapabilities};
 use crate::error::{ApiError, ApiResult};
@@ -151,6 +153,7 @@ pub async fn turn(
         .map(|m| (m.role.clone(), m.content.clone()))
         .collect();
 
+    let mode_for_strand = body.mode.to_ascii_lowercase();
     let ai_resp = state
         .ai
         .run_turn(&AiTurnRequest {
@@ -167,6 +170,22 @@ pub async fn turn(
             history,
         })
         .await;
+
+    if mode_for_strand == "conversation"
+        || mode_for_strand == "mission_roleplay"
+        || mode_for_strand.contains("roleplay")
+        || mode_for_strand.contains("mission")
+    {
+        let word_count = trimmed.split_whitespace().count() as f64;
+        let est_secs = (word_count * 1.8).clamp(20.0, 180.0);
+        let _ = log_strand_activity(
+            &state.db,
+            &profile_id,
+            Strand::MeaningOutput,
+            est_secs,
+            "mission_roleplay",
+        );
+    }
 
     let assistant_message = append_message(
         &state.db,
@@ -203,6 +222,7 @@ pub async fn turn(
         "user_message": user_message,
         "assistant_message": assistant_message,
         "proposals": created_proposals,
+        "harvestable_errors": ai_resp.harvestable_errors,
         "provider": ai_resp.provider,
         "socratic_valid": ai_resp.socratic_valid,
     })))

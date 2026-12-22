@@ -14,8 +14,9 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use wb_core::policy::{evaluate_tool_policy, PolicyDecision};
-use wb_core::reader::analyze_reading_text;
+use wb_core::pedagogy::Strand;
+use wb_core::policy::{evaluate_tool_policy, CapabilityClass, PolicyDecision};
+use wb_core::reader::{analyze_reading_text, simple_lemma};
 use wb_storage::assistant::{
     create_proposal, create_thread, get_mcp_audit_by_idempotency_key, list_threads,
     record_mcp_audit, CreateProposalInput, CreateThreadInput, RecordMcpAuditInput,
@@ -28,11 +29,14 @@ use wb_storage::readings::{
     create_reading, get_learner_lemma_statuses, mine_sentence_card, CreateReadingInput,
     MineSentenceInput,
 };
+use wb_storage::strands::{get_four_strands_balance, log_strand_activity};
 use wb_storage::study::{
     create_custom_session, get_due_queue, get_study_next, get_weak_words, search_lexicon_fts,
     StudyMode, StudyNextRequest,
 };
 use wb_storage::Database;
+
+use crate::ai_gateway::{build_mock_i_plus_1_story, GenerateStoryRequest, StoryTargetLemma};
 
 pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 
@@ -233,8 +237,8 @@ impl McpServer {
             .filter(|s| !s.is_empty())
             .map(String::from);
 
-        // Fail-closed capability policy check from `wb_core::policy`.
-        match evaluate_tool_policy(tool_name, propose_only, self.assistant_origin) {
+        // Fail-closed capability policy check from `wb_core::policy` + v2.1 allowlist additions.
+        match evaluate_mcp_tool_policy(tool_name, propose_only, self.assistant_origin) {
             PolicyDecision::Deny { reason } => {
                 let _ = record_mcp_audit(
                     &self.db,
@@ -785,6 +789,204 @@ impl McpServer {
                     }),
                 ))
             }
+            "get_four_strands_balance" => {
+                let pid = resolve_profile_id(&self.db, req_profile).map_err(|e| e.to_string())?;
+                let days = args
+                    .get("days")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(7)
+                    .clamp(1, 365) as u32;
+                let balance =
+                    get_four_strands_balance(&self.db, &pid, days).map_err(|e| e.to_string())?;
+                Ok((
+                    Some(pid),
+                    serde_json::to_value(balance).unwrap_or_else(|_| json!({})),
+                ))
+            }
+            "generate_i_plus_1_story" => {
+                let pid = resolve_profile_id(&self.db, req_profile).map_err(|e| e.to_string())?;
+                let profile = get_profile(&self.db, &pid).map_err(|e| e.to_string())?;
+                let cefr_level = args
+                    .get("cefr_level")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(&profile.cefr_target)
+                    .to_string();
+                let domain = args
+                    .get("domain")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("everyday")
+                    .to_string();
+                let topic = args
+                    .get("topic")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from);
+
+                let mut target_lemmas: Vec<StoryTargetLemma> = Vec::new();
+                let mut seen: HashSet<String> = HashSet::new();
+                if let Ok(weak) = get_weak_words(&self.db, &pid, 6) {
+                    for w in weak {
+                        if seen.insert(w.lemma.to_ascii_lowercase()) {
+                            target_lemmas.push(StoryTargetLemma {
+                                lemma: w.lemma,
+                                pt_br_gloss: w.pt_br_gloss,
+                            });
+                        }
+                    }
+                }
+                if target_lemmas.len() < 8 {
+                    if let Ok(due) = get_due_queue(&self.db, &pid, None, 8) {
+                        for d in due {
+                            if target_lemmas.len() >= 8 {
+                                break;
+                            }
+                            if seen.insert(d.lemma.to_ascii_lowercase()) {
+                                target_lemmas.push(StoryTargetLemma {
+                                    lemma: d.lemma,
+                                    pt_br_gloss: d.pt_br_gloss,
+                                });
+                            }
+                        }
+                    }
+                }
+                if target_lemmas.len() < 5 {
+                    if let Ok(queue) = get_study_next(
+                        &self.db,
+                        &StudyNextRequest {
+                            profile_id: pid.clone(),
+                            mode: StudyMode::All,
+                            mission_id: None,
+                            custom_session_id: None,
+                            last_sentence_id: None,
+                            limit: 8,
+                        },
+                    ) {
+                        for item in queue.items {
+                            if target_lemmas.len() >= 8 {
+                                break;
+                            }
+                            if seen.insert(item.lemma.to_ascii_lowercase()) {
+                                target_lemmas.push(StoryTargetLemma {
+                                    lemma: item.lemma,
+                                    pt_br_gloss: item.pt_br_gloss,
+                                });
+                            }
+                        }
+                    }
+                }
+
+                let generated = build_mock_i_plus_1_story(&GenerateStoryRequest {
+                    cefr_level,
+                    domain,
+                    topic,
+                    target_lemmas,
+                    provider_override: Some("mock".to_string()),
+                });
+
+                if propose_only {
+                    let thread_id = ensure_mcp_thread(&self.db, &pid)?;
+                    let proposal = create_proposal(
+                        &self.db,
+                        CreateProposalInput {
+                            thread_id,
+                            message_id: None,
+                            profile_id: pid.clone(),
+                            proposal_type: "reading_import".to_string(),
+                            title: generated.title.clone(),
+                            summary: generated.rationale_pt.clone(),
+                            payload: json!({
+                                "title": generated.title,
+                                "cefr_level": generated.cefr_level,
+                                "domain": generated.domain,
+                                "body": generated.body,
+                                "glossary": generated.glossary,
+                                "target_lemmas_used": generated.target_lemmas_used,
+                            }),
+                        },
+                    )
+                    .map_err(|e| e.to_string())?;
+                    Ok((
+                        Some(pid),
+                        json!({
+                            "status": "proposed",
+                            "proposal": proposal,
+                            "target_lemmas_used": generated.target_lemmas_used,
+                        }),
+                    ))
+                } else {
+                    let saved = create_reading(
+                        &self.db,
+                        CreateReadingInput {
+                            profile_id: Some(pid.clone()),
+                            title: generated.title,
+                            cefr_level: generated.cefr_level,
+                            domain: generated.domain,
+                            body: generated.body,
+                            glossary: generated.glossary,
+                            source: "ai_i_plus_1".to_string(),
+                        },
+                    )
+                    .map_err(|e| e.to_string())?;
+
+                    let mut lookup = Vec::new();
+                    let mut seen_w = HashSet::new();
+                    for raw_w in saved.body.split(|c: char| !c.is_ascii_alphabetic()) {
+                        if raw_w.is_empty() {
+                            continue;
+                        }
+                        let lower = raw_w.to_ascii_lowercase();
+                        let lem = simple_lemma(&lower);
+                        if seen_w.insert(lower.clone()) {
+                            lookup.push(lower);
+                        }
+                        if seen_w.insert(lem.clone()) {
+                            lookup.push(lem);
+                        }
+                    }
+                    let statuses = get_learner_lemma_statuses(&self.db, &pid, &lookup)
+                        .map_err(|e| e.to_string())?;
+                    let mut known = HashSet::new();
+                    let mut learning = HashSet::new();
+                    for (lemma, st) in statuses {
+                        match st.status.as_str() {
+                            "known" => {
+                                known.insert(lemma);
+                            }
+                            "learning" => {
+                                learning.insert(lemma);
+                            }
+                            _ => {}
+                        }
+                    }
+                    let analysis = analyze_reading_text(&saved.body, &known, &learning);
+                    let est_secs = ((saved.word_count as f64) / 150.0 * 60.0).clamp(45.0, 300.0);
+                    let _ = log_strand_activity(
+                        &self.db,
+                        &pid,
+                        Strand::MeaningInput,
+                        est_secs,
+                        "mcp_generate_i_plus_1",
+                    );
+                    let coverage_pct = (analysis.comprehensibility_pct * 10.0).round() / 10.0;
+                    Ok((
+                        Some(pid),
+                        json!({
+                            "reading": saved,
+                            "woven_lemmas": generated.target_lemmas_used,
+                            "target_lemmas_used": generated.target_lemmas_used,
+                            "coverage_pct": coverage_pct,
+                            "provider": generated.provider,
+                            "rationale_pt": generated.rationale_pt,
+                            "chunks": analysis.chunks,
+                        }),
+                    ))
+                }
+            }
             other => Err(format!("Unsupported tool '{other}'")),
         }
     }
@@ -827,7 +1029,38 @@ fn wrap_mcp_tool_result(id: Value, payload: Value, is_error: bool) -> JsonRpcRes
     )
 }
 
-/// Returns the 12 allowlisted MCP tool definitions matching `docs/V2_CONTRACTS.md §3.1`.
+/// Fail-closed policy wrapper extending `wb_core::policy::evaluate_tool_policy` with v2.1 tools.
+fn evaluate_mcp_tool_policy(
+    tool_name: &str,
+    propose_only: bool,
+    assistant_origin: bool,
+) -> PolicyDecision {
+    match tool_name {
+        "get_four_strands_balance" => PolicyDecision::Allow {
+            capability: CapabilityClass::Read,
+        },
+        "generate_i_plus_1_story" => {
+            if propose_only {
+                PolicyDecision::Allow {
+                    capability: CapabilityClass::LocalProposal,
+                }
+            } else if assistant_origin {
+                PolicyDecision::RequireApproval {
+                    reason: format!(
+                        "Tool '{tool_name}' mutates local learner state and requires user approval."
+                    ),
+                }
+            } else {
+                PolicyDecision::Allow {
+                    capability: CapabilityClass::LocalWrite,
+                }
+            }
+        }
+        _ => evaluate_tool_policy(tool_name, propose_only, assistant_origin),
+    }
+}
+
+/// Returns the 14 allowlisted MCP tool definitions matching `docs/V2_CONTRACTS.md §3.1` (v2.1).
 pub fn mcp_tool_definitions() -> Vec<Value> {
     vec![
         json!({
@@ -990,6 +1223,31 @@ pub fn mcp_tool_definitions() -> Vec<Value> {
                     "cefr_level": { "type": "string" },
                     "count": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3 },
                     "domain": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "get_four_strands_balance",
+            "description": "Computes Paul Nation's Four Strands 25/25/25/25 balance over the requested window (default 7 days).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "profile_id": { "type": "string" },
+                    "days": { "type": "integer", "minimum": 1, "maximum": 365, "default": 7 }
+                }
+            }
+        }),
+        json!({
+            "name": "generate_i_plus_1_story",
+            "description": "Generates and persists a personalized ~120-word i+1 reading passage weaving 5-8 due/weak FSRS lemmas (or pending reading_import proposal when propose_only=true).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "profile_id": { "type": "string" },
+                    "cefr_level": { "type": "string" },
+                    "domain": { "type": "string" },
+                    "topic": { "type": "string" },
+                    "propose_only": { "type": "boolean" }
                 }
             }
         }),

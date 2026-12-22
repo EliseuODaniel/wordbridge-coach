@@ -904,6 +904,153 @@ pub fn compute_calibration_report(
     }
 }
 
+/// Paul Nation's Four Strands of a balanced language course (25% each).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Strand {
+    MeaningInput,
+    MeaningOutput,
+    LanguageFocused,
+    Fluency,
+}
+
+impl Strand {
+    /// Human-readable PT-BR label for the strand.
+    pub fn label_pt(self) -> &'static str {
+        match self {
+            Strand::MeaningInput => "Input com significado (Leitura & Escuta)",
+            Strand::MeaningOutput => "Output com significado (Fala & Missões)",
+            Strand::LanguageFocused => "Foco na língua (FSRS, Cloze & Contrastivo)",
+            Strand::Fluency => "Desenvolvimento de fluência (Ritmo & Repetição rápida)",
+        }
+    }
+}
+
+/// Aggregated study activity entry attributed to one of the Four Strands.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct StrandActivity {
+    pub strand: Strand,
+    pub minutes: f64,
+    pub events: u32,
+}
+
+/// Balance status of a strand relative to Paul Nation's 25% target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StrandStatus {
+    UnderTarget,
+    Balanced,
+    OverTarget,
+}
+
+/// Per-strand telemetry metric inside `FourStrandsBalance`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StrandMetric {
+    pub strand: Strand,
+    pub label_pt: String,
+    pub target_pct: f64,
+    pub actual_pct: f64,
+    pub minutes: f64,
+    pub events: u32,
+    pub status: StrandStatus,
+}
+
+/// Four Strands balance report over a rolling time window.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FourStrandsBalance {
+    pub window_days: u32,
+    pub total_minutes: f64,
+    pub strands: Vec<StrandMetric>,
+    pub recommended_strand: Strand,
+    pub rationale_pt: String,
+}
+
+/// Computes Paul Nation's Four Strands balance (target 25% per strand) over `window_days`.
+pub fn compute_four_strands_balance(
+    window_days: u32,
+    activities: &[StrandActivity],
+) -> FourStrandsBalance {
+    const ALL_STRANDS: [Strand; 4] = [
+        Strand::MeaningInput,
+        Strand::MeaningOutput,
+        Strand::LanguageFocused,
+        Strand::Fluency,
+    ];
+
+    let mut minutes_by = [0.0f64; 4];
+    let mut events_by = [0u32; 4];
+
+    for act in activities {
+        let idx = match act.strand {
+            Strand::MeaningInput => 0,
+            Strand::MeaningOutput => 1,
+            Strand::LanguageFocused => 2,
+            Strand::Fluency => 3,
+        };
+        if act.minutes.is_finite() && act.minutes > 0.0 {
+            minutes_by[idx] += act.minutes;
+        }
+        events_by[idx] = events_by[idx].saturating_add(act.events);
+    }
+
+    let total_minutes: f64 = minutes_by.iter().sum();
+    let mut strands = Vec::with_capacity(4);
+    let mut lowest_idx = 0usize;
+    let mut lowest_pct = f64::INFINITY;
+
+    for (idx, &strand) in ALL_STRANDS.iter().enumerate() {
+        let minutes = minutes_by[idx];
+        let actual_pct = if total_minutes > 0.0 {
+            (minutes / total_minutes) * 100.0
+        } else {
+            0.0
+        };
+        let status = if total_minutes <= 0.0 || actual_pct < 18.0 {
+            StrandStatus::UnderTarget
+        } else if actual_pct > 35.0 {
+            StrandStatus::OverTarget
+        } else {
+            StrandStatus::Balanced
+        };
+        if actual_pct < lowest_pct {
+            lowest_pct = actual_pct;
+            lowest_idx = idx;
+        }
+        strands.push(StrandMetric {
+            strand,
+            label_pt: strand.label_pt().to_string(),
+            target_pct: 25.0,
+            actual_pct,
+            minutes,
+            events: events_by[idx],
+            status,
+        });
+    }
+
+    let recommended_strand = ALL_STRANDS[lowest_idx];
+    let rationale_pt = if total_minutes <= 0.0 {
+        format!(
+            "Sem minutos registrados nos últimos {window_days} dias. Comece por {} para equilibrar os 4 pilares (meta de 25% cada).",
+            recommended_strand.label_pt()
+        )
+    } else {
+        format!(
+            "Nos últimos {window_days} dias ({:.1} min totais), {} está em {:.1}% (meta 25%). Priorize este pilar na próxima sessão.",
+            total_minutes,
+            recommended_strand.label_pt(),
+            lowest_pct
+        )
+    };
+
+    FourStrandsBalance {
+        window_days,
+        total_minutes,
+        strands,
+        recommended_strand,
+        rationale_pt,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -987,5 +1134,56 @@ mod tests {
         assert!(report.brier_score < 0.2);
         assert!(report.delayed_recall_accuracy.is_some());
         assert!((report.support_dependency_ratio - 0.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn four_strands_balance_identifies_under_and_over_target_strands() {
+        let activities = vec![
+            StrandActivity {
+                strand: Strand::LanguageFocused,
+                minutes: 50.0,
+                events: 25,
+            },
+            StrandActivity {
+                strand: Strand::MeaningInput,
+                minutes: 25.0,
+                events: 5,
+            },
+            StrandActivity {
+                strand: Strand::MeaningOutput,
+                minutes: 20.0,
+                events: 4,
+            },
+            StrandActivity {
+                strand: Strand::Fluency,
+                minutes: 5.0,
+                events: 1,
+            },
+        ];
+        let balance = compute_four_strands_balance(7, &activities);
+        assert_eq!(balance.window_days, 7);
+        assert!((balance.total_minutes - 100.0).abs() < 1e-6);
+        assert_eq!(balance.strands.len(), 4);
+        assert_eq!(balance.recommended_strand, Strand::Fluency);
+        assert_eq!(
+            serde_json::to_string(&Strand::MeaningInput).unwrap(),
+            "\"meaning_input\""
+        );
+        assert_eq!(
+            serde_json::to_string(&Strand::LanguageFocused).unwrap(),
+            "\"language_focused\""
+        );
+        let lf = balance
+            .strands
+            .iter()
+            .find(|s| s.strand == Strand::LanguageFocused)
+            .unwrap();
+        assert_eq!(lf.status, StrandStatus::OverTarget);
+        let fl = balance
+            .strands
+            .iter()
+            .find(|s| s.strand == Strand::Fluency)
+            .unwrap();
+        assert_eq!(fl.status, StrandStatus::UnderTarget);
     }
 }
