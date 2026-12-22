@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { AppShell } from './AppShell';
 import { AssistantDock } from './AssistantDock';
 import { api } from '../services/api';
 
@@ -110,5 +111,94 @@ describe('AssistantDock — provider/mode switching & Offline Demo proposal flow
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders as docked right split-pane (non-modal) and toggles expand to full workspace minus left nav', () => {
+    vi.spyOn(api, 'getAssistantCapabilities').mockResolvedValue({
+      available: false,
+      provider: 'offline-demo',
+      base_url: '',
+      model: 'offline-demo',
+      mcp_tools_enabled: true,
+      deterministic_fallback: true,
+    });
+
+    const onToggleExpand = vi.fn();
+    const { rerender } = render(
+      <AppShell
+        activeView="today"
+        onSelectView={vi.fn()}
+        activeProfile={null}
+        onOpenProfileModal={vi.fn()}
+        onOpenAssistant={vi.fn()}
+        assistantOpen={true}
+        assistantExpanded={false}
+        assistantPanel={
+          <AssistantDock
+            open={true}
+            expanded={false}
+            onToggleExpand={onToggleExpand}
+            onClose={vi.fn()}
+            profileId="prof-1"
+            context={{ view: 'today', label: 'Hoje' }}
+          />
+        }
+        palette="parchment"
+        onSelectPalette={vi.fn()}
+        reduceMotion={false}
+        onToggleReduceMotion={vi.fn()}
+      >
+        <div data-testid="main-workspace-content">Conteúdo principal</div>
+      </AppShell>,
+    );
+
+    // Must be docked complementary pane, never a floating modal dialog
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const dock = screen.getByTestId('assistant-dock');
+    expect(dock.getAttribute('role')).toBe('complementary');
+    expect(dock.getAttribute('data-expanded')).toBe('false');
+    expect(screen.getByRole('complementary', { name: /Navegação principal/i })).toBeTruthy();
+
+    // Main column stays visible on desktop (lg:flex) when docked, and hidden everywhere (no lg:flex) when expanded
+    const mainEl = screen.getByRole('main');
+    expect(mainEl.parentElement?.className).toContain('lg:flex');
+
+    // Clicking expand triggers onToggleExpand
+    fireEvent.click(screen.getByRole('button', { name: /Expandir Assistente/i }));
+    expect(onToggleExpand).toHaveBeenCalledTimes(1);
+
+    // When expanded, left nav stays visible, main column is hidden, and assistant fills remaining width
+    rerender(
+      <AppShell
+        activeView="today"
+        onSelectView={vi.fn()}
+        activeProfile={null}
+        onOpenProfileModal={vi.fn()}
+        onOpenAssistant={vi.fn()}
+        assistantOpen={true}
+        assistantExpanded={true}
+        assistantPanel={
+          <AssistantDock
+            open={true}
+            expanded={true}
+            onToggleExpand={onToggleExpand}
+            onClose={vi.fn()}
+            profileId="prof-1"
+            context={{ view: 'today', label: 'Hoje' }}
+          />
+        }
+        palette="parchment"
+        onSelectPalette={vi.fn()}
+        reduceMotion={false}
+        onToggleReduceMotion={vi.fn()}
+      >
+        <div data-testid="main-workspace-content">Conteúdo principal</div>
+      </AppShell>,
+    );
+
+    expect(screen.getByTestId('assistant-dock').getAttribute('data-expanded')).toBe('true');
+    expect(screen.getByRole('complementary', { name: /Navegação principal/i })).toBeTruthy();
+    expect(screen.getByRole('main').parentElement?.className).toContain('hidden');
+    expect(screen.getByRole('button', { name: /Restaurar painel lateral/i })).toBeTruthy();
   });
 });

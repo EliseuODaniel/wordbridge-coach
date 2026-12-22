@@ -3,7 +3,9 @@ import {
   Bot,
   Check,
   Loader2,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   Send,
   Sparkles,
   Wrench,
@@ -27,6 +29,8 @@ export type AssistantProviderChoice = 'gemini-agy' | 'codex-chatgpt' | 'api' | '
 interface AssistantDockProps {
   open: boolean;
   onClose: () => void;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
   profileId: string;
   context: AssistantContextSnapshot;
   initialDraft?: string;
@@ -149,6 +153,8 @@ const buildOfflineDemoReply = (
 export const AssistantDock: React.FC<AssistantDockProps> = ({
   open,
   onClose,
+  expanded = false,
+  onToggleExpand,
   profileId,
   context,
   initialDraft,
@@ -318,63 +324,83 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
     }
   };
 
+  const innerWidthClass = expanded ? 'mx-auto w-full max-w-4xl' : 'w-full';
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
+    <aside
+      role="complementary"
       aria-label="Assistente WordBridge"
-      onClick={onClose}
+      data-testid="assistant-dock"
+      data-expanded={expanded ? 'true' : 'false'}
+      className={`sticky top-0 flex h-dvh min-w-0 flex-1 flex-col border-l pb-14 lg:pb-0 ${
+        expanded ? '' : 'lg:w-[390px] lg:flex-none lg:shrink-0 xl:w-[430px]'
+      }`}
+      style={{
+        backgroundColor: 'var(--bg-card)',
+        borderColor: 'var(--border-subtle)',
+      }}
     >
-      <section
-        className="flex h-full w-full max-w-lg flex-col border-l shadow-2xl"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          borderColor: 'var(--border-subtle)',
-        }}
-        onClick={(e) => e.stopPropagation()}
+      {/* Header */}
+      <div
+        className="flex h-14 shrink-0 items-center justify-between border-b px-4"
+        style={{ borderColor: 'var(--border-subtle)' }}
       >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between border-b px-4 py-3"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-xl"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                Assistente Adro
-              </h2>
-              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                Contexto: {context.label}
-                {context.lemma ? ` · "${context.lemma}"` : ''}
-              </p>
-            </div>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <Sparkles className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+              Assistente Adro
+            </h2>
+            <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              Contexto: {context.label}
+              {context.lemma ? ` · "${context.lemma}"` : ''}
+            </p>
           </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {onToggleExpand && (
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              aria-label={expanded ? 'Restaurar painel lateral' : 'Expandir Assistente'}
+              title={expanded ? 'Restaurar painel lateral' : 'Expandir para tela inteira'}
+              className="hidden rounded-lg p-1.5 transition-colors lg:inline-flex"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              {expanded ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar Assistente"
-            className="rounded-lg p-1.5"
+            title="Fechar Assistente (Esc)"
+            className="rounded-lg p-1.5 transition-colors"
             style={{ color: 'var(--ink-muted)' }}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+      </div>
 
-        {/* Controls Bar: Mode Toggle + Provider Picker */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
+      {/* Controls Bar: Mode Toggle + Provider Picker */}
+      <div
+        className="shrink-0 border-b px-4 py-2.5"
+        style={{
+          backgroundColor: 'var(--bg-elevated)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className={`${innerWidthClass} flex flex-wrap items-center justify-between gap-2`}>
           <div
             className="inline-flex rounded-xl border p-0.5 text-xs font-medium"
             role="tablist"
@@ -435,9 +461,11 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
             </select>
           </label>
         </div>
+      </div>
 
-        {/* Message Feed */}
-        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+      {/* Message Feed */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className={`${innerWidthClass} space-y-3`}>
           {messages.length === 0 && (
             <div
               className="rounded-2xl border p-4 text-sm"
@@ -600,12 +628,14 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
           )}
           <div ref={feedEndRef} />
         </div>
+      </div>
 
-        {/* Quick Prompt Chips + Composer */}
-        <div
-          className="border-t p-3"
-          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-card)' }}
-        >
+      {/* Quick Prompt Chips + Composer */}
+      <div
+        className="shrink-0 border-t p-3"
+        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-card)' }}
+      >
+        <div className={innerWidthClass}>
           <div className="mb-2.5 flex gap-1.5 overflow-x-auto pb-1">
             {quickPrompts.map((chip) => (
               <button
@@ -659,7 +689,7 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
             </button>
           </form>
         </div>
-      </section>
-    </div>
+      </div>
+    </aside>
   );
 };

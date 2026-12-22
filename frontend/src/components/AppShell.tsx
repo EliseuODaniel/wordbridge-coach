@@ -19,6 +19,9 @@ interface AppShellProps {
   activeProfile: Profile | null;
   onOpenProfileModal: () => void;
   onOpenAssistant: () => void;
+  assistantOpen?: boolean;
+  assistantExpanded?: boolean;
+  assistantPanel?: React.ReactNode;
   palette: PaletteId;
   onSelectPalette: (id: PaletteId) => void;
   reduceMotion: boolean;
@@ -46,6 +49,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeProfile,
   onOpenProfileModal,
   onOpenAssistant,
+  assistantOpen = false,
+  assistantExpanded = false,
+  assistantPanel,
   palette,
   onSelectPalette,
   reduceMotion,
@@ -181,12 +187,13 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={onOpenAssistant}
+            aria-pressed={assistantOpen}
             title="Assistente (Ctrl+K)"
             className="flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-sm font-medium transition-colors"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--ink-primary)',
+              backgroundColor: assistantOpen ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+              borderColor: assistantOpen ? 'var(--accent)' : 'var(--border-subtle)',
+              color: assistantOpen ? 'var(--accent)' : 'var(--ink-primary)',
             }}
           >
             <Sparkles className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
@@ -208,103 +215,114 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </aside>
 
-      {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Scroll-Aware Top Bar */}
-        <header
-          className={`sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b px-3 transition-transform duration-200 sm:px-5 lg:translate-y-0 ${
-            headerHiddenMobile ? '-translate-y-full' : 'translate-y-0'
-          }`}
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            borderColor: 'var(--border-subtle)',
-          }}
+      {/* Right-of-rail workspace: Main Column + Docked Assistant Split Pane */}
+      <div className="flex min-w-0 flex-1">
+        {/* Main Column */}
+        <div
+          className={`${
+            assistantOpen ? (assistantExpanded ? 'hidden' : 'hidden lg:flex') : 'flex'
+          } min-w-0 flex-1 flex-col`}
         >
-          {/* Stable Top-Left Brand + Mode Anchor */}
-          <div className="flex min-w-0 items-center gap-2.5">
-            <img
-              src="/wordbridge-mark.svg"
-              alt=""
-              className="h-7 w-7 shrink-0 rounded-lg lg:hidden"
-            />
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="text-sm font-semibold tracking-tight lg:hidden">
-                WordBridge
-              </span>
-              <span
-                className="hidden text-xs lg:inline"
-                style={{ color: 'var(--ink-muted)' }}
-              >
-                WordBridge Coach
-              </span>
-              <span style={{ color: 'var(--border-strong)' }}>/</span>
-              <h1 className="truncate text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                {activeNavMeta.label}
-              </h1>
+          {/* Scroll-Aware Top Bar */}
+          <header
+            className={`sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b px-3 transition-transform duration-200 sm:px-5 lg:translate-y-0 ${
+              headerHiddenMobile ? '-translate-y-full' : 'translate-y-0'
+            }`}
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            {/* Stable Top-Left Brand + Mode Anchor */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img
+                src="/wordbridge-mark.svg"
+                alt=""
+                className="h-7 w-7 shrink-0 rounded-lg lg:hidden"
+              />
+              <div className="flex min-w-0 items-baseline gap-2">
+                <span className="text-sm font-semibold tracking-tight lg:hidden">
+                  WordBridge
+                </span>
+                <span
+                  className="hidden text-xs lg:inline"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  WordBridge Coach
+                </span>
+                <span style={{ color: 'var(--border-strong)' }}>/</span>
+                <h1 className="truncate text-sm font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                  {activeNavMeta.label}
+                </h1>
+              </div>
             </div>
-          </div>
 
-          {/* Right Utilities: Assistant, Palette Aa, Profile Avatar */}
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenAssistant}
-              aria-label="Abrir Assistente (Ctrl+K)"
-              className="flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-sm font-medium transition-colors"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--ink-primary)',
-              }}
-            >
-              <Sparkles className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-              <span className="hidden sm:inline">Assistente</span>
-              <kbd
-                className="hidden rounded px-1 py-0.5 font-mono text-[10px] md:inline"
+            {/* Right Utilities: Assistant, Palette Aa, Profile Avatar */}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenAssistant}
+                aria-pressed={assistantOpen}
+                aria-label="Abrir Assistente (Ctrl+K)"
+                className="flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-sm font-medium transition-colors"
                 style={{
-                  backgroundColor: 'var(--bg-card)',
-                  color: 'var(--ink-muted)',
+                  backgroundColor: assistantOpen ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+                  borderColor: assistantOpen ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: assistantOpen ? 'var(--accent)' : 'var(--ink-primary)',
                 }}
               >
-                Ctrl+K
-              </kbd>
-            </button>
+                <Sparkles className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                <span className="hidden sm:inline">Assistente</span>
+                <kbd
+                  className="hidden rounded px-1 py-0.5 font-mono text-[10px] md:inline"
+                  style={{
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--ink-muted)',
+                  }}
+                >
+                  Ctrl+K
+                </kbd>
+              </button>
 
-            <ThemePopover
-              palette={palette}
-              onSelectPalette={onSelectPalette}
-              reduceMotion={reduceMotion}
-              onToggleReduceMotion={onToggleReduceMotion}
-            />
+              <ThemePopover
+                palette={palette}
+                onSelectPalette={onSelectPalette}
+                reduceMotion={reduceMotion}
+                onToggleReduceMotion={onToggleReduceMotion}
+              />
 
-            <button
-              type="button"
-              onClick={onOpenProfileModal}
-              aria-label={`Perfil ativo: ${activeProfile?.name ?? 'Selecionar perfil'}`}
-              className="flex h-9 items-center gap-2 rounded-xl border px-2 text-sm font-medium transition-colors"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--ink-primary)',
-              }}
-            >
-              <span
-                className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold text-white"
-                style={{ backgroundColor: 'var(--accent)' }}
+              <button
+                type="button"
+                onClick={onOpenProfileModal}
+                aria-label={`Perfil ativo: ${activeProfile?.name ?? 'Selecionar perfil'}`}
+                className="flex h-9 items-center gap-2 rounded-xl border px-2 text-sm font-medium transition-colors"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                }}
               >
-                {initials}
-              </span>
-              <span className="hidden max-w-24 truncate text-xs sm:inline">
-                {activeProfile?.name ?? 'Perfil'}
-              </span>
-            </button>
-          </div>
-        </header>
+                <span
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold text-white"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                >
+                  {initials}
+                </span>
+                <span className="hidden max-w-24 truncate text-xs sm:inline">
+                  {activeProfile?.name ?? 'Perfil'}
+                </span>
+              </button>
+            </div>
+          </header>
 
-        {/* Scrollable Workspace Content */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 pb-24 pt-4 sm:px-6 sm:pt-6 lg:pb-10">
-          {children}
-        </main>
+          {/* Scrollable Workspace Content */}
+          <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 pb-24 pt-4 sm:px-6 sm:pt-6 lg:pb-10">
+            {children}
+          </main>
+        </div>
+
+        {/* Docked Right Assistant Split Pane (or Full Workspace Minus Left Rail when Expanded) */}
+        {assistantOpen && assistantPanel}
       </div>
 
       {/* Mobile Fixed Bottom Nav (< lg) */}

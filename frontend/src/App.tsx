@@ -62,6 +62,7 @@ export function App() {
 
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantExpanded, setAssistantExpanded] = useState(false);
   const [assistantDraft, setAssistantDraft] = useState<string | undefined>(undefined);
   const [assistantExtra, setAssistantExtra] = useState<Partial<AssistantContextSnapshot>>({});
   const [selectedReadingId, setSelectedReadingId] = useState<string | null>(null);
@@ -199,10 +200,34 @@ export function App() {
         onSelectView={(v) => {
           setActiveView(v);
           setAssistantExtra({});
+          setAssistantExpanded(false);
         }}
         activeProfile={activeProfile}
         onOpenProfileModal={() => setProfileModalOpen(true)}
-        onOpenAssistant={() => setAssistantOpen(true)}
+        onOpenAssistant={() => {
+          setAssistantOpen((prev) => {
+            if (prev) setAssistantExpanded(false);
+            return !prev;
+          });
+        }}
+        assistantOpen={assistantOpen}
+        assistantExpanded={assistantExpanded}
+        assistantPanel={
+          <AssistantDock
+            open={assistantOpen}
+            expanded={assistantExpanded}
+            onToggleExpand={() => setAssistantExpanded((v) => !v)}
+            onClose={() => {
+              setAssistantOpen(false);
+              setAssistantExpanded(false);
+            }}
+            profileId={activeProfile.id}
+            context={assistantContext}
+            initialDraft={assistantDraft}
+            onDraftConsumed={() => setAssistantDraft(undefined)}
+            onProposalApplied={() => void refreshToday(activeProfile.id)}
+          />
+        }
         palette={palette}
         onSelectPalette={setPalette}
         reduceMotion={reduceMotion}
@@ -297,16 +322,6 @@ export function App() {
         onCreate={handleCreateProfile}
         onUpdate={handleUpdateProfile}
         onDelete={handleDeleteProfile}
-      />
-
-      <AssistantDock
-        open={assistantOpen}
-        onClose={() => setAssistantOpen(false)}
-        profileId={activeProfile.id}
-        context={assistantContext}
-        initialDraft={assistantDraft}
-        onDraftConsumed={() => setAssistantDraft(undefined)}
-        onProposalApplied={() => void refreshToday(activeProfile.id)}
       />
     </>
   );
