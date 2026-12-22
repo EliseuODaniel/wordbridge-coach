@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wb-core",
+    "crates/wb-storage",
+    "crates/wb-speech",
+    "crates/wb-server",
+]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,107 @@
+{
+  "version": "starter-readings-en-v1",
+  "readings": [
+    {
+      "id": "starter-a1-daily-routine",
+      "title": "A Calm Morning Routine",
+      "cefr_level": "A1",
+      "domain": "daily_routine",
+      "body": "Every weekday, Lucas wakes up at six thirty and opens the bedroom window to let fresh air inside. He drinks a large glass of water before he makes black coffee in the kitchen. While the coffee is ready, he prepares toast with cheese and slices a small banana. At seven fifteen, he checks the weather on his phone and chooses a light jacket. He packs his notebook, keys, and water bottle into his backpack. Before leaving the apartment, he turns off the lights and locks the front door. Walking to the bus stop takes ten minutes, and the quiet street helps him start the day calmly.",
+      "glossary": {
+        "weekday": "dia de semana",
+        "fresh": "fresco",
+        "kitchen": "cozinha",
+        "slices": "fatia / corta em fatias",
+        "weather": "clima / tempo",
+        "backpack": "mochila",
+        "locks": "tranca",
+        "calmly": "calmamente"
+      }
+    },
+    {
+      "id": "starter-a1-city-life",
+      "title": "Saturday in the Neighborhood",
+      "cefr_level": "A1",
+      "domain": "city_life",
+      "body": "On Saturday mornings, my neighborhood feels lively and friendly. Near the corner, a small bakery sells warm bread and sweet fruit cakes. People wait in a short line and talk about their weekend plans. Across the street, the local market opens early with fresh vegetables, bright flowers, and wooden tables full of oranges. I usually buy tomatoes, eggs, and fresh bread for lunch. After shopping, I walk through the city park where children ride bicycles and older neighbors sit on benches under the trees. A musician plays soft guitar music near the fountain. Even in a busy city, this simple routine makes the neighborhood feel like home.",
+      "glossary": {
+        "neighborhood": "bairro / vizinhança",
+        "lively": "animado",
+        "bakery": "padaria",
+        "line": "fila",
+        "across": "do outro lado de",
+        "vegetables": "legumes / verduras",
+        "benches": "bancos (de praça)",
+        "fountain": "fonte"
+      }
+    },
+    {
+      "id": "starter-a2-work-standup",
+      "title": "Quick Morning Standup",
+      "cefr_level": "A2",
+      "domain": "work_standup",
+      "body": "At nine thirty, our product team joins a short standup meeting online. Everyone shares three clear updates: what they finished yesterday, what they plan to work on today, and whether anything is blocking progress. Yesterday, Carla fixed a login bug and updated the test suite so the build passed cleanly. Today, she is going to review two pull requests and prepare notes for the client demo on Friday. Next, Rafael mentions that he is waiting for final copy from the design team before he can finish the settings page. Our team lead offers to message the designer right after the call. In twelve minutes, everyone knows the priorities and can return to focused work without extra meetings.",
+      "glossary": {
+        "standup": "reunião rápida diária",
+        "updates": "atualizações",
+        "blocking": "bloqueando / impedindo",
+        "review": "revisar",
+        "mentions": "menciona",
+        "settings": "configurações",
+        "priorities": "prioridades",
+        "focused": "focado"
+      }
+    },
+    {
+      "id": "starter-a2-travel",
+      "title": "Handling a Flight Delay",
+      "cefr_level": "A2",
+      "domain": "travel",
+      "body": "When Ana arrived at the airport two hours before departure, the check-in line moved quickly and security took only ten minutes. She found her gate, filled her reusable bottle, and sat down to read a book. Suddenly, an announcement explained that heavy rain at the destination would delay the flight by ninety minutes. Instead of getting stressed, Ana checked her airline app for the new boarding time and sent a quick message to her hotel so they would hold her room. She walked to a nearby cafe, ordered soup and tea, and reviewed her map of the train route from the airport to downtown. By the time boarding started, she felt rested and ready for the trip.",
+      "glossary": {
+        "departure": "partida / embarque",
+        "gate": "portão (de embarque)",
+        "announcement": "aviso / anúncio",
+        "delay": "atrasar / atraso",
+        "boarding": "embarque",
+        "nearby": "próximo / por perto",
+        "downtown": "centro da cidade",
+        "rested": "descansado"
+      }
+    },
+    {
+      "id": "starter-b1-health",
+      "title": "Small Habits for Better Sleep",
+      "cefr_level": "B1",
+      "domain": "health",
+      "body": "Many adults blame busy schedules for constant fatigue, yet small evening habits often make the biggest difference in sleep quality. Researchers consistently note that bright screens late at night confuse the body clock and delay natural rest. When Diego noticed that he was waking up tired almost every morning, he decided to test a simple thirty-minute wind-down routine. He stopped drinking coffee after two in the afternoon, dimmed the living room lights at ten, and left his phone charging outside the bedroom. Instead of scrolling through news feeds, he stretched his shoulders for five minutes and read ten pages of a printed novel. Within two weeks, he fell asleep faster, woke up before his alarm, and felt noticeably sharper during afternoon meetings without needing an extra cup of espresso.",
+      "glossary": {
+        "fatigue": "fadiga / cansaço",
+        "consistently": "consistentemente",
+        "wind-down": "desaceleração / relaxamento",
+        "dimmed": "diminuiu (a luz)",
+        "charging": "carregando (bateria)",
+        "stretched": "alongou",
+        "noticeably": "notavelmente",
+        "sharper": "mais atento / mais ágil"
+      }
+    },
+    {
+      "id": "starter-b1-technology",
+      "title": "Designing Calmer Digital Tools",
+      "cefr_level": "B1",
+      "domain": "technology",
+      "body": "Modern software makes collaboration faster than ever, but constant alerts can quietly fracture attention throughout the workday. Whenever a chat badge flashes or a phone buzzes on the desk, the brain needs several minutes to recover full concentration on a complex task. As a result, many engineers and writers now treat notification settings as a core productivity skill rather than an afterthought. They silence non-urgent channels during ninety-minute focus blocks, keep status messages clear for teammates, and review email in scheduled batches twice a day. Good tools should support clear thinking instead of competing for every spare second. By choosing calmer defaults and turning off unnecessary pop-ups, people often finish higher-quality work in fewer hours and still end the afternoon with energy left for personal projects.",
+      "glossary": {
+        "alerts": "alertas / notificações",
+        "fracture": "fragmentar / quebrar",
+        "recover": "recuperar",
+        "afterthought": "algo pensado depois / secundário",
+        "batches": "lotes / blocos",
+        "defaults": "configurações padrão",
+        "spare": "livre / sobrando",
+        "higher-quality": "de maior qualidade"
+      }
+    }
+  ]
+}

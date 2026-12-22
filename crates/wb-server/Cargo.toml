@@ -1,0 +1,25 @@
+[package]
+name = "wb-server"
+version = "2.0.0"
+edition = "2021"
+description = "Single-binary Axum HTTP API, embedded SPA server, and MCP stdio server for WordBridge Coach v2"
+
+[dependencies]
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+mime_guess = "2"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "gzip", "brotli", "http2"] }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "process", "io-util", "signal"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+wb-core = { path = "../wb-core" }
+wb-speech = { path = "../wb-speech" }
+wb-storage = { path = "../wb-storage" }

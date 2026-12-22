@@ -1,0 +1,15 @@
+[package]
+name = "wb-speech"
+version = "2.0.0"
+edition = "2021"
+description = "TTS/ASR adapter orchestration and pronunciation assessment for WordBridge Coach v2"
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["process", "fs", "io-util", "time", "sync"] }
+wb-core = { path = "../wb-core" }

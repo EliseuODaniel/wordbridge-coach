@@ -122,3 +122,7 @@ tests/e2e/playwright/.cache/
 *.tmp
 *.temp
 .cache/
+
+# Rust build artifacts
+/target/
+
