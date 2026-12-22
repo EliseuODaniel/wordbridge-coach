@@ -2037,7 +2037,6 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror",
  "unicode-normalization",
- "uuid",
 ]
 
 [[package]]
@@ -2045,8 +2044,10 @@ name = "wb-server"
 version = "2.0.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "chrono",
  "clap",
+ "http-body-util",
  "mime_guess",
  "regex",
  "reqwest",
@@ -2055,6 +2056,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tokio",
+ "tower",
  "tower-http",
  "tracing",
  "tracing-subscriber",
@@ -2075,7 +2077,6 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
- "wb-core",
 ]
 
 [[package]]
@@ -2086,6 +2087,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror",
  "uuid",
  "wb-core",

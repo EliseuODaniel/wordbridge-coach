@@ -4,8 +4,13 @@ version = "2.0.0"
 edition = "2021"
 description = "Single-binary Axum HTTP API, embedded SPA server, and MCP stdio server for WordBridge Coach v2"
 
+[[bin]]
+name = "wordbridge"
+path = "src/main.rs"
+
 [dependencies]
 axum = "0.8"
+base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
 mime_guess = "2"
@@ -15,7 +20,7 @@ rust-embed = "8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "process", "io-util", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "process", "io-util", "io-std", "signal"] }
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -23,3 +28,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 wb-core = { path = "../wb-core" }
 wb-speech = { path = "../wb-speech" }
 wb-storage = { path = "../wb-storage" }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }

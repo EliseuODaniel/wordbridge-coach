@@ -2,6 +2,13 @@
 //!
 //! Zero database, HTTP, or ML runtime dependencies.
 
+pub mod content;
+pub mod evaluator;
+pub mod fsrs;
+pub mod pedagogy;
+pub mod policy;
+pub mod reader;
+
 /// Crate version identifier.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
