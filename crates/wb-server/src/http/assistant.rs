@@ -154,6 +154,7 @@ pub async fn turn(
         .collect();
 
     let mode_for_strand = body.mode.to_ascii_lowercase();
+    let codex_agent = body.codex_agent || body.mode.eq_ignore_ascii_case("agent");
     let ai_resp = state
         .ai
         .run_turn(&AiTurnRequest {
@@ -163,7 +164,7 @@ pub async fn turn(
             mode: body.mode,
             provider_override: body.provider,
             model_override: body.model,
-            codex_agent: body.codex_agent,
+            codex_agent,
             attempt: body.attempt,
             expected_answer: body.expected_answer,
             learner_context,

@@ -114,7 +114,11 @@ pub struct AssistantCapabilities {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProvidersStatus {
     pub agy_available: bool,
+    pub agy_model: String,
+    pub agy_effort: String,
     pub codex_available: bool,
+    pub codex_model: String,
+    pub codex_effort: String,
     pub api_available: bool,
     pub mock_available: bool,
 }
@@ -207,6 +211,7 @@ pub struct AiGatewayConfig {
     pub agy_model: String,
     pub agy_effort: String,
     pub codex_bin: Option<PathBuf>,
+    pub codex_model: String,
     pub codex_effort: String,
     pub workspace_dir: PathBuf,
     pub sessions_file: PathBuf,
@@ -228,15 +233,19 @@ impl AiGatewayConfig {
         let agy_model = std::env::var("WORDBRIDGE_AGY_MODEL")
             .ok()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "gemini-2.5-pro".to_string());
+            .unwrap_or_else(|| "gemini-helium-low".to_string());
         let agy_effort = std::env::var("WORDBRIDGE_AGY_EFFORT")
             .ok()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "medium".to_string());
+            .unwrap_or_else(|| "low".to_string());
+        let codex_model = std::env::var("WORDBRIDGE_CODEX_MODEL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "gpt-6-luna".to_string());
         let codex_effort = std::env::var("WORDBRIDGE_CODEX_EFFORT")
             .ok()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "medium".to_string());
+            .unwrap_or_else(|| "low".to_string());
 
         let workspace_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let sessions_file = app_data_root.join("agy-sessions.json");
@@ -249,6 +258,7 @@ impl AiGatewayConfig {
             agy_model,
             agy_effort,
             codex_bin,
+            codex_model,
             codex_effort,
             workspace_dir,
             sessions_file,
@@ -264,9 +274,10 @@ impl AiGatewayConfig {
             default_provider: AiProviderKind::Mock,
             agy_bin: None,
             agy_model: "mock-socratic-v2".to_string(),
-            agy_effort: "medium".to_string(),
+            agy_effort: "low".to_string(),
             codex_bin: None,
-            codex_effort: "medium".to_string(),
+            codex_model: "mock-codex".to_string(),
+            codex_effort: "low".to_string(),
             workspace_dir: std::env::temp_dir(),
             sessions_file,
             timeout_seconds: 30,
@@ -363,12 +374,16 @@ impl AiGateway {
             AiProviderKind::Agy if agy_available => AiProviderKind::Agy,
             AiProviderKind::Codex if codex_available => AiProviderKind::Codex,
             AiProviderKind::Api if api_available => AiProviderKind::Api,
+            AiProviderKind::Mock => AiProviderKind::Mock,
+            _ if agy_available => AiProviderKind::Agy,
+            _ if codex_available => AiProviderKind::Codex,
+            _ if api_available => AiProviderKind::Api,
             _ => AiProviderKind::Mock,
         };
 
         let model = match active_provider {
             AiProviderKind::Agy => self.config.agy_model.clone(),
-            AiProviderKind::Codex => "codex-chatgpt".to_string(),
+            AiProviderKind::Codex => self.config.codex_model.clone(),
             AiProviderKind::Api => detect_api_provider()
                 .map(|(_, model, _)| model)
                 .unwrap_or_else(|| "api-default".to_string()),
@@ -384,7 +399,11 @@ impl AiGateway {
             deterministic_fallback: true,
             providers: ProvidersStatus {
                 agy_available,
+                agy_model: self.config.agy_model.clone(),
+                agy_effort: self.config.agy_effort.clone(),
                 codex_available,
+                codex_model: self.config.codex_model.clone(),
+                codex_effort: self.config.codex_effort.clone(),
                 api_available,
                 mock_available: true,
             },
@@ -406,15 +425,39 @@ impl AiGateway {
             AiProviderKind::Agy => match self.run_agy(req).await {
                 Ok(res) => Ok(res),
                 Err(err) => {
-                    tracing::warn!("agy provider failed ({err}); falling back to deterministic mock");
-                    Ok(self.run_mock(req))
+                    tracing::warn!("agy provider failed ({err}); trying codex cloud failover");
+                    if self.config.codex_bin.as_ref().is_some_and(|p| p.is_file()) {
+                        match self.run_codex(req).await {
+                            Ok(res) => Ok(res),
+                            Err(codex_err) => {
+                                tracing::warn!(
+                                    "codex failover also failed ({codex_err}); falling back to deterministic mock"
+                                );
+                                Ok(self.run_mock(req))
+                            }
+                        }
+                    } else {
+                        Ok(self.run_mock(req))
+                    }
                 }
             },
             AiProviderKind::Codex => match self.run_codex(req).await {
                 Ok(res) => Ok(res),
                 Err(err) => {
-                    tracing::warn!("codex provider failed ({err}); falling back to deterministic mock");
-                    Ok(self.run_mock(req))
+                    tracing::warn!("codex provider failed ({err}); trying agy cloud failover");
+                    if self.config.agy_bin.as_ref().is_some_and(|p| p.is_file()) {
+                        match self.run_agy(req).await {
+                            Ok(res) => Ok(res),
+                            Err(agy_err) => {
+                                tracing::warn!(
+                                    "agy failover also failed ({agy_err}); falling back to deterministic mock"
+                                );
+                                Ok(self.run_mock(req))
+                            }
+                        }
+                    } else {
+                        Ok(self.run_mock(req))
+                    }
                 }
             },
             AiProviderKind::Api => match self.run_api(req).await {
@@ -504,87 +547,20 @@ impl AiGateway {
         let prompt = build_i_plus_1_story_prompt(req);
         let raw_attempt: Result<(String, String), String> = match requested_provider {
             AiProviderKind::Mock => Err("use_mock".to_string()),
-            AiProviderKind::Agy => {
-                if let Some(agy_bin) = self.config.agy_bin.as_ref().filter(|p| p.is_file()) {
-                    invoke_agy_once(
-                        agy_bin,
-                        &self.config.workspace_dir,
-                        &self.config.agy_model,
-                        &self.config.agy_effort,
-                        self.config.timeout_seconds,
-                        None,
-                        &prompt,
-                    )
-                    .await
-                    .and_then(|out| {
-                        if !out.status.success() {
-                            return Err("agy story generation failed".to_string());
-                        }
-                        let parsed = parse_agy_json(&String::from_utf8_lossy(&out.stdout))?;
-                        let text = parsed
-                            .get("response")
-                            .and_then(|v| v.as_str())
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .ok_or_else(|| "empty agy story response".to_string())?
-                            .to_string();
-                        Ok(("agy".to_string(), text))
-                    })
-                } else {
-                    Err("agy not available".to_string())
+            AiProviderKind::Agy => match self.generate_story_via_agy(&prompt).await {
+                Ok(res) => Ok(res),
+                Err(err) => {
+                    tracing::warn!("agy story generation failed ({err}); trying codex cloud failover");
+                    self.generate_story_via_codex(&prompt).await
                 }
-            }
-            AiProviderKind::Codex => {
-                if let Some(codex_bin) = self.config.codex_bin.as_ref().filter(|p| p.is_file()) {
-                    let args = build_codex_args(
-                        false,
-                        &self.config.wordbridge_bin,
-                        self.config.db_path.as_deref(),
-                    );
-                    let mut cmd = Command::new(codex_bin);
-                    cmd.args(&args)
-                        .current_dir(&self.config.workspace_dir)
-                        .stdin(Stdio::piped())
-                        .stdout(Stdio::piped())
-                        .stderr(Stdio::null())
-                        .kill_on_drop(true);
-                    apply_scrubbed_env(&mut cmd, true);
-                    #[cfg(windows)]
-                    {
-                        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-                        cmd.creation_flags(CREATE_NO_WINDOW);
-                    }
-                    match cmd.spawn() {
-                        Ok(mut child) => {
-                            let res = if let (Some(mut stdin), Some(stdout)) =
-                                (child.stdin.take(), child.stdout.take())
-                            {
-                                let mut reader = BufReader::new(stdout);
-                                tokio::time::timeout(
-                                    Duration::from_secs(self.config.timeout_seconds),
-                                    codex_jsonrpc_exchange(
-                                        &mut stdin,
-                                        &mut reader,
-                                        &prompt,
-                                        &self.config.codex_effort,
-                                        false,
-                                    ),
-                                )
-                                .await
-                                .map_err(|_| "codex story timeout".to_string())
-                                .and_then(|r| r.map(|(_, ans)| ("codex".to_string(), ans)))
-                            } else {
-                                Err("codex stdio unavailable".to_string())
-                            };
-                            let _ = child.kill().await;
-                            res
-                        }
-                        Err(e) => Err(format!("codex spawn error: {e}")),
-                    }
-                } else {
-                    Err("codex not available".to_string())
+            },
+            AiProviderKind::Codex => match self.generate_story_via_codex(&prompt).await {
+                Ok(res) => Ok(res),
+                Err(err) => {
+                    tracing::warn!("codex story generation failed ({err}); trying agy cloud failover");
+                    self.generate_story_via_agy(&prompt).await
                 }
-            }
+            },
             AiProviderKind::Api => {
                 let dummy = AiTurnRequest {
                     thread_id: "story-gen".to_string(),
@@ -612,6 +588,85 @@ impl AiGateway {
         }
 
         build_mock_i_plus_1_story(req)
+    }
+
+    async fn generate_story_via_agy(&self, prompt: &str) -> Result<(String, String), String> {
+        let Some(agy_bin) = self.config.agy_bin.as_ref().filter(|p| p.is_file()) else {
+            return Err("agy not available".to_string());
+        };
+        let out = invoke_agy_once(
+            agy_bin,
+            &self.config.workspace_dir,
+            &self.config.agy_model,
+            &self.config.agy_effort,
+            self.config.timeout_seconds,
+            None,
+            prompt,
+        )
+        .await?;
+        if !out.status.success() {
+            return Err("agy story generation failed".to_string());
+        }
+        let parsed = parse_agy_json(&String::from_utf8_lossy(&out.stdout))?;
+        let text = parsed
+            .get("response")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "empty agy story response".to_string())?
+            .to_string();
+        Ok(("agy".to_string(), text))
+    }
+
+    async fn generate_story_via_codex(&self, prompt: &str) -> Result<(String, String), String> {
+        let Some(codex_bin) = self.config.codex_bin.as_ref().filter(|p| p.is_file()) else {
+            return Err("codex not available".to_string());
+        };
+        let args = build_codex_args(
+            false,
+            &self.config.wordbridge_bin,
+            self.config.db_path.as_deref(),
+            &self.config.codex_model,
+            &self.config.codex_effort,
+        );
+        let mut cmd = Command::new(codex_bin);
+        cmd.args(&args)
+            .current_dir(&self.config.workspace_dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        apply_scrubbed_env(&mut cmd, true);
+        #[cfg(windows)]
+        {
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("codex spawn error: {e}"))?;
+        let res = if let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take())
+        {
+            let mut reader = BufReader::new(stdout);
+            tokio::time::timeout(
+                Duration::from_secs(self.config.timeout_seconds),
+                codex_jsonrpc_exchange(
+                    &mut stdin,
+                    &mut reader,
+                    prompt,
+                    &self.config.codex_model,
+                    &self.config.codex_effort,
+                    false,
+                ),
+            )
+            .await
+            .map_err(|_| "codex story timeout".to_string())
+            .and_then(|r| r.map(|(_, ans)| ("codex".to_string(), ans)))
+        } else {
+            Err("codex stdio unavailable".to_string())
+        };
+        let _ = child.kill().await;
+        res
     }
 
     // -------------------------------------------------------------------------
@@ -725,10 +780,17 @@ impl AiGateway {
         let _guard = lock.lock().await;
 
         let agent = req.codex_agent;
+        let codex_model = req
+            .model_override
+            .clone()
+            .filter(|m| is_safe_model_name(m))
+            .unwrap_or_else(|| self.config.codex_model.clone());
         let args = build_codex_args(
             agent,
             &self.config.wordbridge_bin,
             self.config.db_path.as_deref(),
+            &codex_model,
+            &self.config.codex_effort,
         );
 
         let mut cmd = Command::new(codex_bin);
@@ -774,6 +836,7 @@ impl AiGateway {
                 &mut stdin,
                 &mut reader,
                 &prompt_payload,
+                &codex_model,
                 &self.config.codex_effort,
                 agent,
             ),
@@ -1125,9 +1188,19 @@ pub fn build_codex_args(
     agent: bool,
     wordbridge_bin: &Path,
     db_path: Option<&Path>,
+    codex_model: &str,
+    codex_effort: &str,
 ) -> Vec<String> {
     let mut options = vec![
         "model_provider=openai".to_string(),
+        format!(
+            "model={}",
+            serde_json::to_string(codex_model).unwrap_or_else(|_| "\"gpt-6-luna\"".to_string())
+        ),
+        format!(
+            "model_reasoning_effort={}",
+            serde_json::to_string(codex_effort).unwrap_or_else(|_| "\"low\"".to_string())
+        ),
         "web_search=disabled".to_string(),
         "features.plugins=false".to_string(),
         "features.apps=false".to_string(),
@@ -1176,6 +1249,7 @@ async fn codex_jsonrpc_exchange(
     stdin: &mut tokio::process::ChildStdin,
     reader: &mut BufReader<tokio::process::ChildStdout>,
     prompt: &str,
+    codex_model: &str,
     effort: &str,
     agent: bool,
 ) -> Result<(String, String), String> {
@@ -1276,6 +1350,7 @@ async fn codex_jsonrpc_exchange(
         "thread/start",
         json!({
             "ephemeral": true,
+            "model": codex_model,
             "modelProvider": "openai",
             "sandbox": "read-only",
             "approvalPolicy": "never",
@@ -1294,7 +1369,7 @@ async fn codex_jsonrpc_exchange(
     let model = thread
         .get("model")
         .and_then(|v| v.as_str())
-        .unwrap_or("codex-chatgpt")
+        .unwrap_or(codex_model)
         .to_string();
 
     call_rpc(
@@ -1534,17 +1609,29 @@ fn read_codex_config_mcp_servers() -> Vec<String> {
 fn detect_api_provider() -> Option<(&'static str, String, String)> {
     if let Ok(key) = std::env::var("GEMINI_API_KEY") {
         if !key.trim().is_empty() {
-            return Some(("gemini", "gemini-2.5-flash".to_string(), key));
+            let model = std::env::var("WORDBRIDGE_GEMINI_API_MODEL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "gemini-helium-low".to_string());
+            return Some(("gemini", model, key));
         }
     }
     if let Ok(key) = std::env::var("OPENAI_API_KEY") {
         if !key.trim().is_empty() {
-            return Some(("openai", "gpt-4o-mini".to_string(), key));
+            let model = std::env::var("WORDBRIDGE_OPENAI_API_MODEL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "gpt-6-luna".to_string());
+            return Some(("openai", model, key));
         }
     }
     if let Ok(key) = std::env::var("OPENCODE_API_KEY") {
         if !key.trim().is_empty() {
-            return Some(("opencode", "gpt-4o-mini".to_string(), key));
+            let model = std::env::var("WORDBRIDGE_OPENAI_API_MODEL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "gpt-6-luna".to_string());
+            return Some(("opencode", model, key));
         }
     }
     None
@@ -1803,5 +1890,44 @@ pub fn build_mock_i_plus_1_story(req: &GenerateStoryRequest) -> GeneratedStory {
         target_lemmas_used,
         rationale_pt,
         provider: "mock".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cloud_model_defaults_use_gemini_helium_low_and_gpt_6_luna_low() {
+        let cfg = AiGatewayConfig::auto_detect(&std::env::temp_dir(), None);
+        if std::env::var("WORDBRIDGE_AGY_MODEL").is_err() {
+            assert_eq!(cfg.agy_model, "gemini-helium-low");
+        }
+        if std::env::var("WORDBRIDGE_AGY_EFFORT").is_err() {
+            assert_eq!(cfg.agy_effort, "low");
+        }
+        if std::env::var("WORDBRIDGE_CODEX_MODEL").is_err() {
+            assert_eq!(cfg.codex_model, "gpt-6-luna");
+        }
+        if std::env::var("WORDBRIDGE_CODEX_EFFORT").is_err() {
+            assert_eq!(cfg.codex_effort, "low");
+        }
+    }
+
+    #[test]
+    fn codex_args_pin_gpt_6_luna_low_and_disable_shell_tool() {
+        let args = build_codex_args(
+            true,
+            &PathBuf::from("wordbridge.exe"),
+            None,
+            "gpt-6-luna",
+            "low",
+        );
+        assert!(args.iter().any(|a| a == r#"model="gpt-6-luna""#));
+        assert!(args.iter().any(|a| a == r#"model_reasoning_effort="low""#));
+        assert!(args.iter().any(|a| a == "features.shell_tool=false"));
+        assert!(args
+            .iter()
+            .any(|a| a.starts_with("mcp_servers.wordbridge.enabled_tools=")));
     }
 }

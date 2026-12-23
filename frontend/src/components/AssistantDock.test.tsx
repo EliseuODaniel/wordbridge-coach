@@ -4,19 +4,68 @@ import { AppShell } from './AppShell';
 import { AssistantDock } from './AssistantDock';
 import { api } from '../services/api';
 
-describe('AssistantDock — provider/mode switching & Offline Demo proposal flow', () => {
+describe('AssistantDock — cloud providers (Gemini Helium Low & GPT-6-Luna Low), MCP proposals & layout', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('switches between Conversa and Agente (MCP), selects Offline Demo, renders wb-visual and approves proposal', async () => {
+  it('defaults to Antigravity Gemini Helium (Low), hides Offline Demo, renders wb-visual and approves MCP proposal', async () => {
     vi.spyOn(api, 'getAssistantCapabilities').mockResolvedValue({
-      available: false,
-      provider: 'offline-demo',
+      available: true,
+      provider: 'agy',
       base_url: '',
-      model: 'offline-demo',
+      model: 'gemini-helium-low',
       mcp_tools_enabled: true,
       deterministic_fallback: true,
+    });
+    vi.spyOn(api, 'createAssistantThread').mockResolvedValue({
+      id: 'thr-agy',
+      profile_id: 'prof-1',
+      title: 'Sessão · Hoje',
+      created_at: '2026-12-22T00:00:00Z',
+      updated_at: '2026-12-22T00:00:00Z',
+    });
+    const turnSpy = vi.spyOn(api, 'sendAssistantTurn').mockResolvedValue({
+      user_message: {
+        id: 'm-user-1',
+        role: 'user',
+        content: 'Monte uma sessão de 10 minutos',
+        created_at: '2026-12-22T00:00:00Z',
+      },
+      assistant_message: {
+        id: 'm-asst-1',
+        role: 'assistant',
+        content: 'Plano pronto via Gemini Helium (Low).',
+        visual_blocks: [
+          {
+            version: 1,
+            kind: 'steps',
+            title: 'Plano Assistido de 10 Minutos',
+            steps: [
+              { step: 1, label: 'Aquecimento FSRS', detail: 'Revisar 5 itens', status: 'active' },
+            ],
+          },
+        ],
+        model: 'gemini-helium-low',
+        created_at: '2026-12-22T00:00:00Z',
+      },
+      proposals: [
+        {
+          id: 'prop-cloud-1',
+          proposal_type: 'custom_session',
+          title: 'Sessão focada de 10 minutos',
+          summary: 'Foca nas palavras frágeis da sua fila FSRS-6.',
+          payload: { card_count: 8 },
+          status: 'pending',
+          created_at: '2026-12-22T00:00:00Z',
+        },
+      ],
+    });
+    const approveSpy = vi.spyOn(api, 'approveProposal').mockResolvedValue({
+      proposal_id: 'prop-cloud-1',
+      status: 'approved',
+      applied_result: { custom_session_id: 'cs-1' },
+      resolved_at: '2026-12-22T00:00:05Z',
     });
 
     const onProposalApplied = vi.fn();
@@ -30,35 +79,44 @@ describe('AssistantDock — provider/mode switching & Offline Demo proposal flow
       />,
     );
 
+    const providerSelect = screen.getByLabelText(/Provedor do assistente/i) as HTMLSelectElement;
+    expect(providerSelect.value).toBe('gemini-agy');
+    expect(screen.queryByRole('option', { name: /Offline Demo/i })).toBeNull();
+    expect(screen.getByRole('option', { name: /Antigravity · Gemini Helium \(Low\)/i })).toBeTruthy();
+    expect(screen.getByRole('option', { name: /ChatGPT · GPT-6-Luna \(Low\)/i })).toBeTruthy();
+
     // Switch mode to Agente (MCP)
     const agentTab = screen.getByRole('tab', { name: /Agente \(MCP\)/i });
     fireEvent.click(agentTab);
     expect(agentTab.getAttribute('aria-selected')).toBe('true');
-
-    // Switch provider to Offline Demo
-    const providerSelect = screen.getByLabelText(/Provedor do assistente/i);
-    fireEvent.change(providerSelect, { target: { value: 'offline-demo' } });
 
     // Send a prompt
     const input = screen.getByPlaceholderText(/Peça uma missão/i);
     fireEvent.change(input, { target: { value: 'Monte uma sessão de 10 minutos' } });
     fireEvent.click(screen.getByRole('button', { name: /Enviar mensagem/i }));
 
-    // Visual block and proposal card render
+    // Visual block and proposal card render from cloud response
     expect(await screen.findByTestId('wb-visual-steps')).toBeTruthy();
+    expect(turnSpy).toHaveBeenCalledWith('thr-agy', {
+      content: 'Monte uma sessão de 10 minutos',
+      mode: 'agent',
+      provider: 'agy',
+    });
+
     const approveBtn = await screen.findByRole('button', { name: /Aprovar e aplicar/i });
     fireEvent.click(approveBtn);
 
-    expect(screen.getByText('Aprovada e aplicada')).toBeTruthy();
+    expect(await screen.findByText('Aprovada e aplicada')).toBeTruthy();
+    expect(approveSpy).toHaveBeenCalledWith('prop-cloud-1');
     expect(onProposalApplied).toHaveBeenCalledTimes(1);
   });
 
-  it('forwards selected provider (codex) to sendAssistantTurn and closes on Escape', async () => {
+  it('forwards selected ChatGPT GPT-6-Luna (Low) provider (codex) to sendAssistantTurn and closes on Escape', async () => {
     vi.spyOn(api, 'getAssistantCapabilities').mockResolvedValue({
       available: true,
       provider: 'agy',
       base_url: '',
-      model: 'gemini',
+      model: 'gemini-helium-low',
       mcp_tools_enabled: true,
       deterministic_fallback: true,
     });
@@ -79,7 +137,8 @@ describe('AssistantDock — provider/mode switching & Offline Demo proposal flow
       assistant_message: {
         id: 'm2',
         role: 'assistant',
-        content: 'Resposta do Codex',
+        content: 'Resposta do GPT-6-Luna (Low)',
+        model: 'gpt-6-luna',
         created_at: '2026-12-22T00:00:00Z',
       },
       proposals: [],
@@ -102,7 +161,7 @@ describe('AssistantDock — provider/mode switching & Offline Demo proposal flow
     fireEvent.change(input, { target: { value: 'Olá' } });
     fireEvent.click(screen.getByRole('button', { name: /Enviar mensagem/i }));
 
-    expect(await screen.findByText('Resposta do Codex')).toBeTruthy();
+    expect(await screen.findByText('Resposta do GPT-6-Luna (Low)')).toBeTruthy();
     expect(turnSpy).toHaveBeenCalledWith('thr-codex', {
       content: 'Olá',
       mode: 'coach',
@@ -115,10 +174,10 @@ describe('AssistantDock — provider/mode switching & Offline Demo proposal flow
 
   it('renders as docked right split-pane (non-modal) and toggles expand to full workspace minus left nav', () => {
     vi.spyOn(api, 'getAssistantCapabilities').mockResolvedValue({
-      available: false,
-      provider: 'offline-demo',
+      available: true,
+      provider: 'agy',
       base_url: '',
-      model: 'offline-demo',
+      model: 'gemini-helium-low',
       mcp_tools_enabled: true,
       deterministic_fallback: true,
     });

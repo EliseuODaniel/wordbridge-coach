@@ -9,6 +9,7 @@
 //! and recording receipts in `mcp_audit_logs`.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
@@ -36,7 +37,9 @@ use wb_storage::study::{
 };
 use wb_storage::Database;
 
-use crate::ai_gateway::{build_mock_i_plus_1_story, GenerateStoryRequest, StoryTargetLemma};
+use crate::ai_gateway::{
+    build_mock_i_plus_1_story, AiGateway, GenerateStoryRequest, StoryTargetLemma,
+};
 
 pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 
@@ -99,6 +102,7 @@ impl JsonRpcResponse {
 #[derive(Clone)]
 pub struct McpServer {
     db: Database,
+    ai: Option<Arc<AiGateway>>,
     assistant_origin: bool,
 }
 
@@ -106,6 +110,15 @@ impl McpServer {
     pub fn new(db: Database, assistant_origin: bool) -> Self {
         Self {
             db,
+            ai: None,
+            assistant_origin,
+        }
+    }
+
+    pub fn with_ai(db: Database, ai: Arc<AiGateway>, assistant_origin: bool) -> Self {
+        Self {
+            db,
+            ai: Some(ai),
             assistant_origin,
         }
     }
@@ -128,7 +141,7 @@ impl McpServer {
                 continue;
             }
             let response = match serde_json::from_str::<JsonRpcRequest>(trimmed) {
-                Ok(req) => self.handle_request(req),
+                Ok(req) => self.handle_request(req).await,
                 Err(err) => Some(JsonRpcResponse::err(
                     Value::Null,
                     -32700,
@@ -150,7 +163,7 @@ impl McpServer {
     }
 
     /// Handles a single JSON-RPC 2.0 message. Returns `None` for notifications (no `id`).
-    pub fn handle_request(&self, req: JsonRpcRequest) -> Option<JsonRpcResponse> {
+    pub async fn handle_request(&self, req: JsonRpcRequest) -> Option<JsonRpcResponse> {
         let is_notification = req.id.is_none();
         let id = req.id.unwrap_or(Value::Null);
 
@@ -202,7 +215,7 @@ impl McpServer {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                Some(self.execute_tool_call(id, tool_name, arguments))
+                Some(self.execute_tool_call(id, tool_name, arguments).await)
             }
             other => {
                 if is_notification {
@@ -219,7 +232,7 @@ impl McpServer {
         }
     }
 
-    fn execute_tool_call(
+    async fn execute_tool_call(
         &self,
         id: Value,
         tool_name: &str,
@@ -289,7 +302,7 @@ impl McpServer {
             .and_then(|v| v.as_str())
             .map(String::from);
 
-        let dispatch = self.dispatch_tool(tool_name, &arguments, propose_only);
+        let dispatch = self.dispatch_tool(tool_name, &arguments, propose_only).await;
         let latency_ms = started.elapsed().as_millis() as i64;
 
         match dispatch {
@@ -327,7 +340,7 @@ impl McpServer {
         }
     }
 
-    fn dispatch_tool(
+    async fn dispatch_tool(
         &self,
         tool_name: &str,
         args: &Value,
@@ -880,13 +893,23 @@ impl McpServer {
                     }
                 }
 
-                let generated = build_mock_i_plus_1_story(&GenerateStoryRequest {
+                let story_req = GenerateStoryRequest {
                     cefr_level,
                     domain,
                     topic,
                     target_lemmas,
-                    provider_override: Some("mock".to_string()),
-                });
+                    provider_override: args
+                        .get("provider")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(String::from),
+                };
+                let generated = if let Some(ai) = &self.ai {
+                    ai.generate_i_plus_1_story(&story_req).await
+                } else {
+                    build_mock_i_plus_1_story(&story_req)
+                };
 
                 if propose_only {
                     let thread_id = ensure_mcp_thread(&self.db, &pid)?;
