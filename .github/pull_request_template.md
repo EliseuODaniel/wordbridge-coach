@@ -6,7 +6,7 @@
 ## Validation
 
 - [ ] frontend lint/build if UI or types changed
-- [ ] targeted backend pytest if API/domain changed
+- [ ] targeted `cargo test -p <crate>` if a Rust crate changed
 - [ ] docs updated if setup, architecture, or behavior changed
 
 ## Notes
