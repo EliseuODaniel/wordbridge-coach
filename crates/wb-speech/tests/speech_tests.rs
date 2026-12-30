@@ -7,9 +7,10 @@ use wb_speech::{
     align_transcript, build_textpa_evidence, compute_cache_key, parse_allowed_mime,
     rate_to_piper_length_scale, rate_to_sapi_rate, validate_audio_upload, verify_magic_bytes,
     AcousticSummary, AllowedAudioMime, AsrEngine, AudioSetupPlan, CacheStatus, EphemeralAudioFile,
-    SpeechCapabilities, SpeechError, TtsBackendKind, TtsEngine, WavDiskCache, MAX_AUDIO_BYTES,
-    SPEECH_VERSION,
+    SpeechError, WavDiskCache, MAX_AUDIO_BYTES, SPEECH_VERSION,
 };
+#[cfg(windows)]
+use wb_speech::{SpeechCapabilities, TtsBackendKind, TtsEngine};
 
 fn build_synthetic_wav(duration_secs: f32) -> Vec<u8> {
     let sample_rate: u32 = 16_000;
