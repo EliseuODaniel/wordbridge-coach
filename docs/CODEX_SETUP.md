@@ -1,6 +1,6 @@
 # Codex Setup
 
-Data de referência: 2026-04-24
+Data de referência: 2026-12-29
 
 ## Objetivo
 
@@ -11,7 +11,7 @@ Este arquivo descreve o setup recomendado para usar Codex neste repositório com
 Antes de trabalhar no código, leia:
 
 1. `AGENTS.md`
-2. `api/AGENTS.md` ou `frontend/AGENTS.md` quando a mudança estiver nessas áreas
+2. `frontend/AGENTS.md` ou `tests/e2e/AGENTS.md` quando a mudança estiver nessas áreas
 3. `docs/PROJECT_STATUS.md`
 4. `docs/ARCHITECTURE.md`
 5. `docs/TESTING.md`
@@ -30,8 +30,8 @@ Use skills para tarefas repetitivas. Não use skills como substituto de arquitet
 Uso recomendado:
 
 - `wordbridge-change-workflow`: para implementar, validar, documentar e publicar uma mudança comum
-- `wordbridge-refactor-slice`: para refatorações pequenas de backend ou frontend que preservam comportamento
-- `wordbridge-runtime-triage`: para subir, diagnosticar e derrubar o stack local sem misturar portas, Compose, Vite, TTS e IA local
+- `wordbridge-refactor-slice`: para refatorações pequenas nos crates Rust ou no frontend que preservam comportamento
+- `wordbridge-runtime-triage`: para subir ou diagnosticar o binário local: porta, banco, interface embutida, MCP e áudio
 - `wordbridge-codex-readiness`: para auditar governança, skills, documentação, gates e setup do Codex
 
 ## MCP recomendado
@@ -57,55 +57,13 @@ Se o ambiente usar MCPs adicionais no futuro, documente aqui:
 
 ## Validação padrão
 
-Frontend:
-
-```bash
-./scripts/frontend_tooling.sh check
-```
-
-Backend:
-
-```bash
-cd api
-PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test .venv/bin/python -m pytest tests/test_vocabulary_progression.py -q
-PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test .venv/bin/python -m pytest tests/test_chat_utilities.py -q
-PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test .venv/bin/python -m pytest tests/integration/test_chat_websocket_flow.py -q
-PYTHONPATH=. TEST_DATABASE_URL=postgresql://ftw_user:ftw_password@localhost:5433/filltheword_test .venv/bin/python -m pytest tests/integration/test_spec4_card_selection.py -q
-```
-
-Compose:
-
-```bash
-docker compose config --quiet
-```
-
-Runtime local padrão:
-
-```bash
-./scripts/smoke_local.sh
-```
-
-O Postgres padrão não publica porta no host. A imagem base da API não instala
-Argos Translate; o curso versionado é o caminho padrão e qualquer tradução por
-rede exige opt-in explícito.
-
-Compose com áudio local opcional:
-
-```bash
-docker compose --profile audio up -d --build
-```
-
-Compose com IA local opcional:
-
-```bash
-docker compose --profile ai up -d --build
-```
+Os comandos ficam em um só lugar: a seção "Regras de validação (Gates v2)" do `AGENTS.md`.
 
 ## Regras práticas
 
 - prefira mudanças pequenas e verificáveis
 - preserve comportamento antes de reorganizar estrutura
 - mantenha docs e código alinhados
-- use `AGENTS.md` locais quando a mudança entrar em backend, frontend, TTS ou E2E
+- use os `AGENTS.md` locais quando a mudança entrar em frontend ou E2E
 - não deixe ações de UI falharem sem feedback visível; console é diagnóstico, não UX
-- ao tocar compose, nginx ou config de startup, valide o runtime padrão e não apenas `docker compose config`
+- ao mudar a inicialização do servidor, gere o binário e confira `/health`

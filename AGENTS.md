@@ -15,7 +15,7 @@ Os arquivos oficiais do projeto são:
 - `docs/DECISIONS.md`: ADRs e decisões arquiteturais registradas (mais recente no topo)
 - `docs/TESTING.md`: estratégia, comandos e baseline de validação v2
 
-> A versão v1 legada (FastAPI + PostgreSQL + Docker Compose) permanece arquivada na branch `main` apenas como referência histórica. Não reintroduza serviços Python/Docker na branch v2.
+> A versão v1 (FastAPI + PostgreSQL + Docker Compose) existe só no histórico do Git. Não reintroduza serviços Python ou Docker.
 
 ## Estrutura do Workspace
 
@@ -26,6 +26,15 @@ Os arquivos oficiais do projeto são:
 - `frontend/`: SPA React 18 + TypeScript + Vite + Tailwind v4 (Editorial Calm UI, 5 rotas: Hoje, Estudar, Leitor, Falar/Conversar, Progresso + Adro Assistant Dock)
 - `data/`: pacotes de conteúdo versionados (léxico NGSL, frases cotidianas `everyday_en_v3`, leituras iniciais, missões)
 - `scripts/windows/`: scripts nativos PowerShell (`Run-WordBridge.ps1`, `Invoke-WordBridgeBackup.ps1`)
+
+## Skills do repositório
+
+Ficam em `.agents/skills/<nome>/SKILL.md`. Codex e Antigravity as descobrem sozinhos; no Claude Code, abra o arquivo da skill que combinar com a tarefa:
+
+- `wordbridge-change-workflow`: mudança comum de código
+- `wordbridge-refactor-slice`: refatoração que preserva comportamento
+- `wordbridge-runtime-triage`: subir ou diagnosticar o binário local
+- `wordbridge-codex-readiness`: auditar instruções, skills e gates
 
 ## Workflow padrão
 

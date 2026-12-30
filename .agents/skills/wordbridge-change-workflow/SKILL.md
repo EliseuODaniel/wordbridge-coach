@@ -1,6 +1,6 @@
 ---
 name: wordbridge-change-workflow
-description: Use when implementing a non-refactor WordBridge Coach code change that needs repository-specific scope control, proportional validation, documentation reconciliation, and a safe Git handoff across backend, frontend, infrastructure, or E2E surfaces.
+description: Use when implementing a non-refactor WordBridge Coach code change that needs repository-specific scope control, proportional validation, documentation reconciliation, and a safe Git handoff across the Rust crates, frontend, content data, or E2E surfaces. Do not use for structural refactors (use wordbridge-refactor-slice) or runtime diagnosis (use wordbridge-runtime-triage).
 ---
 
 # WordBridge Change Workflow
@@ -17,14 +17,15 @@ description: Use when implementing a non-refactor WordBridge Coach code change t
 
 ## Validation routing
 
-- Backend: targeted `pytest`; do not parallelize suites sharing the same test database.
-- Frontend: `./scripts/frontend_tooling.sh check` or the closest lint/build/test command.
-- Compose or boundaries: `docker compose config --quiet` plus `./scripts/smoke_local.sh` when runtime behavior changed.
+- Rust: `cargo test -p <crate>` first, then `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
+- Frontend: the closest Vitest file first, then `npm run check` in `frontend/`.
+- REST, MCP, or schema contracts: compare with `docs/V2_CONTRACTS.md` and update it in the same change.
+- Runtime boundaries: build the release binary and verify `/health` with `wordbridge-runtime-triage`.
 - E2E: run only flows affected by the change or critical regression surface.
 
 ## Boundaries
 
 - Use `wordbridge-refactor-slice` for structural refactors.
-- Use `wordbridge-runtime-triage` for ports, Compose, Vite, startup, or profile diagnosis.
+- Use `wordbridge-runtime-triage` for port, startup, database, MCP, or audio diagnosis.
 - Never discard unrelated user changes or hide skipped validation.
 - Prefer consolidating canonical docs over creating snapshot documents.

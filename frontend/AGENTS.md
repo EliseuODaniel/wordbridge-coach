@@ -15,24 +15,23 @@ Aplica-se a tudo dentro de `frontend/`.
 ## Áreas sensíveis
 
 - `src/App.tsx`
-- `src/components/StudySession.tsx`
-- `src/components/LingvistSession.tsx`
-- `src/components/ChatCoachSession.tsx`
-- `src/components/UserSelection.tsx`
+- `src/components/AppShell.tsx`
+- `src/components/StudyView.tsx`
+- `src/components/SpeakConverseView.tsx`
+- `src/components/AssistantDock.tsx`
 - `src/services/api.ts`
-- `src/services/chatWs.ts`
+- `src/services/speech.ts`
 
 ## Regras de mudança
 
 - prefira helpers locais antes de criar abstrações globais
 - preserve contratos de props e comportamento observável
-- se mudar fluxo de sessão, valide `lint` e `build`
+- se mudar fluxo de sessão, rode a validação padrão abaixo
 - se mudar setup ou arquitetura, sincronize `docs/PROJECT_STATUS.md`, `docs/ROADMAP.md` e `docs/DECISIONS.md`
 
 ## Validação padrão
 
-```bash
-cd frontend
-npm run lint
-npm run build
+```powershell
+Set-Location frontend
+npm run check   # lint, typecheck, testes e build
 ```
