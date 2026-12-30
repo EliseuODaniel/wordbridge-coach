@@ -9,7 +9,7 @@ Aplicação local-first de aprendizado de inglês empacotada em um **único bin�
 - **Kernel FSRS-6 nativo em Rust:** paridade numérica `< 1e-3` validada contra referência `fsrs==6.3.0`.
 - **Editorial Calm UI:** 5 superfícies limpas (**Hoje**, **Estudar**, **Leitor**, **Falar / Conversar**, **Progresso**) + **Adro Assistant Dock** com cartões visuais (`wb-visual`) e propostas com aprovação humana explícita.
 - **Fala offline:** TTS via Piper / Windows SAPI com cache em disco e ASR local via `whisper.cpp` com WER/CER determinístico.
-- **Adro AI Gateway + MCP:** integra-se ao `agy`, `codex`, chaves de API opcionais ou fallback determinístico offline (`mock`), além de expor 12 ferramentas MCP via `stdio` e Streamable HTTP (`/mcp`).
+- **Adro AI Gateway (nuvem) + MCP:** usa modelos em nuvem por padrão — **Antigravity (`agy.EXE`) com `gemini-helium-low` (`effort=low`)** e **ChatGPT/Codex (`codex.exe`) com `gpt-6-luna` (`effort=low`)** (com failover entre provedores em nuvem e suporte opcional a chaves de API), além de expor 14 ferramentas MCP via `stdio` e Streamable HTTP (`/mcp`).
 
 ## Build e execução rápida (Windows, sem Docker)
 
@@ -35,7 +35,7 @@ Acesse: `http://127.0.0.1:3007` (healthcheck em `http://127.0.0.1:3007/health`).
 
 ## Conectar Adro Assistant / `agy` / `codex` / MCP
 
-O **Adro AI Gateway** detecta automaticamente CLIs locais (`agy`, `codex`), variáveis de API (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENCODE_API_KEY`) ou opera em modo determinístico local (`mock`) sem custo nem rede.
+O **Adro AI Gateway** utiliza por padrão os modelos em nuvem **Antigravity (`gemini-helium-low`, `effort=low`)** e **ChatGPT/Codex (`gpt-6-luna`, `effort=low`)**, além de aceitar chaves de API diretas (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENCODE_API_KEY`).
 
 Para conectar agentes externos (Antigravity, Codex, Claude Code, Orca) ao **servidor MCP** do WordBridge:
 

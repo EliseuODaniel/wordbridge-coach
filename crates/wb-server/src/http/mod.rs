@@ -229,8 +229,8 @@ async fn mcp_http_handler(
         }
     }
 
-    let server = McpServer::new(state.db.clone(), false);
-    match server.handle_request(req) {
+    let server = McpServer::with_ai(state.db.clone(), state.ai.clone(), false);
+    match server.handle_request(req).await {
         Some(resp) => (StatusCode::OK, Json(resp)).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }

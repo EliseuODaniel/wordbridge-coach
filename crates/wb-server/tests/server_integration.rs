@@ -552,7 +552,19 @@ async fn security_fail_closed_bind_bearer_auth_cors_and_openapi() {
     );
     assert_eq!(blocks.len(), 1);
 
-    let codex_agent_args = build_codex_args(true, &PathBuf::from("wordbridge.exe"), None);
+    let codex_agent_args = build_codex_args(
+        true,
+        &PathBuf::from("wordbridge.exe"),
+        None,
+        "gpt-6-luna",
+        "low",
+    );
+    assert!(codex_agent_args
+        .iter()
+        .any(|a| a == r#"model="gpt-6-luna""#));
+    assert!(codex_agent_args
+        .iter()
+        .any(|a| a == r#"model_reasoning_effort="low""#));
     assert!(codex_agent_args
         .iter()
         .any(|a| a == "features.shell_tool=false"));

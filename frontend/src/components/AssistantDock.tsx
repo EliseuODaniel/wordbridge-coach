@@ -18,13 +18,12 @@ import type {
   AssistantContextSnapshot,
   AssistantMessage,
   AssistantProposal,
-  WbVisualBlock,
 } from '../types/contracts';
 import { SimpleMarkdown, WbVisualCard } from './WbVisualCard';
 import { extractVisualSegments } from '../utils/wbVisual';
 
 export type AssistantMode = 'coach' | 'agent';
-export type AssistantProviderChoice = 'gemini-agy' | 'codex-chatgpt' | 'api' | 'offline-demo';
+export type AssistantProviderChoice = 'gemini-agy' | 'codex-chatgpt' | 'api';
 
 interface AssistantDockProps {
   open: boolean;
@@ -41,12 +40,11 @@ interface AssistantDockProps {
 const PROVIDERS: Array<{
   id: AssistantProviderChoice;
   label: string;
-  apiProvider: 'agy' | 'codex' | 'api' | 'mock';
+  apiProvider: 'agy' | 'codex' | 'api';
 }> = [
-  { id: 'gemini-agy', label: 'Gemini · agy', apiProvider: 'agy' },
-  { id: 'codex-chatgpt', label: 'Codex · ChatGPT', apiProvider: 'codex' },
-  { id: 'api', label: 'API', apiProvider: 'api' },
-  { id: 'offline-demo', label: 'Offline Demo', apiProvider: 'mock' },
+  { id: 'gemini-agy', label: 'Antigravity · Gemini Helium (Low)', apiProvider: 'agy' },
+  { id: 'codex-chatgpt', label: 'ChatGPT · GPT-6-Luna (Low)', apiProvider: 'codex' },
+  { id: 'api', label: 'API Nuvem (Env)', apiProvider: 'api' },
 ];
 
 const buildQuickPrompts = (context: AssistantContextSnapshot): string[] => {
@@ -85,71 +83,6 @@ const buildQuickPrompts = (context: AssistantContextSnapshot): string[] => {
   }
 };
 
-const buildOfflineDemoReply = (
-  prompt: string,
-  mode: AssistantMode,
-  context: AssistantContextSnapshot,
-): { message: AssistantMessage; proposals: AssistantProposal[] } => {
-  const now = new Date().toISOString();
-  const demoVisual: WbVisualBlock =
-    mode === 'agent'
-      ? {
-          version: 1,
-          kind: 'steps',
-          title: 'Plano Assistido de 10 Minutos',
-          subtitle: `Contexto: ${context.label}`,
-          steps: [
-            { step: 1, label: 'Aquecimento FSRS', detail: 'Revisar 5 itens com maior lapso', status: 'active' },
-            { step: 2, label: 'Leitura i+1', detail: 'Ler 1 parágrafo e minerar 1 frase útil', status: 'pending' },
-            { step: 3, label: 'Fala em voz alta', detail: 'Gravar 1 turno de 20s sem pausas longas', status: 'pending' },
-          ],
-        }
-      : {
-          version: 1,
-          kind: 'comparison',
-          title: context.lemma ? `Contraste prático: ${context.lemma}` : 'Contraste rápido PT ↔ EN',
-          columns: ['Inglês', 'Uso natural', 'Atenção'],
-          rows: [
-            ['schedule', 'Let’s check the schedule.', 'Substantivo ou verbo (agendar)'],
-            ['agenda', 'What is on the agenda?', 'Pauta de reunião, não calendário'],
-          ],
-        };
-
-  const proposals: AssistantProposal[] =
-    mode === 'agent'
-      ? [
-          {
-            id: `demo-prop-${Date.now()}`,
-            proposal_type: 'custom_session',
-            title: 'Sessão focada de 10 minutos',
-            summary: `Agrupa itens pendentes relacionados a "${prompt.slice(0, 48)}" sem alterar seu perfil automaticamente.`,
-            payload: { focus: prompt, card_count: 8 },
-            status: 'pending',
-            created_at: now,
-          },
-        ]
-      : [];
-
-  return {
-    message: {
-      id: `demo-msg-${Date.now()}`,
-      role: 'assistant',
-      content:
-        mode === 'agent'
-          ? `**[Modo Agente · Offline Demo]** Preparei um plano estruturado para **${context.label}** e gerei uma proposta abaixo para sua aprovação explícita.`
-          : `**[Modo Conversa · Offline Demo]** Entendi seu pedido sobre **${context.label}**. Observe o contraste abaixo e tente montar uma frase curta usando o padrão natural.`,
-      visual_blocks: [demoVisual],
-      tool_calls:
-        mode === 'agent'
-          ? [{ name: 'get_learner_snapshot', arguments: {}, ok: true }]
-          : [],
-      model: 'offline-demo',
-      created_at: now,
-    },
-    proposals,
-  };
-};
-
 export const AssistantDock: React.FC<AssistantDockProps> = ({
   open,
   onClose,
@@ -182,11 +115,11 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
       .catch(() => {
         setCapabilities({
           available: false,
-          provider: 'offline-demo',
+          provider: 'agy',
           base_url: '',
-          model: 'offline-demo',
+          model: 'gemini-helium-low',
           mcp_tools_enabled: false,
-          deterministic_fallback: true,
+          deterministic_fallback: false,
         });
       });
     return () => controller.abort();
@@ -253,15 +186,6 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
     };
     setMessages((prev) => [...prev, optimisticUser]);
 
-    if (provider === 'offline-demo') {
-      const demo = buildOfflineDemoReply(content, mode, context);
-      setMessages((prev) => [...prev, demo.message]);
-      if (demo.proposals.length) {
-        setProposals((prev) => [...prev, ...demo.proposals]);
-      }
-      return;
-    }
-
     setSending(true);
     try {
       const activeThreadId = await ensureThread();
@@ -280,31 +204,18 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
       if (response.proposals?.length) {
         setProposals((prev) => [...prev, ...response.proposals]);
       }
-    } catch {
-      const demo = buildOfflineDemoReply(content, mode, context);
-      setStatusError('Gateway local indisponível — exibindo resposta determinística Offline Demo.');
-      setMessages((prev) => [...prev, demo.message]);
-      if (demo.proposals.length) {
-        setProposals((prev) => [...prev, ...demo.proposals]);
-      }
+    } catch (err) {
+      setStatusError(
+        err instanceof Error
+          ? `Não foi possível consultar o provedor em nuvem: ${err.message}`
+          : 'Não foi possível consultar o provedor em nuvem. Verifique se o servidor e a autenticação Antigravity/ChatGPT estão ativos.',
+      );
     } finally {
       setSending(false);
     }
   };
 
   const handleProposalAction = async (proposal: AssistantProposal, action: 'approve' | 'reject') => {
-    if (proposal.id.startsWith('demo-prop-')) {
-      setProposals((prev) =>
-        prev.map((p) =>
-          p.id === proposal.id
-            ? { ...p, status: action === 'approve' ? 'approved' : 'rejected' }
-            : p,
-        ),
-      );
-      if (action === 'approve') onProposalApplied?.();
-      return;
-    }
-
     try {
       if (action === 'approve') {
         await api.approveProposal(proposal.id);
@@ -485,7 +396,7 @@ export const AssistantDock: React.FC<AssistantDockProps> = ({
               </p>
               {capabilities && (
                 <p className="mt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  Servidor: {capabilities.available ? `${capabilities.provider} (${capabilities.model})` : 'Fallback determinístico local ativo'}
+                  Nuvem ativa: {capabilities.available ? `${capabilities.provider} (${capabilities.model})` : 'Provedor em nuvem indisponível'}
                 </p>
               )}
             </div>

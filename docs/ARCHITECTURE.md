@@ -17,7 +17,7 @@ flowchart LR
         Core["wb-core (FSRS-6, Evaluator, Reader, Policy)"]
         Storage["wb-storage (SQLite WAL + FTS5 + Backup)"]
         Speech["wb-speech (Piper / SAPI TTS + whisper.cpp ASR)"]
-        Gateway["Adro AI Gateway (agy / codex / API / mock)"]
+        Gateway["Adro AI Gateway (Cloud: Gemini Helium Low / GPT-6-Luna Low / API)"]
         Server --> Core
         Server --> Storage
         Server --> Speech
@@ -66,7 +66,7 @@ flowchart LR
 - **MCP nativo (`mcp/mod.rs`):** expõe 14 ferramentas via `stdio` e Streamable HTTP (`/mcp`):
   - Leitura: `get_learner_snapshot`, `get_due_queue`, `get_weak_words`, `get_skill_graph`, `search_lexicon_fts`, `get_calibration_report`, `list_missions`, `get_four_strands_balance`
   - Ações/Propostas: `build_custom_session`, `create_study_mission`, `import_reading_text`, `generate_i_plus_1_story`, `mine_sentence_card`, `propose_sentence_variants`
-- **Adro AI Gateway (`ai_gateway/mod.rs`):** camada unificada de assistência pedagógica com autodetecção de `agy`, `codex`, APIs externas opcionais (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENCODE_API_KEY`) e fallback determinístico offline (`mock`). Inclui análise contrastiva PT-BR → EN, geração de histórias personalizadas *i+1* (`generate_i_plus_1_story`), extração de `harvestable_errors` em turnos de *roleplay*, blocos visuais (`wb-visual`) e fluxo de propostas (`assistant_proposals`) com aprovação explícita do usuário.
+- **Adro AI Gateway (`ai_gateway/mod.rs`):** camada unificada de assistência pedagógica em nuvem com defaults **Antigravity `gemini-helium-low` (`effort=low`)** e **ChatGPT/Codex `gpt-6-luna` (`effort=low`)**, failover nuvem-para-nuvem e suporte opcional a APIs HTTPS (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENCODE_API_KEY`). Inclui análise contrastiva PT-BR → EN, geração de histórias personalizadas *i+1* (`generate_i_plus_1_story`), extração de `harvestable_errors` em turnos de *roleplay*, blocos visuais (`wb-visual`) e fluxo de propostas (`assistant_proposals`) com aprovação explícita do usuário.
 
 ## Frontend (`frontend/`)
 

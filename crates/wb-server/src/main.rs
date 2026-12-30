@@ -184,7 +184,11 @@ async fn run(command: Commands) -> Result<(), String> {
             let database = Database::open(&db_path).map_err(|e| format!("DB open failed: {e}"))?;
             auto_seed_if_empty(&database, &data_dir)?;
 
-            let server = McpServer::new(database, false);
+            let ai = Arc::new(AiGateway::new(AiGatewayConfig::auto_detect(
+                &app_root,
+                Some(db_path.clone()),
+            )));
+            let server = McpServer::with_ai(database, ai, false);
             server
                 .run_stdio()
                 .await
